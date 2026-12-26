@@ -34,7 +34,9 @@ class AlertFlowTest : ScreenTest() {
     }
     @Test fun movingMoneyBetweenOwnAccountsIsRecordedOnce() {
         accounts(); arrives("PKR 5,000.00 sent to OMAR FAROOQ JAZZ-xxxCASH from your A/C xxx4821 on $today at 09:16 TID:310055", "meezan"); arrives("Rs 5000.00 received from OMAR FAROOQ, in your JazzCash account on $today at 09:17. TID: 700800900", "jazzcash")
-        inbox(); wait("2 to review"); wait("between your own accounts"); tap("Record both as one transfer"); wait("Title (optional)"); saved(); wait("All clear")
+        inbox(); wait("2 to review"); wait("between your own accounts"); wait("Record both as one transfer")
+        // Both cards offer it. Pressed directly, because the lower one can be behind the menu at the bottom.
+        ui.onAllNodes(hasText("Record both as one transfer") and hasClickAction()).onLast().press(); wait("Title (optional)"); saved(); wait("All clear")
         assertEquals(5_000_000L - 500_000, balance("Meezan Bank")); assertEquals(600_000L, balance("JazzCash")); assertEquals(1, entries().size)
     }
     @Test fun scamsAndCodesNeverReachTheInbox() {
