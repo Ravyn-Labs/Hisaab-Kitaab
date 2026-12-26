@@ -87,6 +87,8 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
     var epochDay by mutableLongStateOf(epochDay)
     /** What it was for. Saved as the entry's title. */
     var note by mutableStateOf(note)
+    /** Made while this was open, so it is shown first. */
+    var created by mutableStateOf<String?>(null)
     /** Stay open for the next one after saving. */
     var another by mutableStateOf(another)
     var calculating by mutableStateOf(false)
@@ -100,9 +102,7 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
     val minor get() = (parsed as? Money.ParseResult.Ok)?.minor ?: 0L
     val draft get() = Draft(if (type == AddType.INCOME) Side.INCOME else Side.SPENDING, minor, editing)
 
-    fun start(type: AddType, accountId: String?, categoryId: String?) { this.type = type; text = ""; this.accountId = accountId; this.categoryId = categoryId; editing = null; title = ""; note = ""; epochDay = LocalDate.now().toEpochDay(); another = false; calculating = false; fresh() }
-    /** Expense instead of income, or the other way round. The amount, date and description stay. */
-    fun switch(type: AddType, accountId: String?, categoryId: String?) { this.type = type; this.accountId = accountId; this.categoryId = categoryId; error = null; justSaved = null }
+    fun start(type: AddType, accountId: String?, categoryId: String?) { this.type = type; text = ""; this.accountId = accountId; this.categoryId = categoryId; editing = null; title = ""; note = ""; created = null; epochDay = LocalDate.now().toEpochDay(); another = false; calculating = false; fresh() }
     /** Ready for another of the same kind, from the same account. */
     fun next(saved: Long) { text = ""; note = ""; fresh(); justSaved = saved }
     fun clear() { text = ""; error = null }
@@ -159,7 +159,7 @@ val BarTabs = listOf(
 fun AddBar(
     mode: BarMode, pad: Pad, tab: Int?, onTab: (Int) -> Unit, onAdd: () -> Unit, onClose: () -> Unit,
     accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit,
-    onType: (AddType) -> Unit, onMore: (MoreKind) -> Unit, onDetails: () -> Unit, onKinds: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit,
+    onType: (AddType) -> Unit, onMore: (MoreKind) -> Unit, onDetails: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit,
 ) {
     val a = LocalAccents.current
     val open = mode != BarMode.NAV
@@ -169,8 +169,8 @@ fun AddBar(
     CompactText {
         val large = LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Behind the menu a tap closes it. Behind the pad it does nothing, so a stray touch cannot lose what was typed.
-            if (open) Box(Modifier.fillMaxSize().pointerInput(mode) { detectTapGestures { if (mode == BarMode.MENU) onClose() } })
+            // A tap outside closes either. An amount already typed can be brought back from the message that follows.
+            if (open) Box(Modifier.fillMaxSize().pointerInput(mode) { detectTapGestures { onClose() } })
             if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF130C0D).copy(alpha = dim)))
             val room = maxHeight - 96.dp
             val target = (if (mode == BarMode.PAD) (if (pad.editing == null) 316 + 128 * large + (if (pad.calculating) 48 else 0) else 282 + 90 * large).dp else (110 + 230 * large).dp).coerceAtMost(room)
@@ -180,7 +180,7 @@ fun AddBar(
                     Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), 0f, 24.dp.toPx(), grown); clip = true; shadowElevation = 8.dp.toPx(); ambientShadowColor = a.bar; spotShadowColor = a.bar }.background(a.bar)) {
                         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
                         Layer(mode == BarMode.MENU) { Menu(large, onType, onMore) }
-                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onType, onDetails, onKinds, onCategories, onSave) }
+                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onDetails, onCategories, onSave) }
                         if (!open) BoxWithConstraints(Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }) {
                             // The place you are in has a light behind it, which slides to the next one. Away from all four there is none. The middle is kept for +.
                             val each = maxWidth / (BarTabs.size + 1); var last by remember { mutableIntStateOf(tab ?: 0) }; if (tab != null) last = tab
@@ -262,7 +262,7 @@ private fun Menu(large: Float, onType: (AddType) -> Unit, onMore: (MoreKind) -> 
 }
 
 @Composable
-private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit, onBack: () -> Unit, onType: (AddType) -> Unit, onDetails: () -> Unit, onKinds: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit) {
+private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit, onBack: () -> Unit, onDetails: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit) {
     val a = LocalAccents.current
     val h = haptics()
     val income = pad.type == AddType.INCOME
@@ -273,16 +273,7 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp)) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-            if (pad.editing != null) Text(stringResource(R.string.edit_named, pad.title), Modifier.weight(1f).semantics { heading() }, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            else {
-                // Everyday entries are one tap from Home. Changing between them keeps the amount.
-                Row(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(a.barButton).selectableGroup()) {
-                    AddType.entries.forEach { t -> val on = pad.type == t
-                        Box(Modifier.weight(1f).fillMaxHeight().padding(3.dp).clip(RoundedCornerShape(11.dp)).background(if (on) Color.White else Color.Transparent).selectable(on, role = Role.Tab) { h.pick(); onType(t) }, Alignment.Center) {
-                            Text(addTypeLabel(t), color = if (on) OnBar.ink else Color.White, autoSize = TextAutoSize.StepBased(11.sp, 15.sp, .5.sp), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) } }
-                }
-                IconButton(onKinds) { Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.other_kinds)) }
-            }
+            Text(if (pad.editing != null) stringResource(R.string.edit_named, pad.title) else addTypeLabel(pad.type), Modifier.weight(1f).semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.fillMaxWidth().height(46.dp * large).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             val spoken = stringResource(R.string.amount) + ", Rs. " + pad.shown()
@@ -315,9 +306,9 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
             val first = remember(pad.key) { pad.categoryId } // The one used last leads, and stays put while others are tried.
             val favourite = stringResource(R.string.favourite)
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(44.dp * large).horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.fillMaxHeight().widthIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(a.barButton).tappable(onCategories), Alignment.Center) { Icon(Icons.Outlined.Search, stringResource(R.string.all_categories), Modifier.size(22.dp)) }
+                Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).border(1.5.dp, OnBar.soft, RoundedCornerShape(12.dp)).tappable(onCategories).padding(start = 10.dp, end = 14.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Text(stringResource(R.string.custom), fontSize = 15.sp, fontWeight = FontWeight.Medium) }
                 val marked = preview?.favourites.orEmpty(); val used = preview?.uses.orEmpty()
-                categories.filter { it.direction == direction }.sortedWith(compareByDescending<CategoryEntity> { it.id == first }.thenByDescending { it.id in marked }.thenByDescending { used[it.id] ?: 0L }).take(12).let { l -> if (l.any { it.id == pad.categoryId }) l else listOfNotNull(categories.find { it.id == pad.categoryId && it.direction == direction }) + l }.forEach { c ->
+                categories.filter { it.direction == direction }.sortedWith(compareByDescending<CategoryEntity> { it.id == pad.created }.thenByDescending { it.id == first }.thenByDescending { it.id in marked }.thenByDescending { used[it.id] ?: 0L }).forEach { c ->
                     val on = pad.categoryId == c.id
                     Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(if (on) Color.White else a.barButton).combinedClickable(role = Role.RadioButton, onLongClickLabel = favourite, onLongClick = { h.done(); onFavourite(c.id) }) { h.pick(); pad.categoryId = c.id }.semantics { selected = on; customActions = listOf(CustomAccessibilityAction(favourite) { onFavourite(c.id); true }) }.padding(horizontal = 14.dp), Alignment.Center) {
                         Text(if (c.id in marked) "★ " + c.name else c.name, color = if (on) OnBar.ink else Color.White, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)

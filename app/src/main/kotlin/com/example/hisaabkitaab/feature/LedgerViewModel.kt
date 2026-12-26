@@ -352,6 +352,13 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     fun renameCategory(id: String, name: String) = viewModelScope.launch { services.db.manage().renameCategory(id, name.trim()) }
     fun archiveCategory(id: String, archived: Boolean) = viewModelScope.launch { services.db.manage().archiveCategory(id, archived) }
 
+    /** Saves the accounts of the first launch: new ones are created, ones saved a moment ago are put right, removed ones are emptied and archived. */
+    fun saveSetup(fresh: List<NewAccount>, changed: List<Pair<String, NewAccount>>, removed: List<Pair<String, String>>, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard {
+        for ((id, a) in changed) { if (a.balanceMinor == null) { services.db.manage().renameAccount(id, a.name); continue }
+            val r = repo.correctOpening(id, a.name, a.balanceMinor, a.day); if (r !is CommandResult.Success) return@guard r }
+        for ((id, name) in removed) { val r = repo.correctOpening(id, name, 0, LocalDate.now()); if (r !is CommandResult.Success) return@guard r; repo.setArchived(id, true) }
+        if (fresh.isEmpty()) CommandResult.Success("") else repo.createAccounts(fresh, key)
+    }) }
     fun createAccounts(list: List<NewAccount>, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.createAccounts(list, key) }) }
     fun createAccount(name: String, kind: AccountKind, openingMinor: Long?, done: (CommandResult) -> Unit) = viewModelScope.launch {
         val signed = openingMinor?.let { if (kind == AccountKind.CREDIT_CARD) -it else it }

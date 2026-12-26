@@ -74,6 +74,17 @@ class LedgerRepository(
         CommandResult.Success("$key:0")
     } } catch (r: Rollback) { r.result }
 
+    /** Puts a wrong opening right while the account has nothing else in it. The old one is reversed and stays in the history. */
+    suspend fun correctOpening(id: String, name: String, balanceMinor: Long, day: LocalDate): CommandResult = try { db.withTransaction {
+        val account = account(id) ?: return@withTransaction CommandResult.NotFound
+        if (dao.usedCount(id) > 0) return@withTransaction CommandResult.Conflict
+        dao.openings(id).forEach { val r = reverseInTransaction(it, "reverse:$it"); if (r !is CommandResult.Success) throw Rollback(r) }
+        if (balanceMinor != 0L) { val r = postInTransaction(EntryCommand.Opening(account, balanceMinor), EntryDetails(day), "opening:$id:${newId()}"); if (r !is CommandResult.Success) throw Rollback(r) }
+        db.manage().renameAccount(id, name.trim())
+        db.manage().addReconciliation(ReconciliationEntity(accountId = id, epochDay = day.toEpochDay(), balanceMinor = balanceMinor, postingCount = db.manage().postingCountAsOf(id, day.toEpochDay()), createdAt = now()))
+        CommandResult.Success(id)
+    } } catch (r: Rollback) { r.result }
+
     suspend fun createAccount(name: String, kind: AccountKind, openingMinor: Long, date: LocalDate, currency: String = "PKR", id: String = newId()): CommandResult {
         require(kind.isUserAccount && name.isNotBlank())
         return try {

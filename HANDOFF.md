@@ -22,6 +22,7 @@ Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pa
 
 | Restore point | What it brings back |
 |---|---|
+| tag `before-old-parts` | Shopfront Home before the original scale and Home sections came back |
 | tag `before-shopfront` | Rose Home with two cards under the scale and a six-sided + |
 | tag `home-before-gulabi` | Green Home with the shop scale |
 | tag `home-before-tarazu` | Wavy blue balance card |
@@ -53,7 +54,7 @@ These must stay true after every change.
 - "Gulabi": rose at the top, dark plum for buttons, petrol for income, pomegranate for spending. Everything else is neutral and leans towards rose. All colours are in `core/ui/Theme.kt`.
 - Font: Anek Latin, bundled in `res/font`.
 - Six-sided weights (`WeightShape` in `core/ui/Shapes.kt`) for category icons and the + button.
-- The scale is `domain/scale/Tarazu.kt` (rules, tested) and `Scale` in `feature/HomeUi.kt` (drawing). One weight per group, heaviest at the bottom.
+- The scale is `domain/scale/Tarazu.kt` (rules, tested) and `Scale` in `feature/HomeUi.kt` (drawing). One weight per transaction, new ones on top.
 
 ## Where the code is
 
@@ -90,17 +91,15 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 
 | Before | Now |
 |---|---|
-| Available to spend, Per day, days left, See calculation on Home | Insights, Reports, Spending plan |
+| Available to spend, Per day, days left, See calculation on Home | Insights, Spending plan |
 | "Ahead", "overspent" and "this leaves you" lines | Removed |
 | Difference from last month on the two Home cards | Insights, compared with the same days |
-| Budgets, people and bills due on Home | Insights, Wallets, and Settings, Regular bills |
-| + opened a menu | + opens the number pad; the menu is behind the three dots |
-| Budgets, months, events and the rest stacked in Insights | Insights, Reports, one line each |
+| Budgets on Home | Insights |
 | Daily budget widget | The same widget shows the combined balance and what was spent this month |
 
 ## Tests
 
-- 137 unit tests pass.
+- 132 unit tests pass.
 - Device tests: about 150. **The whole set has not been run on this final version.** The owner chose to skip it. What was run: `AcceptanceTest`, `AmountFormsTest` and `HomeTest` passed together (22), then `CaptureTest` and `AcceptanceTest` ran with 26 of 29 passing. The 3 failures were mistakes in new `CaptureTest` cases (references too short to count, one expectation too strict). They were corrected but not run again. After that the bottom bar, Home and the top of every screen were redesigned as a shopfront and looked at on the emulator only. Run everything first.
 - `FeatureTourTest`, `PracticalUseTest` and `CoreJourneyTest` were adapted to the new screens. Their last failures were old wording, since corrected and not run again.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.

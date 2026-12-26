@@ -375,13 +375,13 @@
     <string name="include_owed">Keep back what I owe people (%1$s)</string>
     <string name="extra_reserve">Extra to keep back</string>
     <plurals name="days_left"><item quantity="one">%1$d day, until %2$s</item><item quantity="other">%1$d days, until %2$s</item></plurals>
-    <string name="regular">Regular bills and income</string>
+    <string name="regular">Subscriptions and bills</string>
     <string name="regular_help">Confirmed by you each time.</string>
-    <string name="add_regular">Add a regular item</string>
-    <string name="edit_regular">Edit regular item</string>
+    <string name="add_regular">Something else</string>
+    <string name="edit_regular">Edit</string>
     <string name="coming_up">Coming up</string>
     <string name="looks_regular">Looks regular</string>
-    <string name="all_regular">All regular items</string>
+    <string name="all_regular">All subscriptions and bills</string>
     <string name="not_regular">Not regular</string>
     <string name="paused">Paused</string>
     <string name="pause">Pause</string>
@@ -818,4 +818,20 @@
     <string name="spending">Spending</string>
     <string name="month_income">%1$s income</string>
     <string name="month_spending">%1$s spending</string>
+    <string name="manage">Manage</string>
+    <string name="set_up_subscriptions">Set up subscriptions and bills</string>
+    <string name="due_tomorrow">Due tomorrow</string>
+    <string name="custom">Custom</string>
+    <string name="custom_category">New category</string>
+    <string name="quick_add">Quick add</string>
+    <string name="weekly">Weekly</string>
+    <string name="monthly">Monthly</string>
+    <string name="yearly">Yearly</string>
+    <string name="add_same_again">Add another %1$s</string>
+    <string name="account_hint">Balance</string>
+    <string name="name_needed">Enter a name</string>
+    <string name="selected_accounts">Balances</string>
+    <string name="where_money">Where do you keep money?</string>
+    <plurals name="in_days"><item quantity="one">In %1$d day</item><item quantity="other">In %1$d days</item></plurals>
+    <string name="new_regular">New subscription or bill</string>
 </resources>

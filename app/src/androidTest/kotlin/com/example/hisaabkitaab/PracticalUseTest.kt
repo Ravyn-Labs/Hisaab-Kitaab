@@ -107,13 +107,13 @@ class PracticalUseTest : ScreenTest() {
     @Test fun keyboardNeverCoversAPlanningForm() {
         shell("settings put secure show_ime_with_hard_keyboard 1")
         tab("Insights"); reveal("Spending plan"); tap("Spending plan"); wait("Extra to keep back"); boxesStayVisible("Available to spend"); again()
-        tab("Insights"); reveal("Budgets"); tap("Budgets"); reveal("Set a budget"); tap("Set a budget"); boxesStayVisible("Budget"); again()
-        tab("Insights"); reveal("Events"); tap("Events"); reveal("Add an event"); tap("Add an event"); boxesStayVisible("Event"); again()
+        tab("Insights"); reveal("Set a budget"); tap("Set a budget"); boxesStayVisible("Budget"); again()
+        tab("Insights"); reveal("Add an event"); tap("Add an event"); boxesStayVisible("Event"); again()
         tab("Wallets"); reveal("Add a fund"); tap("Add a fund"); boxesStayVisible("Fund")
     }
     @Test fun keyboardNeverCoversASettingsForm() {
         shell("settings put secure show_ime_with_hard_keyboard 1")
-        setting("Regular bills and income"); tap("Add a regular item"); boxesStayVisible("Regular"); again()
+        setting("Subscriptions and bills"); tap("Something else"); boxesStayVisible("Regular"); again()
         setting("Rules"); tap("Add a rule"); boxesStayVisible("Rule"); again()
         setting("Encrypted backup"); boxesStayVisible("Backup"); again()
         setting("Delete all data"); boxesStayVisible("Delete all"); again()

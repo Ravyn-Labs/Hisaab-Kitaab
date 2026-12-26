@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,12 +48,16 @@ fun RecurringScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categor
     val due by vm.due.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Pair<RecurringEntity?, Suggestion?>?>(null) }
+    var quick by remember { mutableStateOf<Quick?>(null) }
     var acting by remember { mutableStateOf<DueItem?>(null) }
     val shown = due.filter { it.dueDay <= LocalDate.now().toEpochDay() + AHEAD }
     val items = all.filter { it.status != RecurringStatus.IGNORED }
     SubScreen(stringResource(R.string.regular), back, snack) { inner ->
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Button({ editing = null to null }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_regular)) } }
+            // The common ones only need an amount and a day.
+            item { SectionTitle(stringResource(R.string.quick_add)) }
+            item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { QUICK.forEach { q -> AssistChip({ quick = q; editing = null to null }, { Text(q.name) }, leadingIcon = { Icon(LocalCategoriesById.current[q.category]?.let { categoryIcon(it) } ?: categoryIcon(q.category), null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 44.dp)) } } }
+            item { Button({ quick = null; editing = null to null }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(androidx.compose.material.icons.Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_regular)) } }
             if (shown.isNotEmpty()) item { SectionTitle(stringResource(R.string.coming_up)) }
             items(shown, key = { "${it.item.id}${it.dueDay}" }) { d -> DueRow(d) { acting = d } }
             if (suggestions.isNotEmpty()) item { SectionTitle(stringResource(R.string.looks_regular)) }
@@ -70,7 +75,7 @@ fun RecurringScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categor
             }
         }
     }
-    editing?.let { (r, s) -> RegularEditor(vm, r, s, due.filter { it.item.id == r?.id }.minOfOrNull { it.dueDay }, accounts, categories, funds) { editing = null } }
+    editing?.let { (r, s) -> RegularEditor(vm, r, s, due.filter { it.item.id == r?.id }.minOfOrNull { it.dueDay }, accounts, categories, funds, quick) { editing = null; quick = null } }
     acting?.let { d -> DueDialog(vm, d, { acting = null }) { acting = null; onPay(d) } }
 }
 
@@ -95,13 +100,13 @@ fun DueDialog(vm: LedgerViewModel, d: DueItem, close: () -> Unit, onPay: () -> U
 }
 
 @Composable
-private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestion?, nextDue: Long?, accounts: List<AccountBalance>, categories: List<CategoryEntity>, funds: List<FundBalance>, close: () -> Unit) {
+private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestion?, nextDue: Long?, accounts: List<AccountBalance>, categories: List<CategoryEntity>, funds: List<FundBalance>, quick: Quick?, close: () -> Unit) {
     val p = s?.latest
     val today = LocalDate.now().toEpochDay()
     var income by rememberSaveable { mutableStateOf(r?.income ?: p?.income ?: false) }
-    var title by rememberSaveable { mutableStateOf(r?.title ?: p?.title.orEmpty()) }
+    var title by rememberSaveable { mutableStateOf(r?.title ?: p?.title ?: quick?.name.orEmpty()) }
     var amount by rememberSaveable { mutableStateOf((r?.amountMinor ?: p?.amountMinor)?.let(Money::toInput).orEmpty()) }
-    var category by rememberSaveable { mutableStateOf(r?.categoryId ?: p?.categoryId) }
+    var category by rememberSaveable { mutableStateOf(r?.categoryId ?: p?.categoryId ?: (quick?.category ?: "bills.subscriptions").takeIf { id -> categories.any { it.id == id } }) }
     var account by rememberSaveable { mutableStateOf(r?.accountId ?: p?.accountId) }
     var fund by rememberSaveable { mutableStateOf(r?.fundId) }
     var cadence by rememberSaveable { mutableStateOf(r?.cadence ?: s?.cadence ?: Cadence.MONTHLY) }
@@ -111,6 +116,7 @@ private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestio
     var remind by rememberSaveable { mutableStateOf(r?.remindDaysBefore) }
     var tried by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var more by rememberSaveable { mutableStateOf(r != null) }
     val permission = rememberLauncherForActivityResult(RequestPermission()) { close() }
     val minor = (Money.parse(amount) as? Money.ParseResult.Ok)?.minor
     val direction = if (income) CategoryDirection.INCOME else CategoryDirection.EXPENSE
@@ -127,24 +133,30 @@ private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestio
     AlertDialog(close, { TextButton({ tried = true; if (valid) save(RecurringStatus.ACTIVE) }) { Text(stringResource(if (r?.status == RecurringStatus.PAUSED) R.string.resume else R.string.save)) } }, dismissButton = {
         if (r != null) TextButton({ deleting = true }) { Text(stringResource(R.string.delete)) }
         if (r?.status == RecurringStatus.ACTIVE) TextButton({ tried = true; if (valid) save(RecurringStatus.PAUSED) }) { Text(stringResource(R.string.pause)) }
-    }, title = { Text(stringResource(if (r == null) R.string.add_regular else R.string.edit_regular)) }, text = {
+    }, title = { Text(stringResource(if (r == null) R.string.new_regular else R.string.edit_regular)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!income, { income = false; category = null }, { Text(stringResource(R.string.bill)) }); FilterChip(income, { income = true; category = null }, { Text(stringResource(R.string.income)) }) }
             OutlinedTextField(title, { title = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = tried && title.isBlank(), supportingText = if (tried && title.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
             OutlinedTextField(amount, { amount = it.take(24) }, label = { Text(stringResource(R.string.usual_amount)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = tried && minor == null, supportingText = if (tried) amountProblem(amount)?.let { { Text(it) } } else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Picker(stringResource(R.string.category), options, options.find { it.id == category }, { it.name }, tried && options.none { it.id == category }) { category = it.id }
             DateButton(stringResource(R.string.next_due, shortDate(next)), next, max = DayLimits.planMax(), min = today - 31) { next = it }
-            Picker(stringResource(R.string.repeats), Cadence.entries, cadence, { stringResource(when (it) { Cadence.WEEKLY -> R.string.weeks; Cadence.MONTHLY -> R.string.months; Cadence.YEARLY -> R.string.years }) }, false) { cadence = it }
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { Cadence.entries.forEach { c -> FilterChip(cadence == c, { cadence = c }, { Text(stringResource(when (c) { Cadence.WEEKLY -> R.string.weekly; Cadence.MONTHLY -> R.string.monthly; Cadence.YEARLY -> R.string.yearly })) }) } }
+            if (!more) TextButton({ more = true }) { Text(stringResource(R.string.more_details)) } else {
             Picker(stringResource(R.string.how_often), (1..12).toList(), every, { cadenceText(cadence, it) }, false) { every = it }
             Picker(stringResource(R.string.account), listOf<AccountBalance?>(null) + accounts.filter { !income || it.kind.isLiquid }, accounts.find { it.id == account }, { it?.name ?: none }, false) { account = it?.id }
             val own = funds.filter { it.kind == FundKind.PERSONAL && !it.archived }
             if (!income && own.isNotEmpty()) Picker(stringResource(R.string.pay_from_fund), listOf<FundBalance?>(null) + own, own.find { it.id == fund }, { it?.name ?: noFund }, false) { fund = it?.id }
             Picker(stringResource(R.string.reminder), listOf<Int?>(null, 0, 1, 3, 7), remind, { if (it == null) noReminder else if (it == 0) onDay else pluralStringResource(R.plurals.days_before, it, it) }, false) { remind = it }
             Text(stringResource(R.string.reminder_note), style = MaterialTheme.typography.bodySmall)
+            }
         }
     })
     if (deleting && r != null) AlertDialog({ deleting = false }, { TextButton({ vm.deleteRegular(r.id); close() }) { Text(stringResource(R.string.delete)) } }, dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.delete_regular, r.title)) }, text = { Text(stringResource(R.string.delete_regular_help)) })
 }
+
+/** A subscription or bill many people have. Only a starting point; everything can be changed. */
+private class Quick(val name: String, val category: String)
+private val QUICK = listOf(Quick("Netflix", "bills.subscriptions"), Quick("YouTube", "bills.subscriptions"), Quick("Spotify", "bills.subscriptions"), Quick("Internet", "bills.phone"), Quick("Mobile", "bills.phone"), Quick("Electricity", "bills"), Quick("Gas", "bills"), Quick("Rent", "housing"), Quick("Gym", "health"))
 
 fun DueItem.toPreset() = AddPreset(if (item.income) AddType.INCOME else AddType.EXPENSE, item.fundId, this)

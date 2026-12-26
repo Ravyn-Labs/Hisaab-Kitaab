@@ -257,7 +257,7 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
         detected.take(3).forEach { r -> FilledTonalButton({ using = r }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.use_detected, stringResource(balanceName(r.draft.balanceType), money(r.draft.balanceMinor!!)) + (r.draft.accountHint?.let { " ••$it" } ?: ""))) } }
         if (onImport != null) OutlinedButton(onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.import_statement)) }
-        InstitutionChips(emptySet()) { i -> name = i?.name?.let { n -> freeName(n, existing) } ?: ""; kind = i?.kind ?: AccountKind.BANK; known = i != null }
+        InstitutionChips(setOfNotNull(name.takeIf { known || kind == AccountKind.CASH })) { i -> name = i?.name?.let { n -> freeName(n, existing) } ?: ""; kind = i?.kind ?: AccountKind.BANK; known = i != null }
         if (!known) Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount && it != AccountKind.TRANSIT }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
             isError = tried && name.isBlank() || taken && !saving, supportingText = if (taken && !saving) ({ Text(stringResource(R.string.name_taken)) }) else if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)

@@ -58,7 +58,6 @@ import com.example.hisaabkitaab.core.time.Period
 import com.example.hisaabkitaab.core.ui.AccentColors
 import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.core.ui.WeightShape
-import com.example.hisaabkitaab.core.ui.softPolygon
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.data.repository.EditableEntry
 import com.example.hisaabkitaab.domain.ledger.EntryType
@@ -73,7 +72,7 @@ import kotlin.math.sqrt
 /** Where Home can lead. */
 class HomeActions(
     val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val wallets: () -> Unit, val account: (String) -> Unit, /** Activity, already narrowed to what was tapped. */ val activity: (ActivityFilter) -> Unit,
-    /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
+    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
 )
 
 /** What makes one weight on a pan. */
@@ -98,7 +97,7 @@ private fun EntryWeight.groupKey(by: Grouping, side: Side) = when (by) {
 } + "|" + side.name
 
 @Composable
-fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typing: Boolean, list: LazyListState, bottom: Dp, categories: List<CategoryEntity>, pending: Int, act: HomeActions) {
+fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typing: Boolean, list: LazyListState, bottom: Dp, categories: List<CategoryEntity>, pending: Int, due: List<DueItem>, people: List<PersonBalance>, act: HomeActions) {
     if (o == null) return Loading()
     val a = LocalAccents.current
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -203,6 +202,10 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                         if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
                     }
                 }
+                if (now) {
+                    item(key = "coming") { ComingUp(due, act) }
+                    if (people.any { it.owesMe > 0 || it.iOwe > 0 }) item(key = "owed") { Owed(people, act.people) }
+                }
                 item(key = "title") { Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named), Modifier.weight(1f)); Months(o.period, months) { vm.period.value = it; side = null; close() } } }
                 if (o.accounts.none { !it.archived }) item { Box(Modifier.padding(20.dp)) { FilledTonalButton(act.addAccount, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } } }
                 else if (o.recent.isEmpty()) item { EmptyCard(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.no_activity)) }
@@ -232,6 +235,36 @@ private val AwningHeight = 34.dp
 @Composable
 private fun LinkText(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Box(modifier.clip(RoundedCornerShape(8.dp)).clickableRow(onClick).heightIn(min = 48.dp), Alignment.CenterStart) { Text(text, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+
+/** Subscriptions and bills of the next two weeks, and the way to set them up. */
+@Composable
+private fun ComingUp(due: List<DueItem>, act: HomeActions) = Column(Modifier.padding(horizontal = Edge)) {
+    val soon = due.filter { it.dueDay <= LocalDate.now().toEpochDay() + 14 }
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.coming_up), Modifier.weight(1f).semantics { heading() }, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+        if (soon.isNotEmpty()) TextButton(act.regular) { Text(stringResource(R.string.manage)) }
+    }
+    if (soon.isEmpty()) Row(Modifier.padding(top = 8.dp, bottom = 8.dp).fillMaxWidth().card().clickableRow(act.regular).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        WeightTile(Icons.Outlined.EventRepeat, LocalAccents.current.spendingTint); Text(stringResource(R.string.set_up_subscriptions), Modifier.weight(1f), fontSize = 16.sp); Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary)
+    } else Column(Modifier.padding(bottom = 8.dp).fillMaxWidth().card()) {
+        soon.take(3).forEach { d -> val days = (d.dueDay - LocalDate.now().toEpochDay()).toInt()
+            Row(Modifier.fillMaxWidth().clickableRow(act.regular).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                WeightTile(LocalCategoriesById.current[d.item.categoryId]?.let { categoryIcon(it) } ?: categoryIcon(d.item.categoryId), if (d.item.income) LocalAccents.current.incomeTint else LocalAccents.current.spendingTint)
+                Column(Modifier.weight(1f)) { Text(d.item.title, fontSize = 16.sp, lineHeight = 22.sp)
+                    Text(when { days < 0 -> stringResource(R.string.overdue_since, shortDay(d.dueDay)); days == 0 -> stringResource(R.string.due_today); days == 1 -> stringResource(R.string.due_tomorrow); else -> pluralStringResource(R.plurals.in_days, days, days) }, fontSize = 15.sp, lineHeight = 20.sp, color = if (days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(money(d.item.amountMinor).removePrefix("Rs. "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
+            } }
+        if (soon.size > 3) Box(Modifier.padding(start = 14.dp)) { LinkText(pluralStringResource(R.plurals.more_due, soon.size - 3, soon.size - 3), Modifier.fillMaxWidth(), act.regular) }
+    }
+}
+
+/** What people owe the user and what the user owes them. Neither is part of the combined balance. */
+@Composable
+private fun Owed(people: List<PersonBalance>, onClick: () -> Unit) = Row(Modifier.padding(horizontal = Edge).padding(top = 8.dp, bottom = 12.dp).fillMaxWidth().height(IntrinsicSize.Min).card().clickableRow(onClick)) {
+    @Composable fun half(label: Int, minor: Long, icon: ImageVector, tint: Color, modifier: Modifier) = Row(modifier.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        WeightTile(icon, tint); Column(Modifier.weight(1f)) { Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp); Figure(money(minor), 18) } }
+    half(R.string.owed_to_you, people.sumOf { it.owesMe }, Icons.Outlined.SouthWest, LocalAccents.current.incomeTint, Modifier.weight(1f)); half(R.string.you_owe_total, people.sumOf { it.iOwe }, Icons.Outlined.NorthEast, LocalAccents.current.spendingTint, Modifier.weight(1f))
+}
 
 /** Earlier months, one tap at a time. Nothing is shown while there is only this one. */
 @Composable
@@ -490,22 +523,20 @@ private fun beamPath() = Path().apply {
 }
 private fun panPath() = Path().apply { moveTo(-49f, 99f); cubicTo(-38f, 119f, 38f, 119f, 49f, 99f); close() }
 
-/** Cut corners like the iron weights in a shop, and wider the heavier it is. */
-private fun weight(layer: Layer, gap: Float): Path? {
-    val h = layer.height - gap
-    if (h <= .3f) return null
-    val half = 27 + 15 * kotlin.math.sqrt((layer.height / 40).coerceAtMost(1f)); val cut = minOf(6f, h / 2)
-    val top = 96 - layer.base - layer.height - layer.lift + gap; val end = top + h
-    return Path().apply { softPolygon(listOf(Offset(-half + cut, top), Offset(half - cut, top), Offset(half, top + cut), Offset(half, end - cut), Offset(half - cut, end), Offset(-half + cut, end), Offset(-half, end - cut), Offset(-half, top + cut)), 1.6f) }
-}
-
 private fun DrawScope.pan(layers: List<Layer>, side: Side, quiet: Boolean, a: AccentColors, bowl: Path) {
     listOf(-51f, 0f, 51f).forEach { drawLine(a.thread, Offset.Zero, Offset(it, 97f), 1.6f) }
     val (one, two) = if (side == Side.INCOME) a.income to a.incomeAlt else a.spending to a.spendingAlt
+    var y = 96f
     layers.forEachIndexed { n, l ->
-        val shape = weight(l, if (l.height > 5) 1.5f else .7f) ?: return@forEachIndexed
-        if (l.ghost) { drawPath(shape, a.air); drawPath(shape, one, style = Stroke(1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)))) }
-        else drawPath(shape, (if (n % 2 == 0) one else two).let { if (quiet) lerp(it, a.air, .62f) else it }, alpha = l.alpha.coerceIn(0f, 1f))
+        val gap = if (l.height > 5) 1.5f else .7f
+        val top = y - l.height - l.lift
+        if (!l.leaving) y -= l.height
+        val h = l.height - gap
+        if (l.height >= .3f && h > 0) {
+            val at = Offset(-41f, top + gap); val size = Size(82f, h); val round = CornerRadius(minOf(5f, h / 2))
+            if (l.ghost) { drawRoundRect(a.air, at, size, round); drawRoundRect(one, at, size, round, Stroke(1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)))) }
+            else drawRoundRect((if (n % 2 == 0) one else two).let { if (quiet) lerp(it, a.air, .62f) else it }, at, size, round, alpha = l.alpha.coerceIn(0f, 1f))
+        }
     }
     drawPath(bowl, a.iron)
     drawRoundRect(a.iron, Offset(-56f, 96f), Size(112f, 5f), CornerRadius(2.5f))

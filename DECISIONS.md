@@ -63,7 +63,7 @@
 | 58 | Money sent to a broker goes through an account of its own until it arrives | It is counted once at every moment and is never spending. What does not arrive is a charge. |
 | 59 | Writing off a debt is posted against equity | No cash moved, so neither income nor spending may change. |
 | 60 | What is left of each loan is worked out, not stored | It always adds up to the person's total, whatever is edited or reversed. |
-| 61 | The scale draws one weight per group, heaviest at the bottom, and joins the ones too thin to see | Drawn one by one, many small entries looked heavier than they were. |
+| 61 | Replaced by 72 | |
 | 62 | A new database version for every shape that was ever pushed | A build with the older shape would refuse to open its own records. |
 | 63 | The combined balance counts entries dated up to today, in cash, bank and wallet accounts | It answers "what do I have now". A planned payment has not happened yet. Every screen and the widget use `Figures.kt`, so the words always mean the same. |
 | 64 | A balance that was never given is unknown, not zero | A new account with nothing typed in would otherwise make the total look complete. |
@@ -74,3 +74,5 @@
 | 69 | A conversation Android has hidden is reported, not worked around | The protection keeps sign-in codes safe. |
 | 70 | The room under the pans is kept for the lowest a pan can go | The tags follow the scale, and nothing below may jump when it tips. |
 | 71 | An amount shrinks as far as it must to fit its tag | With very large text it once disappeared and left only "Rs.". |
+| 72 | The scale draws one weight per transaction, not one per group | The owner prefers the original. Entries too light to see are still drawn as one, so the pile never looks heavier than it is. |
+| 73 | A saved opening balance can be put right only while the account has nothing else in it | After that a difference is an adjustment, with a reason. The old opening is reversed, never changed. |

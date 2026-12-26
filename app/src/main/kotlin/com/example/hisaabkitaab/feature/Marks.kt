@@ -33,6 +33,8 @@ fun Mark(icon: ImageVector, fill: Color = LocalAccents.current.tile) = Box(Modif
 /** Every category by name, so a list of entries can show what each one was for. */
 val LocalCategories = staticCompositionLocalOf<Map<String, CategoryEntity>> { emptyMap() }
 
+val LocalCategoriesById = staticCompositionLocalOf<Map<String, CategoryEntity>> { emptyMap() }
+
 private val Words = listOf("food" to Icons.Outlined.Restaurant, "lunch" to Icons.Outlined.Restaurant, "canteen" to Icons.Outlined.Restaurant, "chai" to Icons.Outlined.LocalCafe, "coffee" to Icons.Outlined.LocalCafe, "snack" to Icons.Outlined.LocalCafe,
     "bus" to Icons.Outlined.DirectionsBus, "fuel" to Icons.Outlined.LocalGasStation, "petrol" to Icons.Outlined.LocalGasStation, "ride" to Icons.Outlined.DirectionsCar, "rent" to Icons.Outlined.HomeWork, "hostel" to Icons.Outlined.HomeWork,
     "book" to Icons.AutoMirrored.Outlined.MenuBook, "fee" to Icons.Outlined.School, "print" to Icons.Outlined.Print, "game" to Icons.Outlined.SportsEsports, "sport" to Icons.Outlined.SportsSoccer, "gym" to Icons.Outlined.FitnessCenter, "cloth" to Icons.Outlined.Checkroom,

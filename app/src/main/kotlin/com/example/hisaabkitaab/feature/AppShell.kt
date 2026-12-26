@@ -53,7 +53,7 @@ private enum class Tab(val label: Int) { HOME(R.string.home), ACTIVITY(R.string.
 @Composable
 fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
     val all by vm.allCategories.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, onOnboarded, onDeleteAll) }
+    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }, LocalCategoriesById provides remember(all) { all.associateBy { it.id } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, onOnboarded, onDeleteAll) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -184,7 +184,8 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                 snackbarHost = { SnackbarHost(snack) { Snackbar(it, shape = RoundedCornerShape(16.dp)) } },
                 bottomBar = { BarSpace() },
             ) { inner ->
-                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, drafts?.size ?: 0, HomeActions(
+                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, drafts?.size ?: 0, due, people, HomeActions(
+                    regular = { regular = true }, people = { tab = Tab.WALLETS },
                     hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
                     activity = { f -> vm.filter.value = f; tab = Tab.ACTIVITY },
                     backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },
@@ -233,28 +234,29 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
             } }
             val lastFrom by vm.lastPaidFrom.collectAsStateWithLifecycle(); val lastInto by vm.lastPaidInto.collectAsStateWithLifecycle()
             // Starts from the account and category used last for this side. Both are on screen and one tap to change.
-            fun begin(t: AddType, keep: Boolean) {
+            fun begin(t: AddType) {
                 val direction = if (t == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
                 val fits = accounts.filter { t != AddType.INCOME || it.kind.isLiquid }; val last = if (t == AddType.INCOME) lastInto else lastFrom
                 if (fits.isEmpty()) { bar = BarMode.NAV; addingAccount = true; return }
                 val account = (fits.find { it.id == last } ?: fits.first()).id; val options = categories.filter { it.direction == direction }
                 val category = (options.filter { it.id in categoryUse }.maxByOrNull { categoryUse.getValue(it.id) } ?: options.firstOrNull())?.id
-                if (keep) pad.switch(t, account, category) else { pad.start(t, account, category); openPad() }
+                pad.start(t, account, category); openPad()
             }
-            if (choosingCategory) CategorySheet(vm, allCategories, if (pad.type == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE, pad.categoryId, categoryUse, { choosingCategory = false }) { pad.categoryId = it; choosingCategory = false }
+            if (choosingCategory) { val way = if (pad.type == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
+                NameDialog(R.string.custom_category, "", { choosingCategory = false }, { n -> allCategories.any { it.direction == way && it.name.equals(n.trim(), true) } }) { n -> vm.addCategory(n, way, null) { pad.created = it; pad.categoryId = it } } }
             // A stray Back does not lose what was typed.
             val closeBar = { val lost = bar == BarMode.PAD && pad.editing == null && pad.minor > 0; bar = BarMode.NAV
                 if (lost) scope.launch { if (snack.say(res.getString(R.string.not_saved), res.getString(R.string.bring_back), SnackbarDuration.Short) == SnackbarResult.ActionPerformed) openPad() }; Unit }
-            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, { if (accounts.isEmpty()) addingAccount = true else begin(AddType.EXPENSE, false) }, closeBar, accounts, categories, preview, { prefs.toggleFavourite(it) },
+            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, { if (accounts.isEmpty()) addingAccount = true else bar = BarMode.MENU }, closeBar, accounts, categories, preview, { prefs.toggleFavourite(it) },
                 onType = { t ->
-                    if (t == AddType.TRANSFER) { val keep = bar == BarMode.PAD; bar = BarMode.NAV; preset = AddPreset(t, null, amountMinor = pad.minor.takeIf { keep && it > 0 }, title = pad.note.takeIf { keep && it.isNotBlank() }, epochDay = pad.epochDay.takeIf { keep }); draftId = null; adding = true }
+                    if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true }
                     else {
-                        begin(t, bar == BarMode.PAD)
+                        begin(t)
                     }
                 },
                 onMore = { k -> bar = BarMode.NAV; openMore(MoreStart(k)) },
                 onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId, epochDay = pad.epochDay, title = pad.note.takeIf { it.isNotBlank() }, details = true); draftId = null; bar = BarMode.NAV; adding = true },
-                onKinds = { bar = BarMode.MENU }, onCategories = { choosingCategory = true },
+                onCategories = { choosingCategory = true },
                 onSave = {
                     val typed = pad.parsed; val account = pad.accountId; val category = pad.categoryId; val editingId = pad.editing
                     if (typed is Money.ParseResult.Invalid) feel.refused()

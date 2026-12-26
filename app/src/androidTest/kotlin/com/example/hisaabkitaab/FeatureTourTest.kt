@@ -54,12 +54,12 @@ class FeatureTourTest : ScreenTest() {
         assertEquals(0, fund("Trip")); assertEquals(8_500_000, balance("Bank"))
     }
     @Test fun eventsGroupSpending() {
-        expense("1200", "Hotel", "Travel"); messageGone(); tab("Insights"); reveal("Events"); tap("Events"); reveal("Add an event"); tap("Add an event"); type("Name", "Murree"); save(); reveal("Murree"); tap("Murree")
+        expense("1200", "Hotel", "Travel"); messageGone(); tab("Insights"); reveal("Add an event"); tap("Add an event"); type("Name", "Murree"); save(); reveal("Murree"); tap("Murree")
         tap("Choose transactions"); tap("Hotel"); icon("Back"); wait("Rs. 1,200"); assertEquals(120_000L, runBlocking { services.db.events().totals().first().single().personal })
         tap("Delete"); tap("Delete"); reveal("Month by month"); assertEquals(9_880_000, balance("Bank"))
     }
     @Test fun regularBillIsPaidOnceAndCanBeSkipped() {
-        icon("Settings"); ui.onNodeWithText("Regular bills and income").performScrollTo().performClick(); tap("Add a regular item"); save(); wait("Enter a name"); wait("Enter an amount")
+        icon("Settings"); ui.onNodeWithText("Subscriptions and bills").performScrollTo().performClick(); tap("Something else"); save(); wait("Enter a name"); wait("Enter an amount")
         type("Name", "Rent"); type("Usual amount", "25000"); pick("Category", "Housing"); save(); wait("Due today")
         ui.onAllNodes(hasText("Due today", substring = true) and hasClickAction()).onFirst().performClick(); tap("Record payment"); wait("Description"); pick("Paid from", "Bank"); saved()
         assertEquals(7_500_000, balance("Bank")); gone("Due today")
@@ -97,7 +97,7 @@ class FeatureTourTest : ScreenTest() {
     }
     @Test fun chartShowsAndSwitchesMonths() {
         val last = LocalDate.now().withDayOfMonth(1).minusMonths(1); post(EntryCommand.Income(account("Cash"), 4_321_000, "income.salary"), "Old pay", last)
-        tab("Insights"); reveal("Month by month"); tap("Month by month"); val name = last.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+        tab("Insights"); reveal("Month by month"); val name = last.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
         ui.onNode(hasContentDescription("$name. Income Rs. 43,210. Personal spending Rs. 0.")).performClick().assertIsSelected(); wait(name); wait("Rs. 43,210")
     }
     @Test fun categoriesThemeAndMonthStart() {

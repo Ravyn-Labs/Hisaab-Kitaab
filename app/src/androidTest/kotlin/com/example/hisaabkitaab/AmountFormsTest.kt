@@ -90,7 +90,7 @@ class AmountFormsTest : ScreenTest() {
     }
 
     @Test fun budgetsAndFundsRefuseBadAmounts() {
-        tap("Insights"); reveal("Budgets"); tap("Budgets"); reveal("Set a budget"); ui.onNodeWithText("Set a budget").performScrollTo().performClick(); wait("Monthly limit")
+        tap("Insights"); reveal("Set a budget"); ui.onNodeWithText("Set a budget").performScrollTo().performClick(); wait("Monthly limit")
         refuses("Monthly limit", sample) { save() }; tap("Cancel")
         assertTrue(runBlocking { services.db.data().allBudgets().isEmpty() })
         runBlocking { services.funds.create("Trip", com.example.hisaabkitaab.data.local.FundKind.PERSONAL, null) }

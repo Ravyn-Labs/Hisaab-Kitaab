@@ -83,6 +83,9 @@ interface LedgerDao {
     @Query("""SELECT p.accountId FROM entry x JOIN posting p ON p.entryId = x.id JOIN account a ON a.id = p.accountId
         WHERE x.type = :type AND x.reversesId IS NULL AND a.archived = 0 AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') ORDER BY x.createdAt DESC LIMIT 1""")
     fun lastAccount(type: EntryType): Flow<String?>
+    /** Openings of an account that still count. */
+    @Query("SELECT x.id FROM entry x JOIN posting p ON p.entryId = x.id WHERE p.accountId = :account AND x.type = 'OPENING' AND x.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry y WHERE y.reversesId = x.id)") suspend fun openings(account: String): List<String>
+    @Query("SELECT COUNT(*) FROM entry x JOIN posting p ON p.entryId = x.id WHERE p.accountId = :account AND x.type != 'OPENING'") suspend fun usedCount(account: String): Int
     /** When each category was last used. */
     @Query("SELECT p.categoryId AS id, MAX(x.createdAt) AS at FROM posting p JOIN entry x ON x.id = p.entryId WHERE p.categoryId IS NOT NULL AND x.reversesId IS NULL GROUP BY p.categoryId")
     fun categoryUse(): Flow<List<CategoryUse>>

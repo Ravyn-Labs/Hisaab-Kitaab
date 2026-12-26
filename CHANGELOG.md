@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The scale weighs every transaction by itself again, as it first did. New ones stay on top of the pile.
+- Home has Coming up, where subscriptions and bills are set up, and what people owe you and you owe them.
+- The + opens the menu again. The number pad has no switch on top, closes when you tap outside it, and starts its categories with Custom, which makes a new one.
+- First-time accounts: tap every place you keep money, then type the balances straight down the list. Going back lets you change what was saved.
+- Insights shows every report on the page again.
 - Home is a shopfront: a striped awning, the scale on its counter, and a tag hanging from each pan with its total. The month title is gone, so the balance sits higher; earlier months are beside Recent activity. The weights work as before.
 - The + is a white circle in the middle of the bottom bar. Every screen has the same shop sign on top.
 - Home leads with one combined balance: recorded money today in cash, bank and wallets. Tap it for the accounts that add up to it and for what is left out. Available to spend, Per day, days left and the "ahead" or "overspent" lines are gone from Home. The plan is in Insights, Reports.

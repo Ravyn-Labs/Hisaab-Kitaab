@@ -220,7 +220,6 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
     val i = x
     if (o == null || i == null) return Loading()
     var filtering by rememberSaveable { mutableStateOf(false) }
-    var open by rememberSaveable { mutableStateOf<Int?>(null) }
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val name = { id: String -> categories.find { it.id == id }?.name.orEmpty() }
     val before = dayRange(i.window.beforeStart, i.window.beforeEnd.minusDays(1))
@@ -255,19 +254,14 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
                 } }
             }
         }
-        item { SectionTitle(stringResource(R.string.reports)) }
-        @Composable fun Fold(title: Int, icon: ImageVector, info: Int? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth()) {
-            val on = open == title
-            FlatRow({ open = if (on) null else title }, { Text(stringResource(title)) }, leading = { Icon(icon, null, tint = soft) }, trailing = { Icon(if (on) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = soft) })
-            if (on) Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) { info?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = soft) }; content() }
-        }
-        if (trend.any { it.income > 0 || it.spending > 0 }) item(key = "trend") { Fold(R.string.trend_title, Icons.Outlined.BarChart) { TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it } } }
-        item(key = "budgets") { Fold(R.string.budgets, Icons.Outlined.DonutLarge) { budgets.forEach { b -> BudgetRow(b) { onBudget(b) } }; TextButton({ onBudget(null) }) { Text(stringResource(R.string.set_budget)) } } }
-        item(key = "events") { Fold(R.string.events, Icons.Outlined.Luggage, R.string.events_help) { events.forEach { e -> EventRow(e) { onEvent(e.id) } }; TextButton(onAddEvent) { Text(stringResource(R.string.add_event)) } } }
-        item(key = "regular") { val items by vm.recurring.collectAsStateWithLifecycle(); if (items.any { !it.income && it.status == RecurringStatus.ACTIVE }) Fold(R.string.regular_costs, Icons.Outlined.EventRepeat) { RegularCard(vm) } }
-        item(key = "pace") { Fold(R.string.how_it_goes, Icons.Outlined.Speed) { PaceCard(vm, o) } }
-        item(key = "flow") { Fold(R.string.cash_flow, Icons.Outlined.SwapVert, R.string.cashflow_note) { Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) } } }
-        item(key = "replay") { Fold(R.string.replay, Icons.Outlined.PlayCircle) { ReplayCard(vm, o) } }
+        @Composable fun Part(title: Int, content: @Composable ColumnScope.() -> Unit) = Panel { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); content() }
+        if (trend.any { it.income > 0 || it.spending > 0 }) item(key = "trend") { Part(R.string.trend_title) { TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it } } }
+        item(key = "flow") { Part(R.string.cash_flow) { Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) } } }
+        item(key = "pace") { Part(R.string.how_it_goes) { PaceCard(vm, o) } }
+        item(key = "replay") { val live by vm.weights.collectAsStateWithLifecycle(); if (live?.takeIf { it.first == o.period }?.second?.isNotEmpty() == true) Part(R.string.replay) { ReplayCard(vm, o) } }
+        item(key = "regular") { val items by vm.recurring.collectAsStateWithLifecycle(); if (items.any { !it.income && it.status == RecurringStatus.ACTIVE }) Part(R.string.regular_costs) { RegularCard(vm) } }
+        item(key = "budgets") { Part(R.string.budgets) { budgets.forEach { b -> BudgetRow(b) { onBudget(b) } }; FilledTonalButton({ onBudget(null) }) { Text(stringResource(R.string.set_budget)) } } }
+        item(key = "events") { Part(R.string.events) { if (events.isEmpty()) Text(stringResource(R.string.events_help), color = soft); events.forEach { e -> EventRow(e) { onEvent(e.id) } }; FilledTonalButton(onAddEvent) { Text(stringResource(R.string.add_event)) } } }
         if (onPlan != null) item(key = "plan") { FlatRow(onPlan, { Text(stringResource(R.string.spending_plan)) }, leading = { Icon(Icons.Outlined.Calculate, null, tint = soft) }, trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = soft) }) }
         item(key = "review") { FlatRow(onReviewMonth, { Text(stringResource(R.string.monthly_review)) }, leading = { Icon(Icons.Outlined.EventAvailable, null, tint = soft) }, trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = soft) }) }
     }
