@@ -72,3 +72,5 @@
 | 67 | An alert needs a sign that something happened: an account, a reference or what is left | Adverts name prices. More than half of the real ones looked like payments to the older rules. |
 | 68 | Two sources are joined without asking only when they state the same minute, account, amount and direction | Equal amounts minutes apart were nearly always two payments. |
 | 69 | A conversation Android has hidden is reported, not worked around | The protection keeps sign-in codes safe. |
+| 70 | The room under the pans is kept for the lowest a pan can go | The tags follow the scale, and nothing below may jump when it tips. |
+| 71 | An amount shrinks as far as it must to fit its tag | With very large text it once disappeared and left only "Rs.". |

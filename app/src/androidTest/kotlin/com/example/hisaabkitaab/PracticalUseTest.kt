@@ -30,7 +30,7 @@ class PracticalUseTest : ScreenTest() {
     private fun titled(d: LocalDate) = ui.waitUntilAtLeastOneExists(hasContentDescription(d.format(month)), 15_000)
 
     @Test fun onlyMonthsWithRecordsCanBeVisited() {
-        titled(first); arrow("Previous month").assertDoesNotExist(); arrow("Next month").assertDoesNotExist()
+        wait("Combined balance"); arrow("Previous month").assertDoesNotExist(); arrow("Next month").assertDoesNotExist()
         spend("Three back", first.minusMonths(3)); spend("Two years back", first.minusMonths(24))
         ui.waitUntilAtLeastOneExists(hasContentDescription("Previous month"), 10_000); arrow("Next month").assertIsNotEnabled()
         icon("Previous month"); titled(first.minusMonths(3)); wait("Three back"); wait("Transactions in")
@@ -41,7 +41,7 @@ class PracticalUseTest : ScreenTest() {
     @Test fun nextMonthAppearsOnlyWhenSomethingIsPlanned() {
         val next = first.plusMonths(1); val id = spend("Planned", next)
         ui.waitUntilAtLeastOneExists(hasContentDescription("Next month"), 10_000); icon("Next month"); titled(next); arrow("Next month").assertIsNotEnabled()
-        runBlocking { services.ledger.reverse(id) }; titled(first); ui.waitUntilDoesNotExist(hasContentDescription("Next month"), 10_000)
+        runBlocking { services.ledger.reverse(id) }; ui.waitUntilDoesNotExist(hasContentDescription("Next month"), 10_000)
     }
     @Test fun datesStopOneMonthAhead() {
         openAdd("Expense"); ui.onNode(hasText("Date:", substring = true) and hasClickAction()).performScrollTo().press(); wait("OK")

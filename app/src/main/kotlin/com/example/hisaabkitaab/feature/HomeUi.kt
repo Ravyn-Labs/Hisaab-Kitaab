@@ -47,8 +47,11 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.layout.Layout
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.time.Period
@@ -150,39 +153,36 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
     } } }
 
     // Brings a side's list into view once it has loaded, with the pans still showing above it. Not again when returning to it.
-    val near = with(LocalDensity.current) { 190.dp.roundToPx() }
+    val near = with(LocalDensity.current) { 262.dp.roundToPx() }
     var broughtUp by rememberSaveable { mutableStateOf<Side?>(null) }
     LaunchedEffect(side, groups != null) { if (side == null) broughtUp = null else if (groups != null && broughtUp != side) { broughtUp = side; list.animateScrollToItem(1, -near) } }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompositionLocalProvider(LocalHomeList provides list) { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom + 16.dp)) {
             item(key = "scale") {
-                Column(Modifier.fillMaxWidth().background(a.air).statusBarsPadding()) {
-                    TopRow(o.period, months, hidden, pending, act) { vm.period.value = it; side = null; close() }
+                Column(Modifier.fillMaxWidth().background(a.air).statusBarsPadding().padding(top = AwningHeight + 4.dp)) {
                     // Money today, whichever month the scale shows. While typing it is what the balance would become, and says so.
                     val account = o.accounts.find { it.id == pad.accountId }
                     val change = draft?.takeIf { it.minor > 0 && account?.kind?.isLiquid == true && LocalDate.ofEpochDay(pad.epochDay) <= LocalDate.now() }?.let { d -> val was = before?.let { it.income - it.spending } ?: 0; (if (d.side == Side.INCOME) d.minor else -d.minor) - was } ?: 0L
                     val checks by vm.reconciliations.collectAsStateWithLifecycle(); val doubtful = o.accounts.count { it.kind.isLiquid && needsCheck(it, checks[it.id]) }
+                    Box(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).clickableRow { breakdown = true }.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(if (change != 0L) R.string.balance_if_saved else if (now) R.string.combined_balance else R.string.combined_today), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = if (change != 0L) FontWeight.SemiBold else FontWeight.Normal)
+                        Row(Modifier.heightIn(min = 48.dp).padding(end = 148.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(if (change != 0L) R.string.balance_if_saved else if (now) R.string.combined_balance else R.string.combined_today), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f, false), fontWeight = if (change != 0L) FontWeight.SemiBold else FontWeight.Normal)
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.see_accounts), Modifier.size(20.dp), a.airSoft)
                         }
                         Balance(money(o.liquid + change))
                         if (doubtful > 0 && draft == null) Text(pluralStringResource(R.plurals.balances_to_check, doubtful, doubtful), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
                     }
-                    val says = if (hidden) stringResource(R.string.scale_hidden) else stringResource(R.string.scale_says, money(income), money(spending))
-                    Scale(scale, weights, draft, hidden, side, says) { h.pick(); pick(it) }
-                    Box(Modifier.fillMaxWidth().height(4.dp).background(a.iron))
-                }
-            }
-            // The pans are always income on the left, so their figures stay under them in right-to-left languages too.
-            item(key = "sides") {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Edge).padding(top = 12.dp).height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                        SideCard(R.string.income, o.totals.income, a.income, a.onIncome, side == Side.INCOME, Modifier.weight(1f)) { pick(Side.INCOME) }
-                        SideCard(R.string.personal_spending, o.totals.spending, a.spending, a.onSpending, side == Side.SPENDING, Modifier.weight(1f)) { pick(Side.SPENDING) }
+                    TopIcons(hidden, pending, act, Modifier.align(Alignment.TopEnd))
                     }
+                    val says = if (hidden) stringResource(R.string.scale_hidden) else stringResource(R.string.scale_says, money(income), money(spending))
+                    // A tag hangs from each pan with its total. The pans are always income on the left, in right-to-left languages too.
+                    val month = o.period.start.format(DateTimeFormatter.ofPattern("MMM"))
+                    Scale(scale, weights, draft, hidden, side, says, { t -> val inn = t == Side.INCOME
+                        Tag(if (now) stringResource(if (inn) R.string.income else R.string.spending) else stringResource(if (inn) R.string.month_income else R.string.month_spending, month), if (inn) o.totals.income else o.totals.spending, if (inn) a.income else a.spending, if (inn) a.onIncome else a.onSpending, side == t) { pick(t) } }) { h.pick(); pick(it) }
+                    // The counter the scale stands on, and the sheet that lies over its edge.
+                    Box(Modifier.fillMaxWidth().height(42.dp).background(a.bar)) { Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) }
                 }
             }
             val s = side
@@ -203,7 +203,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                         if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
                     }
                 }
-                item(key = "title") { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named)) }
+                item(key = "title") { Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named), Modifier.weight(1f)); Months(o.period, months) { vm.period.value = it; side = null; close() } } }
                 if (o.accounts.none { !it.archived }) item { Box(Modifier.padding(20.dp)) { FilledTonalButton(act.addAccount, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } } }
                 else if (o.recent.isEmpty()) item { EmptyCard(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.no_activity)) }
                 o.recent.groupBy { it.epochDay }.forEach { (day, rows) ->
@@ -215,14 +215,16 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
         // The list passes behind the bar and ends there, rather than showing again underneath it.
         Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((bottom - 46.dp).coerceAtLeast(0.dp)).background(MaterialTheme.colorScheme.background))
         // Keeps the clock readable while the list passes under it.
-        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(a.air))
+        Column { Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(a.sign)); Awning(AwningHeight) }
     }
 }
 
 @Composable private fun Rule(start: Dp = 0.dp) = Box(Modifier.padding(start = start).fillMaxWidth().height(1.dp).background(LocalAccents.current.rule))
 
-@Composable private fun Heading(text: String) =
-    Text(text, Modifier.padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 10.dp).semantics { heading() }, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+private val AwningHeight = 34.dp
+
+@Composable private fun Heading(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 8.dp).semantics { heading() }, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable private fun EmptyCard(icon: ImageVector, text: String) =
     Row(Modifier.padding(horizontal = Edge).fillMaxWidth().card().padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { WeightTile(icon, LocalAccents.current.tile); Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp) }
@@ -231,23 +233,24 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
 private fun LinkText(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Box(modifier.clip(RoundedCornerShape(8.dp)).clickableRow(onClick).heightIn(min = 48.dp), Alignment.CenterStart) { Text(text, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
 
-/** The month is the title. The year shows once it is needed to tell. */
+/** Earlier months, one tap at a time. Nothing is shown while there is only this one. */
 @Composable
-private fun TopRow(p: Period, months: List<Period>, hidden: Boolean, pending: Int, act: HomeActions, onPick: (Period) -> Unit) {
+private fun Months(p: Period, months: List<Period>, onPick: (Period) -> Unit) {
     val before = months.lastOrNull { it.start < p.start }; val after = months.firstOrNull { it.start > p.start }
-    val arrows = before != null || after != null
-    val full = p.start.format(DateTimeFormatter.ofPattern("MMMM yyyy")); val day = DateTimeFormatter.ofPattern("d MMM")
-    val title = if (p.start.dayOfMonth != 1) "${p.start.format(day)} – ${p.endExclusive.minusDays(1).format(day)}" else p.start.format(DateTimeFormatter.ofPattern(if (p.start.year == LocalDate.now().year) "MMMM" else "MMM yyyy"))
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (arrows) 4.dp else 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-        if (arrows) IconButton({ before?.let(onPick) }, enabled = before != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
-        Text(title, Modifier.weight(1f, false).semantics { heading(); contentDescription = full; liveRegion = LiveRegionMode.Polite }, autoSize = TextAutoSize.StepBased(15.sp, 23.sp, 1.sp), maxLines = 1, fontWeight = FontWeight.Bold, letterSpacing = (-.01).em)
-        if (arrows) IconButton({ after?.let(onPick) }, enabled = after != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
-        }
-        IconButton(act.hide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
-        IconButton(act.inbox) { BadgedBox({ if (pending > 0) CompactText { Badge(containerColor = LocalAccents.current.spending, contentColor = LocalAccents.current.onSpending) { Text("$pending") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
-        IconButton(act.settings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+    if (before == null && after == null) return
+    val full = p.start.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ before?.let(onPick) }, enabled = before != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
+        Text(p.start.format(DateTimeFormatter.ofPattern(if (p.start.year == LocalDate.now().year) "MMM" else "MMM yy")), Modifier.semantics { contentDescription = full; liveRegion = LiveRegionMode.Polite }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        IconButton({ after?.let(onPick) }, enabled = after != null) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month)) }
     }
+}
+
+@Composable
+private fun TopIcons(hidden: Boolean, pending: Int, act: HomeActions, modifier: Modifier) = Row(modifier.padding(end = 6.dp)) {
+    IconButton(act.hide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
+    IconButton(act.inbox) { BadgedBox({ if (pending > 0) CompactText { Badge(containerColor = LocalAccents.current.spending, contentColor = LocalAccents.current.onSpending) { Text("$pending") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
+    IconButton(act.settings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
 }
 
 /** The one figure that leads. "Rs." is smaller, and the whole line shrinks before it would wrap. */
@@ -258,25 +261,24 @@ private fun Balance(text: String) {
         Modifier.fillMaxWidth(), autoSize = TextAutoSize.StepBased(20.sp, 44.sp, 1.sp), maxLines = 1, lineHeight = 1.05.em, fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, style = LocalTextStyle.current.merge(Tabular))
 }
 
+/** What is on one pan in all, on a tag that hangs from it. A tap opens the list behind it. */
 @Composable
-private fun SideCard(label: Int, minor: Long, color: Color, onColor: Color, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val fill by animateColorAsState(if (on) color else MaterialTheme.colorScheme.surfaceContainerLowest, tween(160), label = "side")
-    val ink by animateColorAsState(if (on) onColor else MaterialTheme.colorScheme.onSurface, tween(160), label = "ink")
-    val turn by animateFloatAsState(if (on) 180f else 0f, tween(220), label = "turn")
-    val h = haptics()
-    val quiet = if (on) ink else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxHeight().clip(CardShape).background(fill).toggleable(on, role = Role.Button) { h.pick(); onClick() }.heightIn(min = 76.dp).padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(12.dp, 11.dp).background(if (on) onColor else color, WeightShape))
-            Text(stringResource(label), Modifier.padding(start = 6.dp).weight(1f), color = quiet, fontSize = 15.sp, lineHeight = 20.sp)
-            Icon(Icons.Outlined.ExpandMore, null, Modifier.size(20.dp).rotate(turn), quiet)
+private fun Tag(label: String, minor: Long, color: Color, ink: Color, on: Boolean, onClick: () -> Unit) {
+    val turn by animateFloatAsState(if (on) 180f else 0f, tween(220), label = "turn"); val h = haptics()
+    val shape = with(LocalDensity.current) { val p = TagPoint.toPx(); val c = 9.dp.toPx(); remember(p, c) { tagShape(p, c) } }
+    Box(Modifier.fillMaxWidth().clip(shape).background(color).toggleable(on, role = Role.Button) { h.pick(); onClick() }) {
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 7.dp).size(7.dp).background(LocalAccents.current.air, androidx.compose.foundation.shape.CircleShape))
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = TagPoint + 5.dp, bottom = 7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = ink, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp).rotate(turn), ink) }
+            CompositionLocalProvider(LocalContentColor provides ink) { Figure(money(minor), 20) }
         }
-        CompositionLocalProvider(LocalContentColor provides ink) { Figure(money(minor), 21) }
     }
 }
+private val TagPoint = 11.dp
 
+/** Shrinks until it fits. The smallest size is small on purpose: an amount that is hard to read is better than one that is missing. */
 @Composable
-private fun Figure(text: String, size: Int = 21) = Text(text, Modifier.fillMaxWidth(), autoSize = TextAutoSize.StepBased(13.sp, size.sp, .5.sp), maxLines = 1, fontWeight = FontWeight.SemiBold, lineHeight = 1.32.em, style = LocalTextStyle.current.merge(Tabular))
+private fun Figure(text: String, size: Int = 21) = Text(text, Modifier.fillMaxWidth(), autoSize = TextAutoSize.StepBased(6.sp, size.sp, .5.sp), maxLines = 1, fontWeight = FontWeight.SemiBold, lineHeight = 1.32.em, style = LocalTextStyle.current.merge(Tabular))
 
 /** Something that needs the user, with the one thing to do about it. */
 @Composable
@@ -302,9 +304,9 @@ private fun GroupBy(side: Side, by: Grouping, onPick: (Grouping) -> Unit) { val 
 
 /** The icon on a weight. The heavier the group, the bigger its weight. */
 @Composable
-private fun WeightTile(icon: ImageVector, fill: Color, part: Float = 1f) = Box(Modifier.size(46.dp, 42.dp), Alignment.Center) {
+private fun WeightTile(icon: ImageVector, fill: Color, part: Float = 1f) = Box(Modifier.size(44.dp), Alignment.Center) {
     val k = .6f + .4f * sqrt(part.coerceIn(0f, 1f))
-    Box(Modifier.size(46.dp * k, 42.dp * k).background(fill, WeightShape))
+    Box(Modifier.size(44.dp * k).background(fill, RoundedCornerShape(14.dp * k)))
     Icon(icon, null, Modifier.size((12 + 9 * k).dp))
 }
 
@@ -343,12 +345,11 @@ private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, t
 }
 
 @Composable
-private fun DayCard(vm: LedgerViewModel, day: Long, rows: List<ActivityRow>, opened: String?, bottom: Dp, onOpen: (String) -> Unit, act: HomeActions) = Column(Modifier.padding(horizontal = Edge).padding(bottom = 14.dp)) {
-    Text(shortDay(day), Modifier.padding(start = 4.dp, bottom = 6.dp).semantics { heading() }, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-    Column(Modifier.fillMaxWidth().card()) {
-        rows.forEachIndexed { i, r ->
-            if (i > 0) Rule(72.dp)
-            Box(Modifier.padding(horizontal = 14.dp)) { EntryLine(vm, r, null, opened == r.id, bottom, { onOpen(r.id) }, act, leading = { WeightTile(entryIcon(r), if (r.type == EntryType.INCOME || r.type == EntryType.REFUND) LocalAccents.current.incomeTint else LocalAccents.current.tile) }) }
+private fun DayCard(vm: LedgerViewModel, day: Long, rows: List<ActivityRow>, opened: String?, bottom: Dp, onOpen: (String) -> Unit, act: HomeActions) = Column(Modifier.padding(horizontal = Edge).padding(bottom = 6.dp)) {
+    Text(shortDay(day), Modifier.padding(start = 4.dp, bottom = 2.dp).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth()) {
+        rows.forEach { r ->
+            Box(Modifier.padding(horizontal = 4.dp)) { EntryLine(vm, r, null, opened == r.id, bottom, { onOpen(r.id) }, act, leading = { WeightTile(entryIcon(r), if (r.type == EntryType.INCOME || r.type == EntryType.REFUND) LocalAccents.current.incomeTint else LocalAccents.current.tile) }) }
         }
     }
 }
@@ -425,7 +426,7 @@ private fun hang(angle: Float, s: Side): Offset {
 }
 
 @Composable
-internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: Draft?, hidden: Boolean, chosen: Side?, says: String, onSide: (Side) -> Unit) {
+internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: Draft?, hidden: Boolean, chosen: Side?, says: String, /** Hung from each pan, and moving with it. */ tags: (@Composable (Side) -> Unit)? = null, onSide: (Side) -> Unit) {
     val a = LocalAccents.current
     val resolver = LocalContext.current.contentResolver
     var frame by remember { mutableIntStateOf(0) }
@@ -442,8 +443,8 @@ internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: D
     val beam = remember { beamPath() }
     val foot = remember { Path().apply { moveTo(132f, H); cubicTo(132f, 206f, 158f, 202f, 180f, 202f); cubicTo(202f, 202f, 228f, 206f, 228f, H); close() } }
     val post = remember { Path().apply { moveTo(176f, PIVOT); lineTo(184f, PIVOT); lineTo(187f, 204f); lineTo(173f, 204f); close() } }
-    Box(Modifier.fillMaxWidth(), Alignment.Center) {
-        Canvas(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(W / H).semantics { contentDescription = says; role = Role.Image }
+    val picture: @Composable (Modifier) -> Unit = { frameSize ->
+        Canvas(frameSize.semantics { contentDescription = says; role = Role.Image }
             .pointerInput(Unit) { detectTapGestures { p ->
                 val k = size.width / W
                 Side.entries.find { s -> val c = hang(scale.angle, s); Rect(c.x - 60, c.y + 6, c.x + 60, c.y + 122).contains(p / k) }?.let(onSide)
@@ -452,7 +453,10 @@ internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: D
             withTransform({ scale(size.width / W, size.width / W, Offset.Zero) }) {
                 drawArc(a.thread, 227f, 86f, false, Offset(136f, 14f), Size(88f, 88f), style = Stroke(2f, cap = StrokeCap.Round))
                 drawLine(a.iron, Offset(180f, 9f), Offset(180f, 18f), 3f, StrokeCap.Round)
-                drawPath(post, a.iron); drawPath(foot, a.iron)
+                val deep = size.height / (size.width / W) // Taller than the picture when tags hang below it: the post grows, the rest stays.
+                if (deep <= H + 1) { drawPath(post, a.iron); drawPath(foot, a.iron) }
+                else { drawPath(Path().apply { moveTo(176f, PIVOT); lineTo(184f, PIVOT); lineTo(188f, deep - 8f); lineTo(172f, deep - 8f); close() }, a.iron); withTransform({ translate(0f, deep - H) }) { drawPath(foot, a.iron) }
+                    Side.entries.forEach { s -> val c = under(scale, s); drawLine(a.iron, Offset(c.x, c.y - 4f), Offset(c.x, c.y + STRING), 1.8f) } }
                 Side.entries.forEach { s -> val c = hang(scale.angle, s); withTransform({ translate(c.x, c.y); rotate(scale.swing(s), Offset.Zero) }) { pan(scale.layers(s), s, chosen != null && chosen != s, a, pans) } }
                 withTransform({ translate(W / 2, PIVOT); rotate(scale.angle, Offset.Zero) }) {
                     drawPath(beam, a.iron)
@@ -461,7 +465,24 @@ internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: D
             }
         }
     }
+    if (tags == null) return Box(Modifier.fillMaxWidth(), Alignment.Center) { picture(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(W / H)) }
+    Layout({ picture(Modifier); tags(Side.INCOME); tags(Side.SPENDING) }, Modifier.fillMaxWidth()) { m, limits ->
+        val wide = minOf(limits.maxWidth, 440.dp.roundToPx()); val k = wide / W; val gap = 6.dp.roundToPx()
+        // As wide as fits between the edge and the post, whatever the phone. Room below is kept for the lowest a pan can go, so nothing jumps.
+        val room = minOf(2 * ((W / 2 - ARM) * k - gap), 2 * ((ARM - 11) * k)).toInt()
+        val (one, two) = m.drop(1).map { it.measure(Constraints.fixedWidth(room)) }
+        val low = (PIVOT + ARM * sin(Tarazu.TILT * PI.toFloat() / 180) + BOWL + STRING - 3) * k; val tall = (low + maxOf(one.height, two.height) + 10.dp.toPx()).roundToInt()
+        val drawn = m[0].measure(Constraints.fixed(wide, tall)); val left = (limits.maxWidth - wide) / 2
+        layout(limits.maxWidth, tall) {
+            drawn.place(left, 0); frame // Read here, so the tags follow the pans without anything being built again.
+            listOf(Side.INCOME to one, Side.SPENDING to two).forEach { (s, t) -> val c = under(scale, s); t.place(left + (c.x * k).roundToInt() - t.width / 2, ((c.y + STRING - 3) * k).roundToInt()) }
+        }
+    }
 }
+private const val BOWL = 114f
+private const val STRING = 9f
+/** The lowest point of a pan, where its tag is tied. */
+private fun under(scale: Tarazu, s: Side): Offset { val c = hang(scale.angle, s); val r = scale.swing(s) * PI.toFloat() / 180; return Offset(c.x - BOWL * sin(r), c.y + BOWL * cos(r)) }
 
 private fun beamPath() = Path().apply {
     moveTo(-2.4f, -6f); lineTo(0f, -36f); lineTo(2.4f, -6f); close()

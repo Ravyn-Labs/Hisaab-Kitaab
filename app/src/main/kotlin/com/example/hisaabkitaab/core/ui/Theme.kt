@@ -50,6 +50,8 @@ data class AccentColors(
     val spending: Color, val spendingAlt: Color, val onSpending: Color, val spendingTint: Color,
     val rule: Color, val tile: Color,
     val bar: Color, val barButton: Color, val barSoft: Color,
+    /** The shop: its sign and the darker stripes of the awning, what is written on it, and the light stripes. The bar is its counter. */
+    val sign: Color, val onSign: Color, val stripe: Color,
 )
 /** On the bar in both themes. */
 object OnBar { val ink = Color(0xFF291719); val go = Color(0xFFF9EDED); val soft = Color(0xFFDCCBCD); val warn = Color(0xFFFFC2B8); val link = Color(0xFFF7CDD1) }
@@ -58,13 +60,15 @@ private val LightAccents = AccentColors(
     air = Color(0xFFF7CDD1), airSoft = Color(0xFF5B4345), iron = Color(0xFF291719), thread = Color(0xFF85696C),
     income = Color(0xFF04585C), incomeAlt = Color(0xFF196D71), onIncome = Color.White, incomeTint = Color(0xFFD3EEEF),
     spending = Color(0xFFB22F5E), spendingAlt = Color(0xFFC9496E), onSpending = Color.White, spendingTint = Color(0xFFFDDDE2),
-    rule = Color(0xFFE9E0E1), tile = Color(0xFFF2E8E9), bar = Color(0xFF291719), barButton = Color(0xFF473133), barSoft = Color(0xFFC9B9BA),
+    rule = Color(0xFFE9E0E1), tile = Color(0xFFF2E8E9), bar = Color(0xFF682943), barButton = Color(0xFF87445F), barSoft = Color(0xFFEBCCD5),
+    sign = Color(0xFFA62757), onSign = Color.White, stripe = Color.White,
 )
 private val DarkAccents = AccentColors(
     air = Color(0xFF371C21), airSoft = Color(0xFFD2BCBE), iron = Color(0xFFEDD8DA), thread = Color(0xFF866D6F),
     income = Color(0xFF7CCED2), incomeAlt = Color(0xFF9EDEE2), onIncome = Color(0xFF06292B), incomeTint = Color(0xFF193C3D),
     spending = Color(0xFFF487A2), spendingAlt = Color(0xFFFBA4B6), onSpending = Color(0xFF3B0A1B), spendingTint = Color(0xFF4F2731),
-    rule = Color(0xFF3A2C2E), tile = Color(0xFF382B2C), bar = Color(0xFF402D2F), barButton = Color(0xFF5A4346), barSoft = Color(0xFFD6C6C7),
+    rule = Color(0xFF3A2C2E), tile = Color(0xFF382B2C), bar = Color(0xFF5A2440), barButton = Color(0xFF7C3B5B), barSoft = Color(0xFFEBCCD5),
+    sign = Color(0xFF8D2450), onSign = Color.White, stripe = Color(0xFFF0D3DA),
 )
 val LocalAccents = staticCompositionLocalOf { LightAccents }
 

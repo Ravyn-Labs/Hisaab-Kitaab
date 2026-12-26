@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.hisaabkitaab.core.time.Period
 import com.example.hisaabkitaab.core.ui.LocalAccents
-import com.example.hisaabkitaab.core.ui.WeightShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.hisaabkitaab.data.local.ActivityRow
 import com.example.hisaabkitaab.data.local.CategoryEntity
 import com.example.hisaabkitaab.domain.capture.AlertKind
@@ -26,9 +26,9 @@ import com.example.hisaabkitaab.domain.ledger.EntryType
 import com.example.hisaabkitaab.domain.scale.*
 import java.time.LocalDate
 
-/** Everything that has a weight on the scale wears the shape of a weight. Tools and settings do not. */
+/** The tile behind an icon. Tools and settings have none. */
 @Composable
-fun Mark(icon: ImageVector, fill: Color = LocalAccents.current.tile) = Box(Modifier.size(44.dp, 40.dp).background(fill, WeightShape), Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurface) }
+fun Mark(icon: ImageVector, fill: Color = LocalAccents.current.tile) = Box(Modifier.size(42.dp).background(fill, RoundedCornerShape(14.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurface) }
 
 /** Every category by name, so a list of entries can show what each one was for. */
 val LocalCategories = staticCompositionLocalOf<Map<String, CategoryEntity>> { emptyMap() }

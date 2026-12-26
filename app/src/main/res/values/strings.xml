@@ -815,4 +815,7 @@
     <string name="hidden_body">This happens while a security code is unread. If it was a payment, paste it here.</string>
     <string name="paste_it">Paste message</string>
     <string name="dismiss">Dismiss</string>
+    <string name="spending">Spending</string>
+    <string name="month_income">%1$s income</string>
+    <string name="month_spending">%1$s spending</string>
 </resources>

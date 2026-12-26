@@ -22,6 +22,7 @@ Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pa
 
 | Restore point | What it brings back |
 |---|---|
+| tag `before-shopfront` | Rose Home with two cards under the scale and a six-sided + |
 | tag `home-before-gulabi` | Green Home with the shop scale |
 | tag `home-before-tarazu` | Wavy blue balance card |
 | tag `home-before-waves` | The original simple Home |
@@ -100,7 +101,7 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 ## Tests
 
 - 137 unit tests pass.
-- Device tests: about 150. **The whole set has not been run on this final version.** The owner chose to skip it. What was run: `AcceptanceTest`, `AmountFormsTest` and `HomeTest` passed together (22), then `CaptureTest` and `AcceptanceTest` ran with 26 of 29 passing. The 3 failures were mistakes in new `CaptureTest` cases (references too short to count, one expectation too strict). They were corrected but not run again. The bottom bar was changed after that. Run everything first.
+- Device tests: about 150. **The whole set has not been run on this final version.** The owner chose to skip it. What was run: `AcceptanceTest`, `AmountFormsTest` and `HomeTest` passed together (22), then `CaptureTest` and `AcceptanceTest` ran with 26 of 29 passing. The 3 failures were mistakes in new `CaptureTest` cases (references too short to count, one expectation too strict). They were corrected but not run again. After that the bottom bar, Home and the top of every screen were redesigned as a shopfront and looked at on the emulator only. Run everything first.
 - `FeatureTourTest`, `PracticalUseTest` and `CoreJourneyTest` were adapted to the new screens. Their last failures were old wording, since corrected and not run again.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.
 - `PeopleTest.backupKeepsPeopleAndRejectsOverpaid` failed once in an earlier full run and passed by itself. It expects a fixed order for entries saved in the same instant.

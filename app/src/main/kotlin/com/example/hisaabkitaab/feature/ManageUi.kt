@@ -64,7 +64,7 @@ fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), 
 internal fun SubScreen(title: String, back: () -> Unit, snack: SnackbarHostState? = null, content: @Composable (PaddingValues) -> Unit) {
     BackHandler(onBack = back)
     // Keeps the box being typed in above the keyboard.
-    Scaffold(Modifier.imePadding(), topBar = { TopAppBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
+    Scaffold(Modifier.imePadding(), topBar = { ShopBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
         IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { snack?.let { SnackbarHost(it) } }, content = content)
 }
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.app.AppLock
 import com.example.hisaabkitaab.app.UiPrefs
 import com.example.hisaabkitaab.data.repository.EditableEntry
@@ -176,8 +177,8 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
             Scaffold(
                 // What is behind the open menu cannot be used, so screen readers skip it too. Behind the number pad it stays, because the verdict is read out as the amount changes.
                 modifier = if (bar != BarMode.MENU) Modifier else Modifier.clearAndSetSemantics { },
-                topBar = { if (!home) TopAppBar({ Text(stringResource(if (reviewing) R.string.review_inbox else tab.label), Modifier.semantics { heading() }) }, actions = {
-                    IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
+                topBar = { if (!home) ShopBar({ Text(stringResource(if (reviewing) R.string.review_inbox else tab.label), Modifier.semantics { heading() }) }, actions = {
+                    IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge(containerColor = LocalAccents.current.onSign, contentColor = LocalAccents.current.sign) { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
                     IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
                 }) },
                 snackbarHost = { SnackbarHost(snack) { Snackbar(it, shape = RoundedCornerShape(16.dp)) } },

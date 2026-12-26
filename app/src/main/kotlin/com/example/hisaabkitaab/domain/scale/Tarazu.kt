@@ -168,7 +168,7 @@ class Tarazu {
     companion object {
         const val DRAFT = "\u0000draft"
         const val OTHERS = "\u0000others"
-        private const val TILT = 12.5f
+        const val TILT = 12.5f
         private const val TALLEST = 66.0
         /** A weight thinner than this cannot be told apart from its neighbours. */
         private const val SMALLEST = 4.5

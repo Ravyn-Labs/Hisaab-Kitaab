@@ -73,9 +73,9 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
     val csv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(data::openCsv) }
     LaunchedEffect(message) { message?.let { m -> if (m.text == R.string.msg_restored) { data.message.value = null; done(); return@LaunchedEffect }; snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); data.message.value = null } }
     BackHandler(step > 0 || statement != null) { if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }
-    Scaffold(snackbarHost = { SnackbarHost(snack) }) { inner ->
+    Scaffold(topBar = { Column { Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(LocalAccents.current.sign)); Awning() } }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).imePadding().fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (step > 0 || statement != null) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (step > 0 || statement != null) IconButton({ if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
                 Text(stringResource(R.string.setup_step, step + 1, 3), Modifier.weight(1f).padding(start = if (step == 0) 16.dp else 0.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (step == 1 && statement == null) TextButton({ prefs.setSetupStep(2) }) { Text(stringResource(R.string.skip)) }
@@ -98,12 +98,12 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
 private fun ColumnScope.Welcome(start: () -> Unit, restore: () -> Unit) = Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
     val a = LocalAccents.current
     // The app's own instrument, with something being put on it.
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(a.air).padding(top = 28.dp).clearAndSetSemantics { }) {
+    Column(Modifier.fillMaxWidth().background(a.air).padding(top = 28.dp).clearAndSetSemantics { }) {
         val scale = remember { Tarazu() }; val period = remember { com.example.hisaabkitaab.core.time.Period.monthly(LocalDate.now()) }
         var n by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(Unit) { while (n < Sample.size) { delay(if (n == 0) 350 else 520); n++ } }
         Scale(scale, remember(n) { period to Sample.take(n) }, null, false, null, "") { }
-        Box(Modifier.fillMaxWidth().height(4.dp).background(a.iron))
+        Box(Modifier.fillMaxWidth().height(14.dp).background(a.bar))
     }
     Column(Modifier.padding(24.dp), Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.welcome_title), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Home is a shopfront: a striped awning, the scale on its counter, and a tag hanging from each pan with its total. The month title is gone, so the balance sits higher; earlier months are beside Recent activity. The weights work as before.
+- The + is a white circle in the middle of the bottom bar. Every screen has the same shop sign on top.
 - Home leads with one combined balance: recorded money today in cash, bank and wallets. Tap it for the accounts that add up to it and for what is left out. Available to spend, Per day, days left and the "ahead" or "overspent" lines are gone from Home. The plan is in Insights, Reports.
 - Entries dated after today no longer change today's balance, or this month's income and spending, before their day.
 - New first launch in three steps that can be left and resumed: start or restore, accounts, automatic capture with a demo. Several accounts can be added at once, and a balance can be left unknown.

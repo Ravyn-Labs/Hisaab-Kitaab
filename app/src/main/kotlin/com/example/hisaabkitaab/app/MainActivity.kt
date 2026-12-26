@@ -62,7 +62,7 @@ class MainActivity : FragmentActivity() {
             // navigation bar background, which would otherwise stay light behind light buttons.
             LaunchedEffect(dark) {
                 enableEdgeToEdge(
-                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    SystemBarStyle.dark(Color.TRANSPARENT), // The shop sign is behind the clock in both themes.
                     SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { dark },
                 )
             }

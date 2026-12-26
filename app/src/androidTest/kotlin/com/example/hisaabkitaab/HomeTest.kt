@@ -55,13 +55,13 @@ class HomeTest : ScreenTest() {
             services.ledger.post(EntryCommand.Expense(from, 90_000, "food.groceries"), EntryDetails(LocalDate.now(), "Rice", ""), "k2") as CommandResult.Success
             services.ledger.post(EntryCommand.Income(from, 500_000, "income.salary"), EntryDetails(LocalDate.now(), "Pay", ""), "k3") as CommandResult.Success
         }
-        combined("103,800"); tap("Personal spending"); wait("Shop or person"); gone("Pay")
+        combined("103,800"); tap("Spending"); wait("Shop or person"); gone("Pay")
         // Every way of grouping adds up to the same pan.
         wait("2 entries, 100%"); tap("Account"); wait("Bank"); wait("2 entries, 100%"); tap("Shop or person"); wait("Rice"); wait("75%"); tap("Category")
         row("Groceries"); row("Bread"); tap("Edit amount"); wait("Edit Bread"); repeat(3) { icon("Delete last digit") }; listOf("8", "0", "0").forEach { tap(it) }; combined("103,300"); tap("Save"); gone("Edit Bread"); combined("103,300")
         val bread = rows().single { it.title == "Bread" }; assertEquals(80_000L, bread.amountMinor); assertEquals("from the corner", bread.notes); assertEquals("Groceries", bread.categoryName)
         reveal("Bread"); row("Bread"); tap("Reverse"); wait("Reverse this transaction?"); ui.onAllNodes(hasText("Reverse") and hasClickAction() and hasAnyAncestor(isDialog())).onLast().press(); gone("Bread"); assertEquals(1, rows().count { it.type.name == "EXPENSE" })
-        ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0); tap("Personal spending"); row("Groceries"); row("Groceries"); tap("Account"); row("Bank")
+        ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0); tap("Spending"); row("Groceries"); row("Groceries"); tap("Account"); row("Bank")
     }
     @Test fun hiddenAmountsStayHidden() {
         quick("Income", "9", "000"); tap("Add"); combined("109,000"); messageGone(); icon("Hide amounts"); gone("109,000")
