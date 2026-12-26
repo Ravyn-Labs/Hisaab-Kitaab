@@ -58,15 +58,15 @@ abstract class ScreenTest {
     protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()
     /** The full form, where every kind of entry can be chosen. Transfer opens it directly. */
-    protected fun openForm() { icon("Add"); tap("Transfer"); wait("Title (optional)") }
+    protected fun openForm() { icon("Add"); tap("Transfer"); wait("Save and add another"); ui.onNode(hasText("More details") and hasClickAction()).performScrollTo().press(); ui.waitForIdle() }
     protected fun openAdd(type: String) { openForm(); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
     protected fun openMore(kind: String) { openForm(); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }
     protected fun saved() {
         save()
-        try { ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000) } catch (e: ComposeTimeoutException) { throw AssertionError("The form stayed open showing: " + shown(), e) }
+        try { ui.waitUntilDoesNotExist(hasText("Save") and hasClickAction(), 10_000) } catch (e: ComposeTimeoutException) { throw AssertionError("The form stayed open showing: " + shown(), e) }
     }
     protected fun shown() = ui.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes().flatMap { n ->
         n.config.getOrNull(SemanticsProperties.EditableText)?.text?.let { listOf("[$it]") } ?: n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-    protected fun expense(amount: String, title: String, category: String = "Groceries") { openAdd("Expense"); type("Amount", amount); pick("Paid from", "Bank"); pick("Category", category); type("Title (optional)", title); saved() }
+    protected fun expense(amount: String, title: String, category: String = "Groceries") { openAdd("Expense"); type("Amount", amount); pick("Paid from", "Bank"); pick("Category", category); type("Description", title); saved() }
     protected fun balance(name: String) = runBlocking { services.db.ledger().balances().first().single { it.name == name }.balanceMinor }
 }

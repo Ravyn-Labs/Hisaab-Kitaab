@@ -53,8 +53,8 @@ class PracticalUseTest : ScreenTest() {
     @Test fun halfFilledFormsAreNotLost() {
         openAdd("Expense"); type("Amount", "4321"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4")
         wait("Discard this entry?"); tap("Keep editing"); gone("Discard this entry?"); wait("4321"); field("Amount").assertIsDisplayed()
-        shell("input keyevent 4"); wait("Discard this entry?"); tap("Discard"); gone("Title (optional)")
-        openForm(); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Title (optional)") // Nothing typed, nothing asked.
+        shell("input keyevent 4"); wait("Discard this entry?"); tap("Discard"); gone("Description")
+        openForm(); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Description") // Nothing typed, nothing asked.
     }
     @Test fun reversingAsksFirst() {
         spend("Tea", LocalDate.now()); tab("Activity"); tap("Tea"); tap("Reverse"); tap("Cancel"); assertEquals(9_990_000, balance("Bank")); wait("Tea")
@@ -94,7 +94,7 @@ class PracticalUseTest : ScreenTest() {
             assertTrue("$where, box ${i + 1}: ends at $bottom but the keyboard starts at $top", bottom <= top + 4)
         }
     }
-    private fun again() { activity.close(); activity = androidx.test.core.app.ActivityScenario.launch(com.example.hisaabkitaab.app.MainActivity::class.java); wait("Recorded balance") }
+    private fun again() { activity.close(); activity = androidx.test.core.app.ActivityScenario.launch(com.example.hisaabkitaab.app.MainActivity::class.java); wait("Combined balance") }
     private fun setting(row: String) { icon("Settings"); ui.onNodeWithText(row).performScrollTo().performClick(); ui.waitForIdle() }
 
     @Test fun keyboardNeverCoversAnEntryForm() {

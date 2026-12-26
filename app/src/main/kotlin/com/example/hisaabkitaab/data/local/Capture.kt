@@ -59,13 +59,23 @@ interface CaptureDao {
     @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE fingerprint = :f)") suspend fun seen(f: String): Boolean
     @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE referenceHash = :r AND amountMinor = :amount AND direction = :d)")
     suspend fun sameReference(r: String, amount: Long, d: Direction): Boolean
-    @Query("""SELECT EXISTS(SELECT 1 FROM capture_draft WHERE amountMinor = :amount AND status != 'IGNORED' AND ABS(receivedAt - :at) < 600000
+    @Query("""SELECT EXISTS(SELECT 1 FROM capture_draft WHERE amountMinor = :amount AND (direction = :direction OR direction IS NULL OR :direction IS NULL) AND status != 'IGNORED'
+          AND ABS(receivedAt - :at) < (CASE WHEN source = :source THEN 600000 ELSE 129600000 END) AND (accountHint IS NULL OR :hint IS NULL OR accountHint = :hint)
           AND (referenceHash IS NULL OR :r IS NULL))
         OR EXISTS(SELECT 1 FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
           WHERE ABS(p.signedMinor) = :amount AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND e.epochDay = :day
             AND e.sourceDraftId IS NULL AND e.type != 'OPENING' AND e.reversesId IS NULL
             AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id))""")
-    suspend fun looksDuplicate(amount: Long, r: String?, at: Long, day: Long): Boolean
+    suspend fun looksDuplicate(amount: Long, r: String?, at: Long, day: Long, direction: Direction?, source: String, hint: String?): Boolean
+    /** Another source says a different amount for the same reference. */
+    @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE referenceHash = :r AND direction = :d AND amountMinor != :amount AND status != 'IGNORED')") suspend fun disagrees(r: String, amount: Long, d: Direction): Boolean
+    /** The user already said no to what looks like this payment, told by another source. */
+    @Query("""SELECT EXISTS(SELECT 1 FROM capture_draft WHERE status = 'IGNORED' AND kind != 'BALANCE' AND source != :source AND amountMinor = :amount AND direction = :d AND ABS(receivedAt - :at) < 129600000
+          AND (accountHint IS NULL OR :hint IS NULL OR accountHint = :hint) AND (referenceHash IS NULL OR :r IS NULL))""")
+    suspend fun ignoredBefore(source: String, amount: Long, d: Direction, at: Long, hint: String?, r: String?): Boolean
+    /** An alert that was cut off before its amount. */
+    @Query("SELECT * FROM capture_draft WHERE referenceHash = :r AND amountMinor IS NULL AND status = 'PENDING' AND (direction = :d OR direction IS NULL) LIMIT 1") suspend fun cutOff(r: String, d: Direction): CaptureDraftEntity?
+    @Query("UPDATE capture_draft SET amountMinor = :amount, direction = :d, reasons = :reasons WHERE id = :id AND status = 'PENDING' AND amountMinor IS NULL") suspend fun complete(id: String, amount: Long, d: Direction, reasons: String): Int
 
     @Query("SELECT * FROM capture_draft WHERE referenceHash = :r AND amountMinor = :amount AND direction = :d LIMIT 1") suspend fun byReference(r: String, amount: Long, d: Direction): CaptureDraftEntity?
     /** Fills in what an alert from another channel adds. Nothing already known is replaced. */
@@ -73,18 +83,24 @@ interface CaptureDao {
           balanceType = CASE WHEN balanceMinor IS NULL THEN :type ELSE balanceType END, balanceMinor = COALESCE(balanceMinor, :balance), occurredAt = COALESCE(occurredAt, :at) WHERE id = :id AND status = 'PENDING'""")
     suspend fun enrich(id: String, merchant: String?, hint: String?, fee: Long?, balance: Long?, type: BalanceType?, at: Long?)
 
-    /** Recorded by hand within two days, for the same amount and direction, and not already tied to an alert. */
+    /**
+     * Already recorded within two days for the same amount and direction. An entry made from an alert counts only when that alert came
+     * from somewhere else or was the other side of a transfer: twice from one source is two purchases, not one.
+     */
     @Query("""SELECT e.id AS id, e.logicalEventId AS logicalEventId, CASE WHEN e.title != '' THEN e.title ELSE COALESCE((SELECT c.name FROM posting q JOIN category c ON c.id = q.categoryId WHERE q.entryId = e.id LIMIT 1), '') END AS title,
           e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName
         FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
         WHERE p.signedMinor = :signed AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND e.epochDay BETWEEN :day - 2 AND :day + 2
-          AND e.sourceDraftId IS NULL AND e.type NOT IN ('OPENING','ADJUSTMENT') AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id)
-          AND NOT EXISTS (SELECT 1 FROM capture_draft d WHERE d.linkedTo = e.logicalEventId)
+          AND (e.sourceDraftId IS NULL OR EXISTS (SELECT 1 FROM capture_draft s WHERE s.id = e.sourceDraftId AND (s.source != :source OR s.direction != :direction) AND ABS(s.receivedAt - :at) < 172800000
+            AND (s.direction != :direction OR ((s.accountHint IS NULL OR :hint IS NULL OR s.accountHint = :hint) AND (s.referenceHash IS NULL OR :r IS NULL OR s.referenceHash = :r)))))
+          AND e.type NOT IN ('OPENING','ADJUSTMENT') AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id)
+          AND NOT EXISTS (SELECT 1 FROM capture_draft d WHERE d.linkedTo = e.logicalEventId AND d.source = :source AND d.direction = :direction)
         ORDER BY ABS(e.epochDay - :day), e.createdAt DESC LIMIT 3""")
-    suspend fun sameEntries(signed: Long, day: Long): List<SameEntry>
+    suspend fun sameEntries(signed: Long, day: Long, source: String, direction: Direction?, at: Long, hint: String?, r: String?): List<SameEntry>
 
     @Query("UPDATE capture_draft SET status = :to, linkedTo = :link WHERE id = :id AND status = 'PENDING'") suspend fun link(id: String, link: String, to: DraftStatus = DraftStatus.LINKED): Int
     @Query("UPDATE capture_draft SET status = 'PENDING', linkedTo = NULL WHERE id = :id AND status = 'LINKED'") suspend fun unlink(id: String): Int
+    @Query("SELECT logicalEventId FROM entry WHERE sourceDraftId = :id AND reversesId IS NULL ORDER BY createdAt DESC LIMIT 1") suspend fun eventOf(id: String): String?
     @Query("SELECT * FROM capture_draft WHERE status = 'LINKED' AND linkedTo = :event") suspend fun linkedTo(event: String): List<CaptureDraftEntity>
     @Query("UPDATE capture_draft SET balanceDone = 1 WHERE id = :id") suspend fun balanceDone(id: String)
     /** Older figures for the same account say nothing once a newer one has been dealt with. */
@@ -103,6 +119,12 @@ interface CaptureDao {
         WHERE d.source = :source AND d.accountHint = :hint AND a.archived = 0 AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND p.signedMinor = (CASE d.direction WHEN 'DEBIT' THEN -1 ELSE 1 END) * d.amountMinor
         ORDER BY d.receivedAt DESC LIMIT 1""")
     suspend fun usualAccount(source: String, hint: String): String?
+
+    /** What the user chose the last time this name was confirmed. */
+    @Query("""SELECT p.categoryId FROM capture_draft d JOIN entry e ON e.sourceDraftId = d.id JOIN posting p ON p.entryId = e.id JOIN category c ON c.id = p.categoryId
+        WHERE d.merchant = :merchant COLLATE NOCASE AND d.direction = :direction AND e.type IN ('EXPENSE','INCOME') AND c.archived = 0 AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id)
+        ORDER BY e.createdAt DESC LIMIT 1""")
+    suspend fun usualCategory(merchant: String, direction: Direction): String?
 
     @Query("""SELECT COALESCE(SUM(CASE WHEN e.epochDay < :day OR e.occurredAt IS NULL OR e.occurredAt <= :at THEN p.signedMinor ELSE 0 END), 0) AS minor,
           COALESCE(SUM(CASE WHEN e.epochDay = :day AND e.occurredAt > :at THEN p.signedMinor ELSE 0 END), 0) AS later,

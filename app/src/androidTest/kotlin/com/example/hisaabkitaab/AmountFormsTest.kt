@@ -59,7 +59,7 @@ class AmountFormsTest : ScreenTest() {
         val good = linkedMapOf("0.01" to 1L, ".5" to 50L, "5." to 500L, "007" to 700L, "1,234.56" to 123_456L, "12,34,567" to 123_456_700L, " 42 " to 4_200L, "9999999999.99" to 999_999_999_999L, "10000000000" to 1_000_000_000_000L)
         for (type in listOf("Income", "Expense")) good.forEach { (text, minor) ->
             openAdd(type); field("Amount").performTextReplacement(text); pick(if (type == "Income") "Received in" else "Paid from", "Bank"); pick("Category", if (type == "Income") "Salary" else "Groceries"); save()
-            ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000)
+            ui.waitUntilDoesNotExist(hasText("Description"), 10_000)
             val row = runBlocking { services.db.ledger().activity("", 1).first().single() }
             assertEquals("$type $text", minor, row.amountMinor)
         }

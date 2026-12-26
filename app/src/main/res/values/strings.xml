@@ -49,7 +49,7 @@
     <string name="from_account">From</string>
     <string name="to_account">To</string>
     <string name="category">Category</string>
-    <string name="title_optional">Title (optional)</string>
+    <string name="title_optional">Description</string>
     <string name="date_value">Date: %1$s</string>
     <string name="account_type">Type</string>
     <string name="account_name">Name</string>
@@ -82,7 +82,7 @@
     <string name="per_day_budget">The daily figure is held down by your overall budget.</string>
     <string name="err_range">The maximum is below the minimum.</string>
     <string name="err_dates">The end date is before the start date.</string>
-    <string name="future_date">This date is in the future. The amount still counts in your balance from now.</string>
+    <string name="future_date">This date is in the future. It joins your balance on that day.</string>
     <string name="opening_help_bank">Optional. Use a minus sign if the account is overdrawn. This is your own figure; no bank is connected.</string>
     <string name="err_choose">Choose one.</string>
     <string name="err_name">Enter a name.</string>
@@ -91,12 +91,8 @@
     <string name="err_archived">That account is archived.</string>
     <string name="err_save">Couldn\'t save. Nothing was changed.</string>
     <string name="err_reverse">Couldn\'t reverse. Nothing was changed.</string>
-    <string name="welcome_title">Know where your money goes.</string>
-    <string name="welcome_body">Record spending, income and transfers in one place. Everything stays encrypted on this device, with no sign-up and no internet access.</string>
-    <string name="get_started">Get started</string>
-    <string name="first_account">Add your first account</string>
-    <string name="first_account_body">Start with cash, or choose another type. You can add more later.</string>
-    <string name="set_up_later">Set up later</string>
+    <string name="welcome_title">See where your money is and where it went.</string>
+    <string name="welcome_body">Your bank, wallets and cash in one place, kept on this phone with no account and no internet.</string>
     <string name="open_failed_title">Can\'t open your records</string>
     <string name="open_failed_body">Nothing was deleted. Check that the device has free storage, then try again.</string>
     <string name="key_unavailable">The key that unlocks your records is not available on this device. Nothing was deleted.</string>
@@ -491,10 +487,10 @@
     <string name="widget_amounts_help">Anyone who sees your home screen can read them. App lock doesn\'t cover widgets.</string>
     <string name="widget_quick">Quick add</string>
     <string name="widget_quick_help">Add an expense, income or transfer</string>
-    <string name="widget_summary">Daily budget</string>
-    <string name="widget_summary_help">What you can spend per day. Amounts are hidden unless you allow them in Settings.</string>
-    <string name="widget_per_day">Available per day</string>
-    <string name="widget_available">%1$s in total</string>
+    <string name="widget_summary">My money</string>
+    <string name="widget_summary_help">Your combined balance and what you spent this month. Amounts are hidden unless you allow them in Settings.</string>
+    <string name="widget_per_day">Combined balance</string>
+    <string name="widget_spent">%1$s spent this month</string>
     <string name="widget_open">Tap to open</string>
     <string name="shortcut_expense">Add expense</string>
     <string name="shortcut_income">Add income</string>
@@ -502,19 +498,8 @@
     <plurals name="bills_open"><item quantity="one">%1$d bill not recorded</item><item quantity="other">%1$d bills not recorded</item></plurals>
 
     <!-- Home: the scale -->
-    <string name="ahead_now">%1$s ahead this month</string>
-    <string name="ahead_in">%1$s ahead in %2$s</string>
-    <string name="over_now">%1$s overspent this month</string>
-    <string name="over_in">%1$s overspent in %2$s</string>
-    <string name="leaves_ahead">This leaves you %1$s ahead</string>
-    <string name="leaves_over">This leaves you %1$s overspent</string>
-    <string name="even">Income and spending are even</string>
-    <string name="scale_empty">Nothing on the scale yet</string>
     <string name="amounts_hidden">Amounts are hidden</string>
     <string name="scale_says">Scale. Income %1$s, personal spending %2$s.</string>
-    <string name="over_before">%1$s over %2$s</string>
-    <string name="under_before">%1$s under %2$s</string>
-    <string name="same_as">Same as %1$s</string>
     <string name="group_category">Category</string>
     <string name="group_account">Account</string>
     <string name="group_place">Shop or person</string>
@@ -635,7 +620,6 @@
     <string name="over_budget_by">%1$s: %2$s over</string>
     <string name="your_budget">Budget</string>
     <string name="budget_would_leave">%1$s of budget left</string>
-    <string name="a_day">%1$s a day</string>
     <string name="saved_one">Saved %1$s. Ready for the next.</string>
     <string name="favourite">Mark or unmark as favourite</string>
     <string name="another_date">Another date</string>
@@ -736,4 +720,76 @@
     <string name="up_to">Up to %1$s</string>
     <string name="play">Play</string>
     <string name="day">Day</string>
+
+    <!-- First launch -->
+    <string name="setup_step">Step %1$d of %2$d</string>
+    <string name="skip">Skip</string>
+    <string name="start_fresh">Start fresh</string>
+    <string name="my_accounts">My accounts</string>
+    <string name="my_accounts_body">Tap each place you keep money. Add the same one twice if you have two.</string>
+    <string name="other_bank">Other bank or wallet</string>
+    <string name="remove_named">Remove %1$s</string>
+    <string name="balance_unknown_help">Leave it empty if you do not know. That is not the same as zero.</string>
+    <string name="err_amount_invalid_zero">Enter an amount such as 8000. Only a bank account can be below zero.</string>
+    <string name="balance_on">This was the balance on: %1$s</string>
+    <string name="combined_balance">Combined balance</string>
+    <plurals name="balances_unknown"><item quantity="one">%1$d balance is not known yet and is not counted.</item><item quantity="other">%1$d balances are not known yet and are not counted.</item></plurals>
+    <plurals name="accounts_ready"><item quantity="one">%1$d account is already saved.</item><item quantity="other">%1$d accounts are already saved.</item></plurals>
+    <plurals name="save_accounts"><item quantity="one">Save %1$d account</item><item quantity="other">Save %1$d accounts</item></plurals>
+    <string name="auto_capture">Catch payments automatically</string>
+    <string name="auto_capture_on">When your bank or wallet sends an alert, the app can prepare the entry for you. Choose which apps and which SMS senders it may read. Everything else is ignored.</string>
+    <string name="auto_capture_share">This version cannot read notifications. Share or paste a bank message or email, and the app prepares the entry for you.</string>
+    <string name="auto_capture_promise">Messages are read on this phone and not kept. Nothing is recorded until you confirm it.</string>
+    <string name="try_example">Try it with an invented alert</string>
+    <string name="example_alert">Rs. 350 paid at Campus Cafe from wallet **1234. Never share your OTP.</string>
+    <string name="example_note">A real one would wait in your Review inbox like this. This example was not saved.</string>
+    <string name="finish_setup">Open my hisaab</string>
+
+    <!-- Home and the combined balance -->
+    <string name="combined_today">Combined balance today</string>
+    <string name="balance_if_saved">Combined balance if you save this</string>
+    <string name="see_accounts">See the accounts</string>
+    <string name="scale_hidden">Scale. Amounts are hidden.</string>
+    <plurals name="balances_to_check"><item quantity="one">%1$d account needs checking</item><item quantity="other">%1$d accounts need checking</item></plurals>
+    <string name="recorded_not_live">From what you recorded up to today. It is not a live bank balance.</string>
+    <string name="balance_not_set">Balance not set</string>
+    <string name="not_known">Not known</string>
+    <string name="inside_total">Part of this total</string>
+    <string name="outside_total">Not in this total</string>
+    <string name="saved_for">Set aside for %1$s</string>
+    <string name="held_for">Held for someone else, %1$s</string>
+    <string name="x_owed">%1$s owed</string>
+    <string name="x_prepaid">%1$s prepaid</string>
+    <string name="dated_later">Dated after today</string>
+    <string name="open_wallets">Open Wallets</string>
+    <string name="see_all_activity">See all activity</string>
+    <string name="open_in_activity">Open in Activity</string>
+
+    <!-- Faster entry -->
+    <string name="description">Description</string>
+    <string name="description_hint">What was it for?</string>
+    <string name="other_kinds">Other kinds of entry</string>
+    <string name="all_categories">Search or create a category</string>
+    <string name="search_or_create">Search or create…</string>
+    <string name="choose_category">Choose a category</string>
+    <string name="search_categories">Search categories</string>
+    <string name="create_category">Create category</string>
+    <string name="create_named">Create “%1$s”</string>
+    <string name="chosen">Chosen</string>
+    <string name="archive_category_help">Archiving hides it from new entries. Past entries keep it, and you can bring it back in Settings, Categories.</string>
+    <string name="save_and_another">Save and add another</string>
+    <string name="done">Done</string>
+    <string name="not_saved">Not saved</string>
+    <string name="bring_back">Bring back</string>
+
+    <!-- Review -->
+    <string name="why_disagree">Another alert with the same reference gives a different amount. Check before you record it.</string>
+    <string name="why_ignored_before">You ignored what looks like the same payment from another alert.</string>
+    <string name="change">Change</string>
+    <string name="record_it">Record it</string>
+    <string name="card_paid">Payment of %1$s, not spending</string>
+    <string name="add_by_hand">Add by hand</string>
+    <string name="ignored_otp">That is a login or payment code. It was not read or kept.</string>
+    <string name="ignored_failed">That payment did not go through, so there is nothing to record.</string>
+    <string name="ignored_waiting">That is a request or a payment still waiting. Nothing has moved yet.</string>
 </resources>

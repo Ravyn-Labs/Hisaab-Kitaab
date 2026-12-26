@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -65,12 +66,12 @@ import java.util.UUID
 enum class BarMode { NAV, MENU, PAD }
 
 /** What the typed amount would do. [over] is the budget it would pass, by name unless it is the overall one, and by how much. */
-class PadPreview(val budgetLeft: Long?, val daily: Long?, val over: Pair<String?, Long>?, val favourites: Set<String>, val uses: Map<String, Int>)
+class PadPreview(val budgetLeft: Long?, val over: Pair<String?, Long>?, val favourites: Set<String>, val uses: Map<String, Long>)
 
 /** What the number pad is holding. Kept through rotation, with one key per use so repeated taps can only ever post once. */
 @Stable
-class Pad private constructor(type: AddType, text: String, accountId: String?, categoryId: String?, editing: String?, title: String, key: String) {
-    constructor() : this(AddType.EXPENSE, "", null, null, null, "", UUID.randomUUID().toString())
+class Pad private constructor(type: AddType, text: String, accountId: String?, categoryId: String?, editing: String?, title: String, key: String, epochDay: Long, note: String, another: Boolean) {
+    constructor() : this(AddType.EXPENSE, "", null, null, null, "", UUID.randomUUID().toString(), LocalDate.now().toEpochDay(), "", false)
     var type by mutableStateOf(type); private set
     var text by mutableStateOf(text); private set
     var accountId by mutableStateOf(accountId)
@@ -81,9 +82,11 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
     var key = key; private set
     var error by mutableStateOf<Int?>(null)
     var saving by mutableStateOf(false)
-    var epochDay by mutableLongStateOf(LocalDate.now().toEpochDay())
+    var epochDay by mutableLongStateOf(epochDay)
+    /** What it was for. Saved as the entry's title. */
+    var note by mutableStateOf(note)
     /** Stay open for the next one after saving. */
-    var another by mutableStateOf(false)
+    var another by mutableStateOf(another)
     var calculating by mutableStateOf(false)
     /** The amount saved a moment ago, while staying open. */
     var justSaved by mutableStateOf<Long?>(null)
@@ -95,9 +98,11 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
     val minor get() = (parsed as? Money.ParseResult.Ok)?.minor ?: 0L
     val draft get() = Draft(if (type == AddType.INCOME) Side.INCOME else Side.SPENDING, minor, editing)
 
-    fun start(type: AddType, accountId: String?, categoryId: String?) { this.type = type; text = ""; this.accountId = accountId; this.categoryId = categoryId; editing = null; title = ""; epochDay = LocalDate.now().toEpochDay(); another = false; calculating = false; fresh() }
+    fun start(type: AddType, accountId: String?, categoryId: String?) { this.type = type; text = ""; this.accountId = accountId; this.categoryId = categoryId; editing = null; title = ""; note = ""; epochDay = LocalDate.now().toEpochDay(); another = false; calculating = false; fresh() }
+    /** Expense instead of income, or the other way round. The amount, date and description stay. */
+    fun switch(type: AddType, accountId: String?, categoryId: String?) { this.type = type; this.accountId = accountId; this.categoryId = categoryId; error = null; justSaved = null }
     /** Ready for another of the same kind, from the same account. */
-    fun next(saved: Long) { text = ""; fresh(); justSaved = saved }
+    fun next(saved: Long) { text = ""; note = ""; fresh(); justSaved = saved }
     fun clear() { text = ""; error = null }
     fun edit(e: EditableEntry, title: String) { type = e.type; text = Money.toInput(e.amountMinor); accountId = e.accountId; categoryId = e.categoryId; editing = e.id; this.title = title; fresh() }
     private fun fresh() { key = UUID.randomUUID().toString(); error = null; saving = false; savedId = null; justSaved = null }
@@ -120,8 +125,8 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
 
     companion object {
         const val DELETE = "del"
-        val Saver = listSaver<Pad, String?>({ listOf(it.type.name, it.text, it.accountId, it.categoryId, it.editing, it.title, it.key) },
-            { Pad(AddType.valueOf(it[0]!!), it[1]!!, it[2], it[3], it[4], it[5]!!, it[6]!!) })
+        val Saver = listSaver<Pad, String?>({ listOf(it.type.name, it.text, it.accountId, it.categoryId, it.editing, it.title, it.key, "${it.epochDay}", it.note, "${it.another}") },
+            { Pad(AddType.valueOf(it[0]!!), it[1]!!, it[2], it[3], it[4], it[5]!!, it[6]!!, it[7]!!.toLong(), it[8]!!, it[9].toBoolean()) })
     }
 }
 
@@ -146,7 +151,7 @@ val BarTabs = listOf(
 fun AddBar(
     mode: BarMode, pad: Pad, tab: Int?, onTab: (Int) -> Unit, onAdd: () -> Unit, onClose: () -> Unit,
     accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit,
-    onType: (AddType) -> Unit, onMore: (MoreKind) -> Unit, onDetails: () -> Unit, onSave: () -> Unit,
+    onType: (AddType) -> Unit, onMore: (MoreKind) -> Unit, onDetails: () -> Unit, onKinds: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit,
 ) {
     val a = LocalAccents.current
     val open = mode != BarMode.NAV
@@ -167,7 +172,7 @@ fun AddBar(
                     Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), (AddWidth + 8.dp).toPx(), 26.dp.toPx(), grown); clip = true }.background(a.bar)) {
                         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
                         Layer(mode == BarMode.MENU) { Menu(large, onType, onMore) }
-                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onDetails, onSave) }
+                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onType, onDetails, onKinds, onCategories, onSave) }
                         if (!open) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = AddWidth + 14.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                             BarTabs.forEachIndexed { i, t -> NavItem(t, tab == i, Modifier.weight(1f)) { onTab(i) } }
                         }
@@ -244,29 +249,26 @@ private fun Menu(large: Float, onType: (AddType) -> Unit, onMore: (MoreKind) -> 
 }
 
 @Composable
-private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit, onBack: () -> Unit, onDetails: () -> Unit, onSave: () -> Unit) {
+private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit, onBack: () -> Unit, onType: (AddType) -> Unit, onDetails: () -> Unit, onKinds: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit) {
     val a = LocalAccents.current
     val h = haptics()
     val income = pad.type == AddType.INCOME
     val account = accounts.find { it.id == pad.accountId }
     var choosing by remember { mutableStateOf(false) }
+    var noting by remember { mutableStateOf(false) }
+    if (noting) DescriptionDialog(pad.note, { noting = false }) { pad.note = it; noting = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp)) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-            Text(if (pad.editing != null) stringResource(R.string.edit_named, pad.title) else stringResource(if (income) R.string.income else R.string.expense), (if (pad.editing != null) Modifier.weight(1f) else Modifier).semantics { heading() },
-                fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (pad.editing == null) {
-                // The account gives way first when space is short, so the word that says what this is always shows.
-                Box(Modifier.weight(1f), Alignment.CenterEnd) {
-                    Row(Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.DropdownList) { choosing = true }.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(if (income) R.string.into_account else R.string.from_account_name, account?.name.orEmpty()), Modifier.weight(1f, false), color = OnBar.soft, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Icon(Icons.Outlined.ArrowDropDown, null, tint = OnBar.soft)
-                    }
-                    DropdownMenu(choosing, { choosing = false }) {
-                        accounts.filter { !income || it.kind.isLiquid }.forEach { x -> DropdownMenuItem({ Text(x.name) }, { pad.accountId = x.id; choosing = false }) }
-                    }
+            if (pad.editing != null) Text(stringResource(R.string.edit_named, pad.title), Modifier.weight(1f).semantics { heading() }, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else {
+                // Everyday entries are one tap from Home. Changing between them keeps the amount.
+                Row(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(a.barButton).selectableGroup()) {
+                    AddType.entries.forEach { t -> val on = pad.type == t
+                        Box(Modifier.weight(1f).fillMaxHeight().padding(3.dp).clip(RoundedCornerShape(11.dp)).background(if (on) Color.White else Color.Transparent).selectable(on, role = Role.Tab) { h.pick(); onType(t) }, Alignment.Center) {
+                            Text(addTypeLabel(t), color = if (on) OnBar.ink else Color.White, autoSize = TextAutoSize.StepBased(11.sp, 15.sp, .5.sp), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) } }
                 }
-                IconButton(onDetails) { Icon(Icons.Outlined.EditNote, stringResource(R.string.more_details)) }
+                IconButton(onKinds) { Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.other_kinds)) }
             }
         }
         Row(Modifier.fillMaxWidth().height(46.dp * large).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -276,23 +278,33 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
                 Text(pad.shown(), Modifier.weight(1f, false), autoSize = TextAutoSize.StepBased(18.sp, 36.sp, 1.sp), fontWeight = FontWeight.Bold, letterSpacing = (-.01).em, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
                 Box(Modifier.padding(start = 3.dp).size(2.dp, 32.dp).background(OnBar.go))
             }
-            // Warns without blocking, like the full form does.
-            val short = !income && pad.editing == null && account != null && (account.kind == AccountKind.CASH || account.kind == AccountKind.DIGITAL_WALLET) && pad.minor > account.balanceMinor
-            val note = pad.error?.let { stringResource(it) } ?: if (pad.isSum) pad.minor.takeIf { it > 0 }?.let { "= " + formatPkr(it).removePrefix("Rs. ") } else if (short) stringResource(R.string.below_zero, account.name) else null
-            if (note != null) Text(note, Modifier.widthIn(max = 130.dp).semantics { liveRegion = LiveRegionMode.Assertive }, color = if (pad.isSum && pad.error == null) OnBar.go else OnBar.warn, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (pad.editing == null) Box(Modifier.widthIn(max = 170.dp)) {
+                Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable(role = Role.DropdownList) { choosing = true }.padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(if (income) R.string.into_account else R.string.from_account_name, account?.name.orEmpty()), Modifier.weight(1f, false), color = Color.White, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Outlined.ArrowDropDown, null, tint = OnBar.soft)
+                }
+                DropdownMenu(choosing, { choosing = false }) {
+                    accounts.filter { !income || it.kind.isLiquid }.forEach { x -> DropdownMenuItem({ Text(x.name) }, { pad.accountId = x.id; choosing = false }) }
+                }
+            } else pad.error?.let { Text(stringResource(it), Modifier.widthIn(max = 130.dp).semantics { liveRegion = LiveRegionMode.Assertive }, color = OnBar.warn, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
         }
         if (pad.editing == null) {
             // What this would do, before anything is recorded.
-            val told = pad.justSaved?.let { stringResource(R.string.saved_one, money(it)) } ?: preview?.takeIf { pad.minor > 0 }?.let { p ->
+            // Warns without blocking, like the full form does.
+            val short = !income && account != null && (account.kind == AccountKind.CASH || account.kind == AccountKind.DIGITAL_WALLET) && pad.minor > account.balanceMinor
+            val warning = pad.error?.let { stringResource(it) } ?: if (short) stringResource(R.string.below_zero, account.name) else null
+            val sum = if (pad.isSum && pad.minor > 0) "= " + formatPkr(pad.minor).removePrefix("Rs. ") else null
+            val told = warning ?: sum ?: pad.justSaved?.let { stringResource(R.string.saved_one, money(it)) } ?: preview?.takeIf { pad.minor > 0 }?.let { p ->
                 val over = p.over
-                listOfNotNull(if (over != null) stringResource(R.string.over_budget_by, over.first ?: stringResource(R.string.your_budget), money(over.second)) else p.budgetLeft?.let { stringResource(R.string.budget_would_leave, money(it)) }, p.daily?.let { stringResource(R.string.a_day, money(it)) }).joinToString(", ") }
-            Text(told.orEmpty(), Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(20.dp * large).semantics { liveRegion = LiveRegionMode.Polite }, color = if (pad.justSaved == null && preview?.over != null) OnBar.warn else OnBar.soft, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                listOfNotNull(if (over != null) stringResource(R.string.over_budget_by, over.first ?: stringResource(R.string.your_budget), money(over.second)) else p.budgetLeft?.let { stringResource(R.string.budget_would_leave, money(it)) }).joinToString(", ") }
+            Text(told.orEmpty(), Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(20.dp * large).semantics { liveRegion = LiveRegionMode.Polite }, color = if (warning != null || sum == null && pad.justSaved == null && pad.minor > 0 && preview?.over != null) OnBar.warn else if (sum != null) OnBar.go else OnBar.soft, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val direction = if (income) CategoryDirection.INCOME else CategoryDirection.EXPENSE
             val first = remember(pad.key) { pad.categoryId } // The one used last leads, and stays put while others are tried.
             val favourite = stringResource(R.string.favourite)
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(44.dp * large).horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.fillMaxHeight().widthIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(a.barButton).tappable(onCategories), Alignment.Center) { Icon(Icons.Outlined.Search, stringResource(R.string.all_categories), Modifier.size(22.dp)) }
                 val marked = preview?.favourites.orEmpty(); val used = preview?.uses.orEmpty()
-                categories.filter { it.direction == direction }.sortedWith(compareByDescending<CategoryEntity> { it.id == first }.thenByDescending { it.id in marked }.thenByDescending { used[it.id] ?: 0 }).forEach { c ->
+                categories.filter { it.direction == direction }.sortedWith(compareByDescending<CategoryEntity> { it.id == first }.thenByDescending { it.id in marked }.thenByDescending { used[it.id] ?: 0L }).take(12).let { l -> if (l.any { it.id == pad.categoryId }) l else listOfNotNull(categories.find { it.id == pad.categoryId && it.direction == direction }) + l }.forEach { c ->
                     val on = pad.categoryId == c.id
                     Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(if (on) Color.White else a.barButton).combinedClickable(role = Role.RadioButton, onLongClickLabel = favourite, onLongClick = { h.done(); onFavourite(c.id) }) { h.pick(); pad.categoryId = c.id }.semantics { selected = on; customActions = listOf(CustomAccessibilityAction(favourite) { onFavourite(c.id); true }) }.padding(horizontal = 14.dp), Alignment.Center) {
                         Text(if (c.id in marked) "★ " + c.name else c.name, color = if (on) OnBar.ink else Color.White, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
@@ -300,14 +312,16 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
                 }
             }
         }
-        if (pad.editing == null) Row(Modifier.fillMaxWidth().height(44.dp * large).padding(bottom = 2.dp), Arrangement.spacedBy(6.dp)) {
+        if (pad.editing == null) Row(Modifier.fillMaxWidth().height(44.dp * large).padding(bottom = 2.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(2.dp)) {
             @Composable fun tool(text: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(if (on) a.barButton else Color.Transparent).tappable(onClick).padding(horizontal = 10.dp), Alignment.Center) { Text(text, color = if (on) Color.White else OnBar.soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+            tool(pad.note.ifBlank { stringResource(R.string.description) }.let { if (it.length > 18) it.take(17) + "…" else it }, pad.note.isNotBlank()) { noting = true }
             Box { var days by remember { mutableStateOf(false) }; val today = LocalDate.now().toEpochDay()
                 tool(dayLabel(pad.epochDay), pad.epochDay != today) { days = true }
                 DropdownMenu(days, { days = false }) { (0L..6L).forEach { n -> DropdownMenuItem({ Text(dayLabel(today - n)) }, { pad.epochDay = today - n; days = false }) }; DropdownMenuItem({ Text(stringResource(R.string.another_date)) }, { days = false; onDetails() }) } }
+            tool(stringResource(R.string.more_details), onClick = onDetails)
             tool(stringResource(R.string.calculator), pad.calculating) { pad.calculating = !pad.calculating }
             tool(stringResource(R.string.add_another), pad.another, Modifier.semantics { selected = pad.another }) { pad.another = !pad.another }
-            Spacer(Modifier.weight(1f)); if (pad.text.isNotEmpty()) tool(stringResource(R.string.clear)) { pad.clear() }
+            if (pad.text.isNotEmpty()) tool(stringResource(R.string.clear)) { pad.clear() }
         }
         if (pad.calculating && pad.editing == null) Row(Modifier.fillMaxWidth().height(48.dp).padding(bottom = 4.dp), Arrangement.spacedBy(4.dp)) { PadCalculator.OPERATORS.forEach { o ->
             val name = stringResource(when (o) { '+' -> R.string.op_plus; '−' -> R.string.op_minus; '×' -> R.string.op_times; else -> R.string.op_divide })
@@ -322,11 +336,22 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
                 }
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().height(key).clip(RoundedCornerShape(12.dp)).tappable { pad.press(Pad.DELETE) }, Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.delete_digit), Modifier.size(24.dp)) }
+                Box(Modifier.fillMaxWidth().height(key).clip(RoundedCornerShape(12.dp)).combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.clear), onLongClick = { h.done(); pad.clear() }) { h.tick(); pad.press(Pad.DELETE) }, Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.delete_digit), Modifier.size(24.dp)) }
                 Box(Modifier.fillMaxWidth().height(key * 3 + 8.dp).clip(RoundedCornerShape(16.dp)).background(OnBar.go).clickable(!pad.saving, role = Role.Button, onClick = onSave), Alignment.Center) {
                     Text(stringResource(if (pad.editing != null) R.string.save else R.string.add), color = OnBar.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DescriptionDialog(initial: String, close: () -> Unit, done: (String) -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initial) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    AlertDialog(close, { TextButton({ done(text.trim()) }) { Text(stringResource(R.string.done)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.description)) }, text = {
+        OutlinedTextField(text, { text = it.take(120) }, Modifier.fillMaxWidth().then(Modifier.focusRequester(focus)), label = { Text(stringResource(R.string.description_hint)) }, singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { done(text.trim()) })
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    })
 }

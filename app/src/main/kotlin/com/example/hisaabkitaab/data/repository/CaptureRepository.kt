@@ -15,7 +15,7 @@ sealed interface CaptureResult {
 }
 
 /** [entries] are already recorded, [twin] is another alert for the same payment, [pair] is the other half of a transfer. */
-data class DraftMatch(val entries: List<SameEntry> = emptyList(), val twin: CaptureDraftEntity? = null, val pair: CaptureDraftEntity? = null, val usualAccount: String? = null)
+data class DraftMatch(val entries: List<SameEntry> = emptyList(), val twin: CaptureDraftEntity? = null, val pair: CaptureDraftEntity? = null, val usualAccount: String? = null, val usualCategory: String? = null)
 private const val HOUR = 3_600_000L
 
 class CaptureRepository(private val db: AppDatabase, private val zone: () -> ZoneId = ZoneId::systemDefault) {
@@ -41,13 +41,26 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
             if (dao.seen(fingerprint)) return@withTransaction CaptureResult.AlreadySeen
             val amount = o.amountMinor
             // The same reference, amount and direction from another channel is the same payment. It may still know something new.
-            if (reference != null && amount != null && o.direction != null) dao.byReference(reference, amount, o.direction)?.let { old ->
-                dao.enrich(old.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, o.time?.let { occurred }); return@withTransaction CaptureResult.AlreadySeen }
-            val day = date.toEpochDay()
-            val reasons = if (amount != null && dao.looksDuplicate(amount, reference, at, day)) o.reasons + ReviewReason.POSSIBLE_DUPLICATE else o.reasons
-            val id = UUID.randomUUID().toString()
-            dao.insert(CaptureDraftEntity(id, fingerprint, reference, source, o.direction, amount, o.feeMinor, o.accountHint, o.merchant,
-                reasons.joinToString(",") { it.name }, at, day, DraftStatus.PENDING, AlertParser.VERSION, o.kind, o.balanceMinor, o.balanceType, occurred, channel, template = o.template))
+            val day = date.toEpochDay(); val id = UUID.randomUUID().toString()
+            fun draft(reasons: Set<ReviewReason>, status: DraftStatus = DraftStatus.PENDING, link: String? = null) = CaptureDraftEntity(id, fingerprint, reference, source, o.direction, amount, o.feeMinor, o.accountHint, o.merchant,
+                reasons.joinToString(",") { it.name }, at, day, status, AlertParser.VERSION, o.kind, o.balanceMinor, o.balanceType, occurred, channel, linkedTo = link, template = o.template)
+            if (reference != null && amount != null && o.direction != null) {
+                val old = dao.byReference(reference, amount, o.direction) ?: dao.cutOff(reference, o.direction)?.also { c ->
+                    dao.complete(c.id, amount, o.direction, c.reasons.split(',').filter { it != ReviewReason.UNREADABLE_AMOUNT.name && it != ReviewReason.SEVERAL_AMOUNTS.name && it != ReviewReason.UNCLEAR_DIRECTION.name }.joinToString(",")) }
+                if (old != null) {
+                    if (old.status == DraftStatus.PENDING) dao.enrich(old.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, o.time?.let { occurred })
+                    // Already recorded: this is kept beside the entry as evidence, with any balance it reports. Nothing is posted.
+                    else if (old.status == DraftStatus.CONFIRMED || old.status == DraftStatus.LINKED) (old.linkedTo?.takeIf { !it.startsWith("draft:") } ?: dao.eventOf(old.id))?.let { dao.insert(draft(o.reasons, DraftStatus.LINKED, it)) }
+                    return@withTransaction CaptureResult.AlreadySeen
+                }
+            }
+            val reasons = LinkedHashSet(o.reasons)
+            if (amount != null) {
+                if (dao.looksDuplicate(amount, reference, at, day, o.direction, source, o.accountHint)) reasons += ReviewReason.POSSIBLE_DUPLICATE
+                if (o.direction != null && reference != null && dao.disagrees(reference, amount, o.direction)) reasons += ReviewReason.SOURCES_DISAGREE
+                if (o.direction != null && dao.ignoredBefore(source, amount, o.direction, at, o.accountHint, reference)) reasons += ReviewReason.IGNORED_BEFORE
+            }
+            dao.insert(draft(reasons))
             if (o.kind == AlertKind.BALANCE) dao.replaceBalances(source, o.accountHint, at, id)
             CaptureResult.Drafted(id, o.kind == AlertKind.BALANCE)
         }
@@ -57,12 +70,15 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
     suspend fun matches(drafts: List<CaptureDraftEntity>): Map<String, DraftMatch> = drafts.filter { it.kind != AlertKind.BALANCE }.associate { d ->
         val effect = d.amountMinor?.let { if (d.direction == Direction.DEBIT) -it else if (d.direction == Direction.CREDIT) it else null }
         val others = drafts.filter { it.id != d.id && it.amountMinor != null && it.direction != null && d.direction != null }
+        val usual = d.accountHint?.let { dao.usualAccount(d.source, it) }
+        suspend fun recorded(signed: Long) = dao.sameEntries(signed, d.epochDay, d.source, d.direction, d.receivedAt, d.accountHint, d.referenceHash)
         // Two channels can be a day and a half apart. In one channel only a quick repeat is suspicious: buying the same thing twice is normal.
-        val twin = others.filter { it.amountMinor == d.amountMinor && it.direction == d.direction && (it.accountHint == null || d.accountHint == null || it.accountHint == d.accountHint)
-            && !(it.referenceHash != null && d.referenceHash != null) && Math.abs(it.receivedAt - d.receivedAt) < (if (it.source != d.source) 36 * HOUR else HOUR / 6) && (it.receivedAt to it.id).let { (t, i) -> t < d.receivedAt || t == d.receivedAt && i < d.id } }.minByOrNull { Math.abs(it.receivedAt - d.receivedAt) }
+        val twin = drafts.filter { it.id != d.id && it.direction != null && it.kind != AlertKind.BALANCE }.filter { (it.amountMinor == d.amountMinor && d.amountMinor != null || (it.amountMinor == null) != (d.amountMinor == null) && Math.abs(it.receivedAt - d.receivedAt) < HOUR / 6 || it.referenceHash != null && it.referenceHash == d.referenceHash) && it.direction == d.direction && (it.accountHint == null || d.accountHint == null || it.accountHint == d.accountHint)
+            && (it.referenceHash == null || d.referenceHash == null || it.referenceHash == d.referenceHash) && Math.abs(it.receivedAt - d.receivedAt) < (if (it.source != d.source) 36 * HOUR else HOUR / 6) && (it.receivedAt to it.id).let { (t, i) -> t < d.receivedAt || t == d.receivedAt && i < d.id } }.minByOrNull { Math.abs(it.receivedAt - d.receivedAt) }
         val pair = others.filter { it.direction != d.direction && Math.abs(it.receivedAt - d.receivedAt) < 48 * HOUR && !(it.accountHint != null && it.accountHint == d.accountHint && it.source == d.source) && d.kind != AlertKind.REFUND && it.kind != AlertKind.REFUND
             && (it.amountMinor == d.amountMinor || (if (d.direction == Direction.DEBIT) d else it).let { out -> val into = if (out === d) it else d; out.amountMinor == into.amountMinor!! + (out.feeMinor ?: -1) }) }.minByOrNull { Math.abs(it.receivedAt - d.receivedAt) }
-        d.id to DraftMatch(if (effect == null) emptyList() else (dao.sameEntries(effect, d.epochDay) + (d.feeMinor?.let { f -> dao.sameEntries(effect - f, d.epochDay) }.orEmpty())).distinctBy { it.id }, twin, pair, d.accountHint?.let { dao.usualAccount(d.source, it) })
+        d.id to DraftMatch(if (effect == null) emptyList() else (recorded(effect) + (d.feeMinor?.let { f -> recorded(effect - f) }.orEmpty())).distinctBy { it.id }.filter { usual == null || it.accountId == usual }, twin, pair, usual,
+            if (d.merchant != null && d.direction != null) dao.usualCategory(d.merchant, d.direction) else null)
     }
 
     /** The payment is already in the records, so the alert only points at it. */
@@ -71,6 +87,7 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
     suspend fun merge(draftId: String, into: String): Boolean = db.withTransaction {
         val d = dao.draft(draftId) ?: return@withTransaction false
         if (dao.draft(into)?.status != DraftStatus.PENDING || dao.link(draftId, "draft:$into") != 1) return@withTransaction false
+        val kept = dao.draft(into)!!; if (kept.amountMinor == null && d.amountMinor != null && d.direction != null) dao.complete(into, d.amountMinor, d.direction, d.reasons)
         dao.enrich(into, d.merchant, d.accountHint, d.feeMinor, d.balanceMinor, d.balanceType, d.occurredAt); dao.balanceDone(draftId); true
     }
     suspend fun unlink(draftId: String): Boolean = dao.unlink(draftId) == 1

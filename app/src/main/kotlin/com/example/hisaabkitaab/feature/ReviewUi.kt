@@ -53,14 +53,14 @@ private fun reasonText(r: ReviewReason) = when (r) {
     ReviewReason.SEVERAL_AMOUNTS -> R.string.why_several; ReviewReason.UNREADABLE_AMOUNT -> R.string.why_unreadable
     ReviewReason.OTHER_CURRENCY -> R.string.why_currency; ReviewReason.UNCLEAR_DIRECTION -> R.string.why_direction
     ReviewReason.REFUND_OR_REVERSAL -> R.string.why_refund; ReviewReason.POSSIBLE_DUPLICATE -> R.string.why_duplicate
-    ReviewReason.UNCLEAR_DATE -> R.string.why_date
+    ReviewReason.UNCLEAR_DATE -> R.string.why_date; ReviewReason.SOURCES_DISAGREE -> R.string.why_disagree; ReviewReason.IGNORED_BEFORE -> R.string.why_ignored_before
 }
 
 /** What can be done with an alert. */
 class ReviewActions(
     val review: (CaptureDraftEntity) -> Unit, val ignore: (CaptureDraftEntity) -> Unit, val settle: (CaptureDraftEntity, PersonBalance) -> Unit, val due: (CaptureDraftEntity, DueItem) -> Unit,
     val link: (CaptureDraftEntity, SameEntry) -> Unit, val merge: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val pair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val refund: (CaptureDraftEntity) -> Unit,
-    val cash: (CaptureDraftEntity) -> Unit, val balance: (ReportedBalance) -> Unit, val paste: () -> Unit,
+    val cash: (CaptureDraftEntity) -> Unit, /** Records a clear alert as shown. */ val record: (CaptureDraftEntity, String, String) -> Unit, val card: (CaptureDraftEntity, String) -> Unit, val manual: () -> Unit, val balance: (ReportedBalance) -> Unit, val paste: () -> Unit,
 )
 
 @Composable
@@ -74,6 +74,7 @@ fun ReviewScreen(vm: LedgerViewModel, drafts: List<CaptureDraftEntity>, accounts
         if (reported.isNotEmpty()) item { SectionTitle(stringResource(R.string.balances_reported)) }
         items(reported, key = { "b" + it.draft.id }) { r -> ReportedCard(vm, r, accounts, act.balance) }
         item { OutlinedButton(act.paste, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.paste_alert)) } }
+        item { TextButton(act.manual, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.add_by_hand)) } }
         item { Text(stringResource(R.string.paste_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -93,9 +94,14 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
                 .forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             val s = if (d.direction == null) null else remember(rules, d) { RuleEngine.suggest(rules, RuleInput(d.merchant, d.direction == Direction.CREDIT, d.amountMinor, d.accountHint, d.source)) }
             val account = accounts.find { it.id == (s?.get(RuleField.ACCOUNT) ?: m.usualAccount) }
-            val category = categories.find { it.id == s?.get(RuleField.CATEGORY) }
+            val category = categories.find { it.id == (s?.get(RuleField.CATEGORY) ?: m.usualCategory) }
             if (account != null || category != null) Text(stringResource(R.string.will_suggest, listOfNotNull(category?.name, account?.name).joinToString(", ")), style = MaterialTheme.typography.bodyMedium)
             if (s != null) WhySuggested(s, setOf(RuleField.CATEGORY, RuleField.ACCOUNT))
+
+            val reasons = d.reasons.split(',')
+            // Everything is known and nothing else could be meant, so one tap is enough. It is still the user who taps.
+            val clear = account != null && category != null && d.amountMinor != null && d.direction != null && d.feeMinor == null && m.twin == null && m.entries.isEmpty() && m.pair == null && reasons.all { it == ReviewReason.UNVERIFIED_FORMAT.name || it.isEmpty() }
+                && d.kind in setOf(AlertKind.PAYMENT, AlertKind.SALARY, AlertKind.FEE, AlertKind.TRANSFER) && (d.direction == Direction.DEBIT || account.kind.isLiquid)
 
             // Each of these is only offered. An equal amount is a hint, and the user says whether it is the same payment.
             @Composable fun offer(text: String, onClick: () -> Unit) = FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { Text(text, Modifier.weight(1f)) }
@@ -103,14 +109,18 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
             m.entries.take(2).forEach { e -> offer(stringResource(R.string.alert_recorded, e.title.ifBlank { e.accountName }, dayLabel(e.epochDay))) { act.link(d, e) } }
             m.pair?.let { p -> if (d.direction == Direction.DEBIT || m.twin == null) offer(stringResource(R.string.own_transfer, alertTime(p))) { if (d.direction == Direction.DEBIT) act.pair(d, p) else act.pair(p, d) } }
             if (d.kind == AlertKind.ATM && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.atm_to_cash)) { act.cash(d) }
+            if (d.kind == AlertKind.CARD_BILL) accounts.filter { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CREDIT_CARD }.take(2).forEach { c -> offer(stringResource(R.string.card_paid, c.name)) { act.card(d, c.id) } }
             if (d.kind == AlertKind.REFUND && d.direction != Direction.DEBIT) offer(stringResource(R.string.find_purchase)) { act.refund(d) }
             people.filter { d.amountMinor != null && (if (d.direction == Direction.CREDIT) it.owesMe else if (d.direction == Direction.DEBIT) it.iOwe else 0L) == d.amountMinor }.take(2).forEach { p ->
                 offer(stringResource(if (d.direction == Direction.CREDIT) R.string.maybe_from else R.string.maybe_to, p.name)) { act.settle(d, p) } }
             due.filter { x -> x.item.amountMinor == d.amountMinor && Math.abs(x.dueDay - d.epochDay) <= 10 && d.direction == (if (x.item.income) Direction.CREDIT else Direction.DEBIT) }.take(2).forEach { x ->
                 offer(stringResource(R.string.maybe_due, x.item.title)) { act.due(d, x) } }
-            if (d.direction == Direction.CREDIT && d.kind == AlertKind.PAYMENT) Text(stringResource(R.string.credit_question), style = MaterialTheme.typography.bodyMedium)
+            if (d.direction == Direction.CREDIT && d.kind == AlertKind.PAYMENT && !clear) Text(stringResource(R.string.credit_question), style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review)) }
+                if (clear) { var sent by remember { mutableStateOf(false) }
+                    Button({ sent = true; act.record(d, account!!.id, category!!.id) }, Modifier.heightIn(min = 48.dp), enabled = !sent) { Text(stringResource(R.string.record_it)) }
+                    TextButton({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.change)) }
+                } else Button({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review)) }
                 TextButton({ act.ignore(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ignore)) }
             }
         }

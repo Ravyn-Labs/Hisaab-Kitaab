@@ -69,7 +69,7 @@ internal fun failure(r: CommandResult) = if (r is CommandResult.Dependent) R.str
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, onPick: (T) -> Unit) {
+internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, first: Pair<String, () -> Unit>? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }) {
         // A null option is a real choice ("Any", "Not used"), so show its name rather than a blank field.
@@ -79,6 +79,7 @@ internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Co
             supportingText = if (error) ({ Text(stringResource(R.string.err_choose)) }) else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(open, { open = false }) {
+            first?.let { (text, go) -> DropdownMenuItem({ Text(text, color = MaterialTheme.colorScheme.primary) }, { open = false; go() }) }
             options.forEach { o -> DropdownMenuItem({ Text(name(o)) }, { onPick(o); open = false }) }
         }
     }
@@ -89,7 +90,7 @@ internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Co
 fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
     var type by rememberSaveable { mutableStateOf(edit?.type ?: preset?.type ?: if (draft?.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE) }
     var amount by rememberSaveable { mutableStateOf((edit?.amountMinor ?: draft?.amountMinor ?: preset?.due?.item?.amountMinor ?: preset?.amountMinor)?.let(Money::toInput).orEmpty()) }
-    var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title) }
+    var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title ?: preset?.title) }
     var chosenFrom by rememberSaveable { mutableStateOf(edit?.accountId ?: preset?.due?.item?.accountId ?: preset?.accountId) }
     var to by rememberSaveable { mutableStateOf(edit?.toAccountId ?: preset?.toAccountId) }
     var chosenCategory by rememberSaveable { mutableStateOf(edit?.categoryId ?: preset?.due?.item?.categoryId ?: preset?.categoryId) }
@@ -108,8 +109,10 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val ruleCategory = rule[RuleField.CATEGORY]?.takeIf { id -> categories.any { it.id == id && it.direction == direction } }
     val ruleAccount = rule[RuleField.ACCOUNT]?.takeIf { id -> accounts.any { it.id == id && (type != AddType.INCOME || it.kind.isLiquid) } }
     val ruleFund = rule[RuleField.FUND]?.takeIf { type == AddType.EXPENSE }
-    val category = chosenCategory ?: ruleCategory
-    val from = chosenFrom ?: ruleAccount ?: accounts.singleOrNull()?.id
+    // What the user chose last time for this name or account ending. A rule they wrote comes first.
+    val known by vm.matches.collectAsStateWithLifecycle(); val usual = draft?.let { known[it.id] }
+    val category = chosenCategory ?: ruleCategory ?: usual?.usualCategory?.takeIf { id -> active && categories.any { it.id == id && it.direction == direction } }
+    val from = chosenFrom ?: ruleAccount ?: usual?.usualAccount?.takeIf { id -> accounts.any { it.id == id && (type != AddType.INCOME || it.kind.isLiquid) } } ?: accounts.singleOrNull()?.id
     val fundId = if (fundTouched) chosenFund else chosenFund ?: ruleFund
     val title = chosenTitle ?: (if (draft != null) rule[RuleField.TITLE] else null) ?: draft?.merchant.orEmpty()
     var rememberCategory by rememberSaveable { mutableStateOf(false) }
@@ -120,7 +123,11 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     var feeCategory by rememberSaveable { mutableStateOf(edit?.feeCategoryId ?: "fees") }
     var epochDay by rememberSaveable { mutableLongStateOf(edit?.epochDay ?: draft?.epochDay ?: preset?.epochDay ?: LocalDate.now().toEpochDay()) }
     // One key per sheet, kept through rotation, so repeated taps can only ever post once.
-    val key = rememberSaveable { UUID.randomUUID().toString() }
+    var key by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var justSaved by rememberSaveable { mutableStateOf<Long?>(null) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    // The rest stays folded away until it is wanted or already filled in.
+    var details by rememberSaveable { mutableStateOf(edit != null || preset?.details == true || preset?.due != null || preset?.fundId != null) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -130,7 +137,8 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
 
     val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), to.orEmpty(), "$epochDay").joinToString("\u001f")
     val initially = rememberSaveable { filled }
-    FormSheet(filled != initially && !saving, onDismiss) {
+    if (choosing) { val every by vm.allCategories.collectAsStateWithLifecycle(); val use by vm.categoryUse.collectAsStateWithLifecycle(); CategorySheet(vm, every, direction, category, use, { choosing = false }) { chosenCategory = it; choosing = false } }
+    FormSheet((if (justSaved != null) amount.isNotBlank() || !chosenTitle.isNullOrBlank() || notes.isNotBlank() else filled != initially) && !saving, onDismiss) {
         LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null && preset?.amountMinor == null) focus.requestFocus() }
         Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
@@ -156,14 +164,9 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             if (type == AddType.TRANSFER)
                 Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null) { to = it.id }
             else if (!held) {
-                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null) { chosenCategory = it.id }
+                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, stringResource(R.string.search_or_create) to { choosing = true }) { chosenCategory = it.id }
             }
             OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
-            if (type != AddType.TRANSFER && usableFunds.isNotEmpty()) {
-                val none = stringResource(R.string.no_fund)
-                Picker(stringResource(if (type == AddType.INCOME) R.string.put_in_fund else R.string.pay_from_fund), listOf<FundBalance?>(null) + usableFunds, fund, { it?.name ?: none }, false) { chosenFund = it?.id; fundTouched = true }
-                if (fund != null) Text(stringResource(if (held) (if (type == AddType.INCOME) R.string.held_in_help else R.string.held_out_help) else R.string.in_this_fund, money(fund.balanceMinor)), style = MaterialTheme.typography.bodyMedium)
-            }
             val used = buildSet { if (chosenCategory == null && ruleCategory != null) add(RuleField.CATEGORY); if (chosenFrom == null && ruleAccount != null) add(RuleField.ACCOUNT)
                 if (!fundTouched && ruleFund != null && fund != null) add(RuleField.FUND); if (draft != null && chosenTitle == null && rule[RuleField.TITLE] != null) add(RuleField.TITLE) }
             WhySuggested(rule, used)
@@ -177,19 +180,32 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                     isError = feeMinor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(optionalProblem(fee) ?: stringResource(R.string.err_amount_invalid)) }) else null)
                 if (feeMinor != null && feeMinor > 0) Picker(stringResource(R.string.fee_category), categories.filter { it.direction == CategoryDirection.EXPENSE }, categories.find { it.id == feeCategory }, { it.name }, false) { feeCategory = it.id }
             }
-            if (type == AddType.EXPENSE && !held) EventPick(events, event) { event = it }
-            OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
             if (epochDay > LocalDate.now().toEpochDay()) Text(stringResource(R.string.future_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val source = accounts.find { it.id == from }
             // Editing gives back what this entry already took from the account.
             val returned = if (edit != null && edit.accountId == from && edit.type != AddType.INCOME) edit.amountMinor + edit.feeMinor else 0L
             EntryNotes(source, if (type == AddType.INCOME) null else typedMinor?.let { it + (feeMinor ?: 0) - returned }, epochDay)
             DateButton(stringResource(R.string.date_value, shortDate(epochDay)), epochDay) { epochDay = it }
+            if (!details) TextButton({ details = true }) { Text(stringResource(R.string.more_details)) }
+            // A fund already in use is never hidden.
+            if (details || fund != null) {
+            if (type != AddType.TRANSFER && usableFunds.isNotEmpty()) {
+                val none = stringResource(R.string.no_fund)
+                Picker(stringResource(if (type == AddType.INCOME) R.string.put_in_fund else R.string.pay_from_fund), listOf<FundBalance?>(null) + usableFunds, fund, { it?.name ?: none }, false) { chosenFund = it?.id; fundTouched = true }
+                if (fund != null) Text(stringResource(if (held) (if (type == AddType.INCOME) R.string.held_in_help else R.string.held_out_help) else R.string.in_this_fund, money(fund.balanceMinor)), style = MaterialTheme.typography.bodyMedium)
+            }
+            }
+            if (details || event != null || notes.isNotEmpty()) {
+            if (type == AddType.EXPENSE && !held) EventPick(events, event) { event = it }
+            OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
+            }
         }
             // Pinned below the scrolling fields so Save stays reachable above the keyboard.
             error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Button({
-                tried = true; error = null
+            justSaved?.let { Text(stringResource(R.string.saved_one, money(it)), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.secondary) }
+            val submit: (Boolean) -> Unit = submit@{ again ->
+                if (saving) return@submit
+                tried = true; error = null; justSaved = null
                 val a = from; val ok = parsed as? Money.ParseResult.Ok
                 if (ok != null && a != null && accounts.any { it.id == a } && feeMinor != null && (if (type == AddType.TRANSFER) to != null else held || category != null)) {
                     saving = true
@@ -201,10 +217,15 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                     }
                     vm.save(AddForm(type, ok.minor, a, to, category, title, LocalDate.ofEpochDay(epochDay), key, draft?.id, notes, feeMinor, feeCategory, edit?.id, fund, preset?.due, learn, EventLink(event).takeIf { type == AddType.EXPENSE && !held && (edit != null || event != null) })) { r ->
                         saving = false
-                        if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r)
+                        if (r !is CommandResult.Success) error = failure(r)
+                        else if (!again) onSaved(r.entryId)
+                        // A new key, so the next one is a new entry and not a repeat of this one.
+                        else { justSaved = ok.minor; key = UUID.randomUUID().toString(); amount = ""; chosenTitle = null; notes = ""; fee = ""; tried = false; rememberCategory = false; rememberAccount = false; focus.requestFocus() }
                     }
                 }
-            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
+            }
+            Button({ submit(false) }, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (edit == null && draft == null && preset?.due == null) 0.dp else 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
+            if (edit == null && draft == null && preset?.due == null) TextButton({ submit(true) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save_and_another)) }
         }
     }
 }
@@ -246,7 +267,7 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
             val minor = (parsed as? Money.ParseResult.Ok)?.minor
             if (minor != null && name.isNotBlank() && !taken) {
                 saving = true
-                vm.createAccount(name, kind, minor) { saving = false; if (it is CommandResult.Success) onSaved() else error = failure(it) }
+                vm.createAccount(name, kind, minor.takeIf { opening.isNotBlank() }) { saving = false; if (it is CommandResult.Success) onSaved() else error = failure(it) }
             }
         }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.add_account)) }
     }

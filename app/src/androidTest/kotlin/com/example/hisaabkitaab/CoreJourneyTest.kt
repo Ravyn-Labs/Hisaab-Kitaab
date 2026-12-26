@@ -31,15 +31,15 @@ class CoreJourneyTest {
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press()
     }
     private fun entry(type: String, amount: String, from: String, second: Pair<String, String>, fromLabel: String) {
-        ui.onNode(hasContentDescription("Add") and hasClickAction()).performClick(); ui.waitForIdle(); tap("Transfer"); waitText("Title (optional)")
+        ui.onNode(hasContentDescription("Add") and hasClickAction()).performClick(); ui.waitForIdle(); tap("Transfer"); waitText("Save and add another")
         ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).performClick()
         field("Amount").performTextInput(amount); pick(fromLabel, from); pick(second.first, second.second)
         ui.onNodeWithText("Save").press()
-        ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000)
+        ui.waitUntilDoesNotExist(hasText("Save and add another"), 10_000)
     }
 
     @Test fun accountsSpendingTransferAndCardRepayment() {
-        tap("Get started"); account("Bank", "Test Bank", "20000")
+        ui.onNodeWithText("Start fresh").performClick(); waitText("My accounts"); tap("Other bank or wallet"); field("Name").performTextReplacement("Test Bank"); field("Balance now").performTextInput("20000"); waitText("Rs. 20,000"); tap("Save 1 account"); tap("Open my hisaab"); waitText("Combined balance")
         tap("Wallets"); tap("Add account"); account("Credit card", "Test Card", ""); waitText("Test Card")
         tap("Add account"); waitText("Balance now"); field("Name").performTextReplacement("Pocket")
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press(); waitText("Pocket")
@@ -47,7 +47,7 @@ class CoreJourneyTest {
         entry("Transfer", "5000", "Test Bank", "To" to "Pocket", "From")
         entry("Expense", "3000", "Test Card", "Category" to "Shopping", "Paid from")
         entry("Transfer", "3000", "Test Bank", "To" to "Test Card", "From")
-        waitText("Rs. 10,800"); waitText("Rs. 5,000")
+        tap("Wallets"); waitText("Rs. 10,800"); waitText("Rs. 5,000")
         tap("Home"); waitText("Rs. 15,800"); waitText("Rs. 4,200")
     }
 }

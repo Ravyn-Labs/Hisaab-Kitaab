@@ -11,6 +11,7 @@ data class ReconciliationState(val accountId: String, val epochDay: Long, val st
 @Dao
 interface ManageDao {
     @Query("UPDATE account SET name = :name WHERE id = :id") suspend fun renameAccount(id: String, name: String)
+    @Query("UPDATE category SET name = :now WHERE id = :id AND name = :was AND NOT EXISTS (SELECT 1 FROM posting p WHERE p.categoryId = :id)") suspend fun renameUnused(id: String, was: String, now: String)
     @Query("UPDATE account SET maskedIdentifier = :mask WHERE id = :id") suspend fun setMask(id: String, mask: String)
     @Query("SELECT * FROM category ORDER BY archived, displayOrder, name") fun allCategories(): Flow<List<CategoryEntity>>
     @Insert suspend fun insertCategory(c: CategoryEntity)

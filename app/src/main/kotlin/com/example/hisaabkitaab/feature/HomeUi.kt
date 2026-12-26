@@ -7,11 +7,14 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -66,12 +69,16 @@ import kotlin.math.sqrt
 
 /** Where Home can lead. */
 class HomeActions(
-    val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val plan: () -> Unit, val regular: () -> Unit, val people: () -> Unit, val reviewMonth: () -> Unit,
-    val seeAll: (Period) -> Unit, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
+    val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val wallets: () -> Unit, val account: (String) -> Unit, /** Activity, already narrowed to what was tapped. */ val activity: (ActivityFilter) -> Unit,
+    /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
 )
 
 /** What makes one weight on a pan. */
 enum class Grouping { CATEGORY, ACCOUNT, PLACE }
+
+private fun within(p: Period) = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1)
+/** The same entries in Activity. */
+private fun groupFilter(p: Period, by: Grouping, g: Group) = within(p).let { val key = g.key.substringBeforeLast('|'); when (by) { Grouping.CATEGORY -> it.copy(categoryId = key.takeIf { k -> k != "none" }); Grouping.ACCOUNT -> it.copy(accountId = key.takeIf { k -> k != "none" }); Grouping.PLACE -> it.copy(query = g.name) } }
 
 /** One weight and what it is made of. [totalMinor] is negative when refunds outweigh the spending. */
 private class Group(val key: String, val name: String, val icon: ImageVector, val totalMinor: Long, val rows: List<ActivityRow>)
@@ -88,7 +95,7 @@ private fun EntryWeight.groupKey(by: Grouping, side: Side) = when (by) {
 } + "|" + side.name
 
 @Composable
-fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typing: Boolean, list: LazyListState, bottom: Dp, categories: List<CategoryEntity>, budgets: List<BudgetProgress>, pending: Int, plan: PlanView?, due: List<DueItem>, people: List<PersonBalance>, toReview: Period?, act: HomeActions) {
+fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typing: Boolean, list: LazyListState, bottom: Dp, categories: List<CategoryEntity>, pending: Int, act: HomeActions) {
     if (o == null) return Loading()
     val a = LocalAccents.current
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,6 +105,8 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
     LaunchedEffect(o.period, months) { if (current != null && o.period.start < months.first().start) vm.period.value = current }
     val now = LocalDate.now() in o.period
     val named = o.period.start.format(monthName)
+    var breakdown by rememberSaveable { mutableStateOf(false) }
+    if (breakdown) BreakdownSheet(vm, o, { breakdown = false; act.account(it) }, { breakdown = false; act.wallets() }) { breakdown = false }
     var side by rememberSaveable { mutableStateOf<Side?>(null) }
     var by by rememberSaveable { mutableStateOf(Grouping.CATEGORY) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -120,15 +129,6 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
     val before = draft?.editing?.let { id -> entries?.second?.find { it.id == id } }
     val income = o.totals.income - (before?.income ?: 0) + (draft?.takeIf { it.side == Side.INCOME }?.minor ?: 0)
     val spending = o.totals.spending - (before?.spending ?: 0) + (draft?.takeIf { it.side == Side.SPENDING }?.minor ?: 0)
-    val ahead = income - spending
-    val verdict = when {
-        hidden -> stringResource(R.string.amounts_hidden)
-        income == 0L && spending == 0L -> stringResource(R.string.scale_empty)
-        ahead == 0L -> stringResource(R.string.even)
-        draft != null -> stringResource(if (ahead > 0) R.string.leaves_ahead else R.string.leaves_over, money(Math.abs(ahead)))
-        now -> stringResource(if (ahead > 0) R.string.ahead_now else R.string.over_now, money(Math.abs(ahead)))
-        else -> stringResource(if (ahead > 0) R.string.ahead_in else R.string.over_in, money(Math.abs(ahead)), named)
-    }
     val h = haptics()
     val pick = { s: Side -> side = if (side == s) null else s; close() }
 
@@ -155,27 +155,33 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
     LaunchedEffect(side, groups != null) { if (side == null) broughtUp = null else if (groups != null && broughtUp != side) { broughtUp = side; list.animateScrollToItem(1, -near) } }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom + 16.dp)) {
+        CompositionLocalProvider(LocalHomeList provides list) { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom + 16.dp)) {
             item(key = "scale") {
                 Column(Modifier.fillMaxWidth().background(a.air).statusBarsPadding()) {
                     TopRow(o.period, months, hidden, pending, act) { vm.period.value = it; side = null; close() }
-                    Column(Modifier.padding(horizontal = 20.dp)) {
-                        Text(stringResource(if (now) R.string.recorded_balance else R.string.balance_now), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp)
-                        Balance(money(o.liquid))
-                        Text(verdict, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.merge(Tabular))
+                    // Money today, whichever month the scale shows. While typing it is what the balance would become, and says so.
+                    val account = o.accounts.find { it.id == pad.accountId }
+                    val change = draft?.takeIf { it.minor > 0 && account?.kind?.isLiquid == true && LocalDate.ofEpochDay(pad.epochDay) <= LocalDate.now() }?.let { d -> val was = before?.let { it.income - it.spending } ?: 0; (if (d.side == Side.INCOME) d.minor else -d.minor) - was } ?: 0L
+                    val checks by vm.reconciliations.collectAsStateWithLifecycle(); val doubtful = o.accounts.count { it.kind.isLiquid && needsCheck(it, checks[it.id]) }
+                    Column(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).clickableRow { breakdown = true }.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(if (change != 0L) R.string.balance_if_saved else if (now) R.string.combined_balance else R.string.combined_today), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = if (change != 0L) FontWeight.SemiBold else FontWeight.Normal)
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.see_accounts), Modifier.size(20.dp), a.airSoft)
+                        }
+                        Balance(money(o.liquid + change))
+                        if (doubtful > 0 && draft == null) Text(pluralStringResource(R.plurals.balances_to_check, doubtful, doubtful), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
                     }
-                    val says = if (hidden) verdict else stringResource(R.string.scale_says, money(income), money(spending)) + " " + verdict
+                    val says = if (hidden) stringResource(R.string.scale_hidden) else stringResource(R.string.scale_says, money(income), money(spending))
                     Scale(scale, weights, draft, hidden, side, says) { h.pick(); pick(it) }
                     Box(Modifier.fillMaxWidth().height(4.dp).background(a.iron))
                 }
             }
             // The pans are always income on the left, so their figures stay under them in right-to-left languages too.
             item(key = "sides") {
-                val last by vm.before.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = Edge).padding(top = 12.dp).height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                        SideCard(R.string.income, o.totals.income, last?.let { it.first to it.second.income }, a.income, a.onIncome, side == Side.INCOME, Modifier.weight(1f)) { pick(Side.INCOME) }
-                        SideCard(R.string.personal_spending, o.totals.spending, last?.let { it.first to it.second.spending }, a.spending, a.onSpending, side == Side.SPENDING, Modifier.weight(1f)) { pick(Side.SPENDING) }
+                        SideCard(R.string.income, o.totals.income, a.income, a.onIncome, side == Side.INCOME, Modifier.weight(1f)) { pick(Side.INCOME) }
+                        SideCard(R.string.personal_spending, o.totals.spending, a.spending, a.onSpending, side == Side.SPENDING, Modifier.weight(1f)) { pick(Side.SPENDING) }
                     }
                 }
             }
@@ -187,17 +193,14 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                 val total = groups?.sumOf { it.totalMinor }?.coerceAtLeast(1) ?: 1
                 groups?.forEachIndexed { i, g ->
                     item(key = "g" + g.key) {
-                        GroupRow(vm, g, s, largest, total, counts, i == 0, i == groups.lastIndex, openGroup == g.key, opened, bottom, { opened = null; openGroup = if (openGroup == g.key) null else g.key }, { opened = if (opened == it) null else it }, act)
+                        GroupRow(vm, g, s, largest, total, counts, i == 0, i == groups.lastIndex, openGroup == g.key, opened, bottom, { opened = null; openGroup = if (openGroup == g.key) null else g.key }, { opened = if (opened == it) null else it }, groupFilter(o.period, by, g), act)
                     }
                 }
             } else {
                 item(key = "now") {
                     Column(Modifier.padding(horizontal = Edge).padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
-                        if (now && plan != null || o.owed != 0L) MoneyCard(plan.takeIf { now }, o.owed, act.plan)
                         if (pending > 0) Waiting(Icons.Outlined.Inbox, pluralStringResource(R.plurals.to_review, pending, pending), act.inbox)
                         if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
-                        // A finished month to review is about today, so it would be misleading beside another month.
-                        if (now && toReview != null) Waiting(Icons.Outlined.EventAvailable, stringResource(R.string.review_last_month, toReview.start.format(monthName)), act.reviewMonth)
                     }
                 }
                 item(key = "title") { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named)) }
@@ -206,37 +209,13 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                 o.recent.groupBy { it.epochDay }.forEach { (day, rows) ->
                     item(key = "d$day") { DayCard(vm, day, rows, opened, bottom, { opened = if (opened == it) null else it }, act) }
                 }
-                if (!now && o.recent.size >= 6) item { LinkText(stringResource(R.string.see_all), Modifier.padding(horizontal = 20.dp)) { act.seeAll(o.period) } }
-                more(now, due, people, budgets, act)
+                if (o.recent.isNotEmpty()) item { LinkText(stringResource(R.string.see_all_activity), Modifier.padding(horizontal = 20.dp)) { act.activity(within(o.period)) } }
             }
-        }
+        } }
         // The list passes behind the bar and ends there, rather than showing again underneath it.
         Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((bottom - 46.dp).coerceAtLeast(0.dp)).background(MaterialTheme.colorScheme.background))
         // Keeps the clock readable while the list passes under it.
         Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(a.air))
-    }
-}
-
-private fun LazyListScope.more(now: Boolean, due: List<DueItem>, people: List<PersonBalance>, budgets: List<BudgetProgress>, act: HomeActions) {
-    val soon = due.filter { it.dueDay <= LocalDate.now().toEpochDay() + 14 }
-    val side = Modifier.padding(horizontal = Edge)
-    if (now && soon.isNotEmpty()) {
-        item { Heading(stringResource(R.string.coming_up)) }
-        item { Column(side.fillMaxWidth().card().padding(horizontal = 14.dp)) {
-            soon.take(3).forEachIndexed { i, d -> if (i > 0) Rule(); DueRow(d, act.regular) }
-            if (soon.size > 3) { Rule(); LinkText(pluralStringResource(R.plurals.more_due, soon.size - 3, soon.size - 3), Modifier.fillMaxWidth(), act.regular) }
-        } }
-    }
-    val owedToMe = people.sumOf { it.owesMe }; val iOwe = people.sumOf { it.iOwe }
-    if (now && (owedToMe > 0 || iOwe > 0)) item {
-        Column(side.padding(top = 16.dp).fillMaxWidth().card().clickableRow(act.people).padding(14.dp), Arrangement.spacedBy(8.dp)) {
-            Row { Metric(stringResource(R.string.owed_to_you), owedToMe, Modifier.weight(1f)); Metric(stringResource(R.string.you_owe_total), iOwe, Modifier.weight(1f)) }
-            Text(stringResource(R.string.owed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    if (budgets.isNotEmpty()) {
-        item { Heading(stringResource(R.string.budgets)) }
-        item { Column(side.fillMaxWidth().card().padding(horizontal = 14.dp, vertical = 4.dp)) { budgets.take(3).forEachIndexed { i, b -> if (i > 0) Rule(); BudgetRow(b) {} } } }
     }
 }
 
@@ -280,53 +259,24 @@ private fun Balance(text: String) {
 }
 
 @Composable
-private fun SideCard(label: Int, minor: Long, last: Pair<Period, Long>?, color: Color, onColor: Color, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SideCard(label: Int, minor: Long, color: Color, onColor: Color, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val fill by animateColorAsState(if (on) color else MaterialTheme.colorScheme.surfaceContainerLowest, tween(160), label = "side")
     val ink by animateColorAsState(if (on) onColor else MaterialTheme.colorScheme.onSurface, tween(160), label = "ink")
     val turn by animateFloatAsState(if (on) 180f else 0f, tween(220), label = "turn")
     val h = haptics()
     val quiet = if (on) ink else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxHeight().clip(CardShape).background(fill).toggleable(on, role = Role.Button) { h.pick(); onClick() }.heightIn(min = 100.dp).padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 10.dp)) {
+    Column(modifier.fillMaxHeight().clip(CardShape).background(fill).toggleable(on, role = Role.Button) { h.pick(); onClick() }.heightIn(min = 76.dp).padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(12.dp, 11.dp).background(if (on) onColor else color, WeightShape))
-            Text(stringResource(label), Modifier.padding(start = 6.dp), color = quiet, fontSize = 15.sp, lineHeight = 20.sp)
-        }
-        CompositionLocalProvider(LocalContentColor provides ink) { Figure(money(minor), 21) }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val change = last?.let { (p, v) -> val month = p.start.format(DateTimeFormatter.ofPattern("MMM")); val d = minor - v
-                if (LocalHideAmounts.current) "" else if (d == 0L) stringResource(R.string.same_as, month) else stringResource(if (d > 0) R.string.over_before else R.string.under_before, money(Math.abs(d)).removePrefix("Rs. "), month) }
-            Text(change.orEmpty(), Modifier.weight(1f), color = quiet, fontSize = 14.sp, lineHeight = 18.sp, style = LocalTextStyle.current.merge(Tabular))
+            Text(stringResource(label), Modifier.padding(start = 6.dp).weight(1f), color = quiet, fontSize = 15.sp, lineHeight = 20.sp)
             Icon(Icons.Outlined.ExpandMore, null, Modifier.size(20.dp).rotate(turn), quiet)
         }
+        CompositionLocalProvider(LocalContentColor provides ink) { Figure(money(minor), 21) }
     }
 }
 
 @Composable
 private fun Figure(text: String, size: Int = 21) = Text(text, Modifier.fillMaxWidth(), autoSize = TextAutoSize.StepBased(13.sp, size.sp, .5.sp), maxLines = 1, fontWeight = FontWeight.SemiBold, lineHeight = 1.32.em, style = LocalTextStyle.current.merge(Tabular))
-
-/** What can be spent and what is already owed, together. */
-@Composable
-private fun MoneyCard(p: PlanView?, owed: Long, onPlan: () -> Unit) {
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable fun line(icon: ImageVector, text: String, modifier: Modifier = Modifier, end: @Composable () -> Unit) = Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(20.dp), soft); Text(text, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp); end() }
-    Column(Modifier.fillMaxWidth().card()) {
-        if (p != null) {
-            Column(Modifier.padding(horizontal = 14.dp).padding(top = 14.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) { Text(stringResource(R.string.available_to_spend), color = soft, fontSize = 15.sp, lineHeight = 20.sp); Figure(money(p.plan.available)) }
-                    Column(Modifier.weight(1f).padding(start = 18.dp)) { Text(stringResource(R.string.per_day), color = soft, fontSize = 15.sp, lineHeight = 20.sp); Figure(money(p.plan.daily)) }
-                }
-                if (p.plan.shortfall > 0) Text(stringResource(R.string.shortfall, money(p.plan.shortfall)), color = MaterialTheme.colorScheme.error, fontSize = 15.sp, lineHeight = 20.sp)
-                if (p.plan.limitedByBudget) Text(stringResource(R.string.per_day_budget), color = soft, fontSize = 14.sp, lineHeight = 19.sp)
-            }
-            Rule()
-        }
-        if (owed != 0L) line(Icons.Outlined.CreditCard, stringResource(R.string.owed_on_cards)) { Text(money(owed), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.merge(Tabular)) }
-        if (p != null) line(Icons.Outlined.Event, pluralStringResource(R.plurals.days_left, p.plan.days, p.plan.days, LocalDate.ofEpochDay(p.lastDay).format(DateTimeFormatter.ofPattern("d MMM"))), Modifier.clickableRow(onPlan)) {
-            Text(stringResource(R.string.see_calculation), color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-    }
-}
 
 /** Something that needs the user, with the one thing to do about it. */
 @Composable
@@ -366,7 +316,7 @@ private fun Modifier.slice(first: Boolean, last: Boolean): Modifier {
 }
 
 @Composable
-private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, total: Long, counts: Map<String, Long>, first: Boolean, last: Boolean, open: Boolean, opened: String?, bottom: Dp, onToggle: () -> Unit, onOpen: (String) -> Unit, act: HomeActions) {
+private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, total: Long, counts: Map<String, Long>, first: Boolean, last: Boolean, open: Boolean, opened: String?, bottom: Dp, onToggle: () -> Unit, onOpen: (String) -> Unit, filter: ActivityFilter, act: HomeActions) {
     val a = LocalAccents.current
     val hidden = LocalHideAmounts.current
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "turn")
@@ -385,7 +335,8 @@ private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, t
         AnimatedVisibility(open, enter = expandVertically(tween(220)) + fadeIn(tween(160)), exit = shrinkVertically(tween(180)) + fadeOut(tween(100))) {
             Column(Modifier.padding(start = 72.dp, end = 14.dp)) {
                 if (only != null) RowActions(vm, only, bottom, act)
-                else g.rows.forEach { r -> EntryLine(vm, r, counts[r.id], opened == r.id, bottom, { onOpen(r.id) }, act, leading = null) }
+                else { g.rows.forEach { r -> EntryLine(vm, r, counts[r.id], opened == r.id, bottom, { onOpen(r.id) }, act, leading = null) }
+                    LinkText(stringResource(R.string.open_in_activity)) { act.activity(filter) } }
             }
         }
     }
@@ -428,16 +379,19 @@ private fun EntryLine(vm: LedgerViewModel, r: ActivityRow, /** What it adds to t
     }
 }
 
+private val LocalHomeList = staticCompositionLocalOf<LazyListState?> { null }
+
 @Composable
 private fun RowActions(vm: LedgerViewModel, r: ActivityRow, bottom: Dp, act: HomeActions) {
     val title = r.title.ifBlank { r.categoryName ?: typeLabel(r.type) }
     // Only plain entries have just an amount to change, and one that was checked against a statement opens with its warning instead.
     val edit by produceState<EditableEntry?>(null, r.id) { value = vm.editable(r.id)?.takeIf { (r.type == EntryType.EXPENSE || r.type == EntryType.INCOME) && !vm.touchesReconciled(r.id) } }
-    // Near the bottom these would open behind the bar or the message above it, so the list moves up to show them.
-    val view = remember { BringIntoViewRequester() }
-    val reach = with(LocalDensity.current) { (bottom + 136.dp).toPx() }
-    LaunchedEffect(Unit) { view.bringIntoView(Rect(0f, 0f, 1f, reach)) }
-    FlowRow(Modifier.bringIntoViewRequester(view).padding(top = 2.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+    // Near the bottom these would open behind the bar or a message above it, so the list moves up to show them.
+    val list = LocalHomeList.current; val clear = with(LocalDensity.current) { (bottom + 84.dp).toPx() }; val screen = LocalView.current
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(Unit) { delay(210); val c = place?.takeIf { it.isAttached } ?: return@LaunchedEffect
+        val hidden = c.positionInRoot().y + c.size.height - (screen.height - clear); if (hidden > 0) list?.animateScrollBy(hidden) }
+    FlowRow(Modifier.onGloballyPositioned { place = it }.padding(top = 2.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         @Composable fun action(label: Int, onClick: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(12.dp)).background(LocalAccents.current.tile).clickableRow(onClick).heightIn(min = 48.dp).padding(horizontal = 14.dp), Alignment.Center) { Text(stringResource(label), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         edit?.let { e -> action(R.string.edit_amount) { act.editAmount(e, title) } }
         action(R.string.reverse) { act.reverse(r) }

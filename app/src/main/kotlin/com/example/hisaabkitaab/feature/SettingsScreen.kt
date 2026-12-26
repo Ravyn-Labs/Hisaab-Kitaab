@@ -131,13 +131,7 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             if (create) backup.launch("hisaab-kitaab-${LocalDate.now()}.hkbk") else openBackup.launch(arrayOf("*/*"))
         }
     }
-    restore?.let { c ->
-        AlertDialog({ vm.pendingRestore.value = null }, { TextButton({ vm.confirmRestore() }, enabled = !busy) { Text(stringResource(R.string.replace)) } },
-            dismissButton = { TextButton({ vm.pendingRestore.value = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.restore)) },
-            text = { val reversed = c.entries.mapNotNull { it.reversesId }.toSet()
-                Text(stringResource(R.string.restore_confirm, Instant.ofEpochMilli(c.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString(),
-                    c.accounts.count { it.kind.isUserAccount }, c.entries.count { it.reversesId == null && it.id !in reversed })) })
-    }
+    restore?.let { c -> RestoreDialog(c, busy, { vm.pendingRestore.value = null }) { vm.confirmRestore() } }
     if (deleting) {
         var typed by remember { mutableStateOf("") }
         AlertDialog({ deleting = false }, { TextButton({ deleting = false; onDeleteAll() }, enabled = typed == "DELETE") { Text(stringResource(R.string.delete_all)) } },
@@ -148,7 +142,13 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
 }
 
 @Composable
-private fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArray) -> Unit) {
+internal fun RestoreDialog(c: com.example.hisaabkitaab.data.importexport.BackupContents, busy: Boolean, close: () -> Unit, confirm: () -> Unit) = AlertDialog(close, { TextButton(confirm, enabled = !busy) { Text(stringResource(R.string.replace)) } },
+    dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.restore)) },
+    text = { val reversed = c.entries.mapNotNull { it.reversesId }.toSet()
+        Text(stringResource(R.string.restore_confirm, Instant.ofEpochMilli(c.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString(), c.accounts.count { it.kind.isUserAccount }, c.entries.count { it.reversesId == null && it.id !in reversed })) })
+
+@Composable
+internal fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArray) -> Unit) {
     var a by remember { mutableStateOf("") }
     var b by remember { mutableStateOf("") }
     var tried by remember { mutableStateOf(false) }

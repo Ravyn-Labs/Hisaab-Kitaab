@@ -9,11 +9,17 @@ import com.example.hisaabkitaab.domain.ledger.AccountKind
 import com.example.hisaabkitaab.domain.ledger.EntryType
 import kotlinx.coroutines.flow.Flow
 
+data class CategoryUse(val id: String, val at: Long)
+
 data class AccountBalance(
     val id: String, val name: String, val kind: AccountKind, val currency: String,
     val archived: Boolean, val balanceMinor: Long,
     /** The day its starting balance was entered, if it had one. */
     val openedDay: Long? = null,
+    /** Dated after today. Not part of [balanceMinor] until its day comes. */
+    val laterMinor: Long = 0,
+    /** False until a balance was given or anything was recorded, so "not known" is never shown as zero. */
+    val known: Boolean = true,
 )
 data class PeriodTotals(val income: Long, val spending: Long, val inflow: Long, val outflow: Long)
 /** What one entry adds to each side of the month. A refund makes [spending] negative. */
@@ -43,12 +49,15 @@ interface LedgerDao {
     @Query("SELECT * FROM posting WHERE entryId = :id ORDER BY position") suspend fun postings(id: String): List<PostingEntity>
     @Query("SELECT EXISTS(SELECT 1 FROM entry WHERE reversesId = :id)") suspend fun isReversed(id: String): Boolean
 
-    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(p.signedMinor), 0) AS balanceMinor,
+    /** Money as of [today]. A later entry counts on its own day and not before. */
+    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(CASE WHEN x.epochDay <= :today THEN p.signedMinor ELSE 0 END), 0) AS balanceMinor,
+          COALESCE(SUM(CASE WHEN x.epochDay > :today THEN p.signedMinor ELSE 0 END), 0) AS laterMinor,
+          (COUNT(p.entryId) > 0 OR EXISTS (SELECT 1 FROM reconciliation r WHERE r.accountId = a.id)) AS known,
           (SELECT MIN(e.epochDay) FROM entry e JOIN posting q ON q.entryId = e.id WHERE q.accountId = a.id AND e.type = 'OPENING') AS openedDay
-        FROM account a LEFT JOIN posting p ON p.accountId = a.id
+        FROM account a LEFT JOIN posting p ON p.accountId = a.id LEFT JOIN entry x ON x.id = p.entryId
         WHERE a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
         GROUP BY a.id ORDER BY a.archived, a.createdAt""")
-    fun balances(): Flow<List<AccountBalance>>
+    fun balances(today: Long = java.time.LocalDate.now().toEpochDay()): Flow<List<AccountBalance>>
 
     /** Every day that still has a transaction. */
     @Query("SELECT DISTINCT epochDay FROM entry e WHERE e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id)")
@@ -69,6 +78,14 @@ interface LedgerDao {
             WHEN rev = 0 AND liq < 0 THEN -liq WHEN rev = 1 AND liq > 0 THEN -liq ELSE 0 END), 0) AS outflow
         FROM e""")
     fun periodTotals(start: Long, end: Long): Flow<PeriodTotals>
+
+    /** The account the user last paid from, or was paid into, whatever month it was. */
+    @Query("""SELECT p.accountId FROM entry x JOIN posting p ON p.entryId = x.id JOIN account a ON a.id = p.accountId
+        WHERE x.type = :type AND x.reversesId IS NULL AND a.archived = 0 AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') ORDER BY x.createdAt DESC LIMIT 1""")
+    fun lastAccount(type: EntryType): Flow<String?>
+    /** When each category was last used. */
+    @Query("SELECT p.categoryId AS id, MAX(x.createdAt) AS at FROM posting p JOIN entry x ON x.id = p.entryId WHERE p.categoryId IS NOT NULL AND x.reversesId IS NULL GROUP BY p.categoryId")
+    fun categoryUse(): Flow<List<CategoryUse>>
 
     /** The entries behind [periodTotals], one row each. Reversed entries and their reversals cancel out, so both are left out. */
     @Query("""SELECT en.id AS id, en.createdAt AS createdAt, en.title AS title, en.epochDay AS epochDay,

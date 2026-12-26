@@ -9,7 +9,7 @@ import java.time.ZoneId
 
 enum class Direction { DEBIT, CREDIT }
 enum class IgnoreReason { OTP, FAILED, PENDING, REQUEST, MARKETING, NO_AMOUNT }
-enum class ReviewReason { UNVERIFIED_FORMAT, SEVERAL_AMOUNTS, UNREADABLE_AMOUNT, OTHER_CURRENCY, UNCLEAR_DIRECTION, REFUND_OR_REVERSAL, POSSIBLE_DUPLICATE, UNCLEAR_DATE }
+enum class ReviewReason { UNVERIFIED_FORMAT, SEVERAL_AMOUNTS, UNREADABLE_AMOUNT, OTHER_CURRENCY, UNCLEAR_DIRECTION, REFUND_OR_REVERSAL, POSSIBLE_DUPLICATE, UNCLEAR_DATE, SOURCES_DISAGREE, IGNORED_BEFORE }
 /** What the alert seems to be about. Only a hint for the form that opens; the user still decides. */
 enum class AlertKind { PAYMENT, ATM, TRANSFER, SALARY, REFUND, FEE, CARD_BILL, BROKER, BALANCE }
 /** A figure the bank reported about an account. Only the first three say what is in it. */

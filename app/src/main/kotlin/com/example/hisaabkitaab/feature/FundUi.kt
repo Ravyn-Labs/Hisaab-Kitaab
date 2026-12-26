@@ -29,7 +29,7 @@ import java.util.UUID
 
 data class PlanView(val inputs: PlanInputs, val plan: SpendingPlan, val lastDay: Long, val setting: PlanSettingEntity, val dateExpired: Boolean, val payables: Long)
 /** What to open the form with. Every field is only a starting value the user can change. */
-data class AddPreset(val type: AddType, val fundId: String?, val due: DueItem? = null, val amountMinor: Long? = null, val accountId: String? = null, val categoryId: String? = null, val toAccountId: String? = null, val epochDay: Long? = null)
+data class AddPreset(val type: AddType, val fundId: String?, val due: DueItem? = null, val amountMinor: Long? = null, val accountId: String? = null, val categoryId: String? = null, val toAccountId: String? = null, val epochDay: Long? = null, val title: String? = null, /** Opened to fill in the rest, so show it. */ val details: Boolean = false)
 private enum class FundAction { ADD, TAKE, MOVE }
 
 private fun fundError(r: FundResult) = when (r) {

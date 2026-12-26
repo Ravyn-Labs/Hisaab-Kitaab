@@ -59,4 +59,64 @@ class CaptureTest {
         ledger.post(EntryCommand.Expense(cash, 12_300, "food"), EntryDetails(day), "manual")
         capture.ingest("app.a", "6", "Paid Rs 123", at); assertTrue("POSSIBLE_DUPLICATE" in pending().single().reasons)
     }
+
+    // --- One payment, told more than once
+    private val day = LocalDate.of(2026, 3, 10)
+    private suspend fun account(n: String, k: AccountKind, minor: Long) = ledger.account((ledger.createAccount(n, k, minor, day) as CommandResult.Success).entryId)!!
+    private suspend fun match(id: String) = capture.matches(pending()).getValue(id)
+    private suspend fun drafted(source: String, key: String, text: String, time: Long = at) = (capture.ingest(source, key, text, time) as CaptureResult.Drafted).id
+    private suspend fun total() = db.ledger().balances(day.toEpochDay()).first().filter { it.kind.isLiquid }.sumOf { it.balanceMinor }
+    private val minute = 60_000L
+
+    @Test fun aSecondSourceAfterConfirmingIsOfferedTheEntryAndNotPosted() = runBlocking {
+        val bank = account("Bank", AccountKind.BANK, 1_000_000)
+        val sms = drafted("sms", "1", "PKR 1,250 debited from a/c **1234 at Example Mart"); ledger.confirmDraft(sms, EntryCommand.Expense(bank, 125_000, "food"), EntryDetails(day))
+        val mail = drafted("mail", "2", "You paid Rs. 1,250 at Example Mart", at + 40 * minute)
+        assertTrue("POSSIBLE_DUPLICATE" in pending().single().reasons)
+        assertTrue(capture.link(mail, match(mail).entries.single().id)); assertEquals(0, pending().size); assertEquals(875_000L, total())
+        // The same shop again from the same source is a second purchase.
+        val again = drafted("sms", "3", "PKR 1,250 debited from a/c **1234 at Example Mart", at + 60 * minute); assertTrue(match(again).entries.isEmpty())
+    }
+    @Test fun aReferenceSeenAfterConfirmingIsKeptAsEvidence() = runBlocking {
+        val bank = account("Bank", AccountKind.BANK, 1_000_000)
+        val sms = drafted("sms", "1", "PKR 1,250 debited. Ref ABC-9911"); val entry = (ledger.confirmDraft(sms, EntryCommand.Expense(bank, 125_000, "food"), EntryDetails(day)) as CommandResult.Success).entryId
+        assertEquals(CaptureResult.AlreadySeen, capture.ingest("mail", "2", "PKR 1,250 debited. Ref ABC-9911. Available balance PKR 8,750", at + minute))
+        assertEquals(1, capture.linkedTo(db.ledger().entry(entry)!!.logicalEventId).size); assertEquals(0, pending().size); assertEquals(875_000L, total())
+    }
+    @Test fun aCutOffAlertIsCompletedByTheFullOne() = runBlocking {
+        capture.ingest("mail", "1", "Your account was debited PKR 1,2… Ref ABC-7700", at); assertNull(pending().single().amountMinor)
+        assertEquals(CaptureResult.AlreadySeen, capture.ingest("sms", "2", "Your account **1234 was debited PKR 1,250 at Example Mart. Ref ABC-7700", at + minute))
+        pending().single().let { assertEquals(125_000L, it.amountMinor); assertEquals("1234", it.accountHint); assertFalse("UNREADABLE" in it.reasons) }
+    }
+    @Test fun aCutOffAlertWithoutAReferenceIsOnlyOffered() = runBlocking {
+        val first = drafted("mail", "1", "Your account was debited PKR 1,2…"); val full = drafted("sms", "2", "Your account was debited PKR 1,250 at Example Mart", at + minute)
+        assertEquals(first, match(full).twin?.id); assertTrue(capture.merge(full, first)); assertEquals(125_000L, pending().single().amountMinor)
+    }
+    @Test fun sourcesThatDisagreeAreShown() = runBlocking {
+        drafted("mail", "1", "PKR 1,250 debited. Ref ABC-5500"); val b = drafted("sms", "2", "PKR 1,350 debited. Ref ABC-5500", at + minute)
+        assertTrue("SOURCES_DISAGREE" in pending().first { it.id == b }.reasons); assertEquals(2, pending().size)
+    }
+    @Test fun anIgnoredPaymentToldAgainSaysSo() = runBlocking {
+        assertTrue(capture.ignore(drafted("sms", "1", "PKR 640 debited at Example Mart"))); drafted("mail", "2", "You paid Rs. 640 at Example Mart", at + minute)
+        assertTrue("IGNORED_BEFORE" in pending().single().reasons)
+        assertTrue(capture.ignore(drafted("sms", "3", "PKR 999 debited. Ref QQQ-1000"))); assertEquals(CaptureResult.AlreadySeen, capture.ingest("mail", "4", "PKR 999 debited. Ref QQQ-1000", at))
+    }
+    @Test fun bothSidesOfATransferEnteredByHandAreRecognised() = runBlocking {
+        val bank = account("Bank", AccountKind.BANK, 1_000_000); val wallet = account("Wallet", AccountKind.DIGITAL_WALLET, 0)
+        ledger.post(EntryCommand.Transfer(bank, wallet, 500_000), EntryDetails(day), "t")
+        val out = drafted("sms", "1", "PKR 5,000 debited from your a/c **1234"); val into = drafted("sms", "2", "PKR 5,000 credited to your wallet **9876", at + minute)
+        listOf(out, into).forEach { assertTrue(capture.link(it, match(it).entries.single().id)) }
+        assertEquals(0, pending().size); assertEquals(1_000_000L, total())
+    }
+    @Test fun theOtherSideOfATransferArrivingLateIsRecognised() = runBlocking {
+        val bank = account("Bank", AccountKind.BANK, 1_000_000); val wallet = account("Wallet", AccountKind.DIGITAL_WALLET, 0)
+        ledger.confirmDraft(drafted("sms", "1", "PKR 5,000 debited from your a/c **1234"), EntryCommand.Transfer(bank, wallet, 500_000), EntryDetails(day))
+        val into = drafted("sms", "2", "PKR 5,000 credited to your wallet **9876", at + 90 * minute); assertFalse("POSSIBLE_DUPLICATE" in pending().single().reasons)
+        assertEquals("Wallet", match(into).entries.single().accountName)
+    }
+    @Test fun theLastChoiceForANameIsRemembered() = runBlocking {
+        val bank = account("Bank", AccountKind.BANK, 1_000_000)
+        ledger.confirmDraft(drafted("sms", "1", "PKR 300 debited from a/c **1234 at Example Mart"), EntryCommand.Expense(bank, 30_000, "food"), EntryDetails(day))
+        match(drafted("sms", "2", "PKR 450 debited from a/c **1234 at EXAMPLE MART", at + 60 * minute)).let { assertEquals("food", it.usualCategory); assertEquals(bank.id, it.usualAccount) }
+    }
 }

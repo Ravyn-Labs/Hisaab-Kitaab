@@ -57,7 +57,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     val rows by vm.activity.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
-    if (!onboarded) return Onboarding(vm, onOnboarded)
+    if (!onboarded) return SetupScreen(vm, data, prefs, capture, onOnboarded)
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -100,7 +100,6 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     val pad = rememberSaveable(saver = Pad.Saver) { Pad() }
     val scale = remember { Tarazu() } // Kept here, so coming back to Home finds it at rest rather than filling up again.
     val homeList = rememberLazyListState()
-    val add = { if (accounts.isEmpty()) addingAccount = true else bar = BarMode.MENU }
     androidx.activity.compose.BackHandler(bar == BarMode.NAV && (reviewing || tab != Tab.HOME)) { if (reviewing) reviewing = false else tab = Tab.HOME }
 
     var editing by remember { mutableStateOf<EditableEntry?>(null) }
@@ -178,10 +177,9 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 snackbarHost = { SnackbarHost(snack) { Snackbar(it, shape = RoundedCornerShape(16.dp)) } },
                 bottomBar = { BarSpace() },
             ) { inner ->
-                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, budgets, drafts?.size ?: 0, plan, due, people, toReview, HomeActions(
-                    hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, plan = { planning = true }, regular = { regular = true }, people = { tab = Tab.WALLETS },
-                    reviewMonth = { toReview?.let { vm.period.value = it; closing = true } },
-                    seeAll = { p -> vm.filter.value = ActivityFilter(from = p.start.toEpochDay(), to = p.endExclusive.toEpochDay() - 1); tab = Tab.ACTIVITY },
+                if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, drafts?.size ?: 0, HomeActions(
+                    hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
+                    activity = { f -> vm.filter.value = f; tab = Tab.ACTIVITY },
                     backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },
                     addAccount = { addingAccount = true }, open = { selected = it }, reverse = { undoing = it },
                     editAmount = { e, title -> pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
@@ -196,6 +194,11 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                         merge = { d, t -> vm.mergeDraft(d.id, t.id) { ok -> if (ok) { ReviewNotifier.cancel(context, d.id); scope.launch { if (snack.say(res.getString(R.string.merged), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unlinkDraft(d.id) } } } },
                         pair = { a, b -> pairing = a to b }, refund = { openMore(MoreStart(MoreKind.REFUND, draft = it)) },
                         cash = { d -> draftId = d.id; preset = AddPreset(AddType.TRANSFER, null, accountId = vm.matches.value[d.id]?.usualAccount, toAccountId = accounts.firstOrNull { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }?.id); adding = true },
+                        record = { d, account, category -> val income = d.direction == Direction.CREDIT
+                            vm.save(AddForm(if (income) AddType.INCOME else AddType.EXPENSE, d.amountMinor!!, account, null, category, d.merchant.orEmpty(), java.time.LocalDate.ofEpochDay(d.epochDay), "draft:${d.id}", d.id)) { r ->
+                                if (r is CommandResult.Success) { feel.done(); ReviewNotifier.cancel(context, d.id); saved(r.entryId) } else { feel.refused(); scope.launch { snack.say(res.getString(failure(r))) } } } },
+                        card = { d, card -> draftId = d.id; preset = AddPreset(AddType.TRANSFER, null, accountId = vm.matches.value[d.id]?.usualAccount, toAccountId = card); adding = true },
+                        manual = { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } },
                         balance = { reporting = it }, paste = { paste = "" }))
                     else when (tab) {
                         Tab.HOME -> Unit
@@ -205,11 +208,11 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                     }
                 }
             }
-            val weights by vm.weights.collectAsStateWithLifecycle()
+            val categoryUse by vm.categoryUse.collectAsStateWithLifecycle(); var choosingCategory by rememberSaveable { mutableStateOf(false) }
             val favourites by prefs.favourites.collectAsStateWithLifecycle()
             val current = plan
             // Worked out by the same planner as the rest of the app, so what is shown is what recording it gives.
-            val preview = remember(bar, pad.minor, pad.type, pad.accountId, pad.categoryId, pad.epochDay, budgets, current, weights, favourites) { if (bar != BarMode.PAD) null else {
+            val preview = remember(bar, pad.minor, pad.type, pad.accountId, pad.categoryId, pad.epochDay, budgets, current, categoryUse, favourites) { if (bar != BarMode.PAD) null else {
                 val income = pad.type == AddType.INCOME; val overall = budgets.find { it.scope == com.example.hisaabkitaab.data.local.BudgetEntity.OVERALL }
                 val inMonth = overview?.period?.let { java.time.LocalDate.ofEpochDay(pad.epochDay) in it } != false
                 val x = com.example.hisaabkitaab.domain.budget.PurchaseSimulator.preview(overview?.totals?.income ?: 0, overview?.totals?.spending ?: 0, pad.minor, income, accounts.find { it.id == pad.accountId }?.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CREDIT_CARD,
@@ -217,33 +220,39 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                 val parent = categories.find { it.id == pad.categoryId }?.parentId
                 // The closest budget speaks first: this category, then its group, then everything.
                 val over = if (income || !inMonth) null else listOfNotNull(budgets.find { it.scope == pad.categoryId }, budgets.find { it.scope == parent }, overall).firstOrNull { it.spentMinor + pad.minor > it.limitMinor }?.let { it.name to it.spentMinor + pad.minor - it.limitMinor }
-                PadPreview(x.budgetLeft.takeIf { !income }, x.daily, over, favourites, weights?.second.orEmpty().mapNotNull { it.categoryId }.groupingBy { it }.eachCount())
+                PadPreview(x.budgetLeft.takeIf { !income }, over, favourites, categoryUse)
             } }
-            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, add, { bar = BarMode.NAV }, accounts, categories, preview, { prefs.toggleFavourite(it) },
+            val lastFrom by vm.lastPaidFrom.collectAsStateWithLifecycle(); val lastInto by vm.lastPaidInto.collectAsStateWithLifecycle()
+            // Starts from the account and category used last for this side. Both are on screen and one tap to change.
+            fun begin(t: AddType, keep: Boolean) {
+                val direction = if (t == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
+                val fits = accounts.filter { t != AddType.INCOME || it.kind.isLiquid }; val last = if (t == AddType.INCOME) lastInto else lastFrom
+                if (fits.isEmpty()) { bar = BarMode.NAV; addingAccount = true; return }
+                val account = (fits.find { it.id == last } ?: fits.first()).id; val options = categories.filter { it.direction == direction }
+                val category = (options.filter { it.id in categoryUse }.maxByOrNull { categoryUse.getValue(it.id) } ?: options.firstOrNull())?.id
+                if (keep) pad.switch(t, account, category) else { pad.start(t, account, category); openPad() }
+            }
+            if (choosingCategory) CategorySheet(vm, allCategories, if (pad.type == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE, pad.categoryId, categoryUse, { choosingCategory = false }) { pad.categoryId = it; choosingCategory = false }
+            // A stray Back does not lose what was typed.
+            val closeBar = { val lost = bar == BarMode.PAD && pad.editing == null && pad.minor > 0; bar = BarMode.NAV
+                if (lost) scope.launch { if (snack.say(res.getString(R.string.not_saved), res.getString(R.string.bring_back), SnackbarDuration.Short) == SnackbarResult.ActionPerformed) openPad() }; Unit }
+            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, { if (accounts.isEmpty()) addingAccount = true else begin(AddType.EXPENSE, false) }, closeBar, accounts, categories, preview, { prefs.toggleFavourite(it) },
                 onType = { t ->
-                    if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true }
+                    if (t == AddType.TRANSFER) { val keep = bar == BarMode.PAD; bar = BarMode.NAV; preset = AddPreset(t, null, amountMinor = pad.minor.takeIf { keep && it > 0 }, title = pad.note.takeIf { keep && it.isNotBlank() }, epochDay = pad.epochDay.takeIf { keep }); draftId = null; adding = true }
                     else {
-                        // Starts from the account and category used last for this side. Both are on screen and one tap to change.
-                        val last = weights?.second.orEmpty().sortedByDescending { it.createdAt }.filter { if (t == AddType.INCOME) it.income > 0 else it.spending > 0 }
-                        val direction = if (t == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
-                        val fits = accounts.filter { t != AddType.INCOME || it.kind.isLiquid }
-                        if (fits.isEmpty()) { bar = BarMode.NAV; addingAccount = true }
-                        else {
-                            pad.start(t, last.firstNotNullOfOrNull { w -> w.accountId?.takeIf { id -> fits.any { it.id == id } } } ?: fits.first().id,
-                                last.firstNotNullOfOrNull { w -> w.categoryId?.takeIf { id -> categories.any { it.id == id && it.direction == direction } } } ?: categories.firstOrNull { it.direction == direction }?.id)
-                            openPad()
-                        }
+                        begin(t, bar == BarMode.PAD)
                     }
                 },
                 onMore = { k -> bar = BarMode.NAV; openMore(MoreStart(k)) },
-                onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId, epochDay = pad.epochDay); draftId = null; bar = BarMode.NAV; adding = true },
+                onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId, epochDay = pad.epochDay, title = pad.note.takeIf { it.isNotBlank() }, details = true); draftId = null; bar = BarMode.NAV; adding = true },
+                onKinds = { bar = BarMode.MENU }, onCategories = { choosingCategory = true },
                 onSave = {
                     val typed = pad.parsed; val account = pad.accountId; val category = pad.categoryId; val editingId = pad.editing
                     if (typed is Money.ParseResult.Invalid) feel.refused()
                     if (typed is Money.ParseResult.Invalid) pad.error = if (pad.text.all { it == '0' || it == '.' }) R.string.err_amount_empty else amountError(typed.reason)
                     else if (typed is Money.ParseResult.Ok && !pad.saving) {
                         pad.saving = true; pad.error = null
-                        val name = categories.find { it.id == category }?.name.orEmpty(); val title = pad.title
+                        val name = categories.find { it.id == category }?.name.orEmpty(); val what = pad.note.trim()
                         val amount = if (hiding) hiddenText else formatPkr(typed.minor)
                         val done: (CommandResult) -> Unit = { r ->
                             if (r is CommandResult.Success) feel.done() else feel.refused()
@@ -251,10 +260,10 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                             else if (r is CommandResult.Success) {
                                 // An entry for another month never reaches this scale, so there is nothing to wait for.
                                 pad.savedId = r.entryId.takeIf { editingId != null || java.time.LocalDate.ofEpochDay(pad.epochDay) in vm.period.value }; pad.saving = false; bar = BarMode.NAV
-                                if (editingId == null) saved(r.entryId, res.getString(R.string.amount_added, name, amount)) else scope.launch { snack.say(res.getString(R.string.updated)) }
+                                if (editingId == null) saved(r.entryId, res.getString(R.string.amount_added, what.ifEmpty { name }, amount)) else scope.launch { snack.say(res.getString(R.string.updated)) }
                             } else { pad.saving = false; pad.error = failure(r) }
                         }
-                        if (editingId == null) vm.save(AddForm(pad.type, typed.minor, account.orEmpty(), null, category, "", java.time.LocalDate.ofEpochDay(pad.epochDay), pad.key), done)
+                        if (editingId == null) vm.save(AddForm(pad.type, typed.minor, account.orEmpty(), null, category, pad.note, java.time.LocalDate.ofEpochDay(pad.epochDay), pad.key), done)
                         else vm.changeAmount(editingId, typed.minor, pad.key, funds, eventLinks, done)
                     }
                 })
@@ -265,7 +274,9 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     paste?.let { initial ->
         PasteDialog(initial, { paste = null }) { text ->
             paste = null
-            vm.readAlert(text) { r -> if (r !is CaptureResult.Drafted) scope.launch { snack.say(res.getString(if (r is CaptureResult.AlreadySeen) R.string.alert_seen else R.string.alert_ignored)) } }
+            vm.readAlert(text) { r -> if (r !is CaptureResult.Drafted) scope.launch {
+                if (r is CaptureResult.Ignored) { if (snack.say(res.getString(ignoredText(r.reason)), res.getString(R.string.add_by_hand), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } } }
+                else snack.say(res.getString(R.string.alert_seen)) } }
         }
     }
     val draft = draftId?.let { id -> drafts?.find { it.id == id } }
@@ -348,22 +359,8 @@ internal fun CompactText(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f)), content = content)
 }
 
-@Composable
-private fun Onboarding(vm: LedgerViewModel, done: () -> Unit) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(16.dp)) {
-            Spacer(Modifier.height(32.dp))
-            if (step == 0) {
-                Text(stringResource(R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge)
-                Button({ step = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.get_started)) }
-            } else {
-                Text(stringResource(R.string.first_account), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                Text(stringResource(R.string.first_account_body))
-                AccountForm(vm, done)
-                TextButton(done, Modifier.fillMaxWidth()) { Text(stringResource(R.string.set_up_later)) }
-            }
-        }
-    }
-}
+/** Why a message was not used, so the user knows whether anything is missing. */
+private fun ignoredText(r: com.example.hisaabkitaab.domain.capture.IgnoreReason) = when (r) {
+    com.example.hisaabkitaab.domain.capture.IgnoreReason.OTP -> R.string.ignored_otp; com.example.hisaabkitaab.domain.capture.IgnoreReason.FAILED -> R.string.ignored_failed
+    com.example.hisaabkitaab.domain.capture.IgnoreReason.PENDING, com.example.hisaabkitaab.domain.capture.IgnoreReason.REQUEST -> R.string.ignored_waiting
+    else -> R.string.alert_ignored }

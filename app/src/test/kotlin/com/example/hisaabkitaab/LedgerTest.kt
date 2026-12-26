@@ -121,4 +121,8 @@ class LedgerTest {
     @Test fun openingDebtAndAdjustment() {
         post(Opening(card, rs(-2500))); bal(card, -2500); post(Adjustment(cash, rs(150), "Counted")); liquid(150); metrics(0, 0, 0, 0)
     }
+    @Test fun oneMeaningForEachHeadlineFigure() {
+        val all = listOf(Holding(AccountKind.BANK, 800), Holding(AccountKind.DIGITAL_WALLET, 200), Holding(AccountKind.CASH, 50), Holding(AccountKind.CREDIT_CARD, -300), Holding(AccountKind.CREDIT_CARD, 40), Holding(AccountKind.BROKER, 5_000), Holding(AccountKind.TRANSIT, 70), Holding(AccountKind.RECEIVABLE, 90))
+        assertEquals(1_050L, Figures.combined(all)); assertEquals(300L, Figures.cardDebt(all)) // An overpaid card neither hides another card's debt nor counts as cash
+    }
 }

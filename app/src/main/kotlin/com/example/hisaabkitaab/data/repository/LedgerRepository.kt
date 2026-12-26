@@ -27,6 +27,9 @@ data class EditableEntry(
 /** One category change, with what is needed to put it back. */
 data class Recategorised(val entryId: String, val oldCategoryId: String)
 
+/** [balanceMinor] is signed like the ledger: a card debt is below zero. */
+data class NewAccount(val name: String, val kind: AccountKind, val balanceMinor: Long?, val day: LocalDate)
+
 data class ImportEntry(val stableKey: String, val command: EntryCommand, val details: EntryDetails)
 sealed interface ImportOutcome {
     data class Done(val batchId: String, val added: Int, val alreadyPresent: Int) : ImportOutcome
@@ -56,12 +59,23 @@ class LedgerRepository(
             PostingFactory.incomeAccount(currency), PostingFactory.expenseAccount(currency), PostingFactory.equityAccount(currency),
         ).map { AccountEntity(it.id, it.id, it.kind, it.currency, createdAt = 0) })
         dao.seedCategories(DefaultCategories.all)
+        // Clearer names for two built-in categories, but only where the user never used or renamed them.
+        db.manage().renameUnused("income.allowance", "Allowance", "Pocket money"); db.manage().renameUnused("income.gift", "Gift", "Family gift")
     }
 
     /** Creates the account together with its opening entry, so neither can exist half-done. */
-    suspend fun createAccount(name: String, kind: AccountKind, openingMinor: Long, date: LocalDate, currency: String = "PKR"): CommandResult {
+    /** Several accounts at once: all of them or none. A null balance is not known yet, which is different from zero. */
+    suspend fun createAccounts(list: List<NewAccount>, key: String): CommandResult = try { db.withTransaction {
+        if (dao.account("$key:0") != null) return@withTransaction CommandResult.Success("$key:0", alreadyApplied = true)
+        list.forEachIndexed { i, a ->
+            val r = createAccount(a.name, a.kind, a.balanceMinor ?: 0, a.day, id = "$key:$i"); if (r !is CommandResult.Success) throw Rollback(r)
+            if (a.balanceMinor != null) db.manage().addReconciliation(ReconciliationEntity(accountId = r.entryId, epochDay = a.day.toEpochDay(), balanceMinor = a.balanceMinor, postingCount = db.manage().postingCountAsOf(r.entryId, a.day.toEpochDay()), createdAt = now()))
+        }
+        CommandResult.Success("$key:0")
+    } } catch (r: Rollback) { r.result }
+
+    suspend fun createAccount(name: String, kind: AccountKind, openingMinor: Long, date: LocalDate, currency: String = "PKR", id: String = newId()): CommandResult {
         require(kind.isUserAccount && name.isNotBlank())
-        val id = newId()
         return try {
             db.withTransaction {
                 dao.insertAccount(AccountEntity(id, name.trim(), kind, currency, createdAt = now()))

@@ -50,7 +50,7 @@ class FeatureTourTest : ScreenTest() {
         tab("Wallets"); reveal("Add a fund"); tap("Add a fund"); type("Name", "Trip"); type("Target (optional)", "-5"); wait("without a minus sign"); type("Target (optional)", "50000"); save()
         reveal("Trip"); tap("Trip"); tap("Set money aside"); type("Amount", "20000"); save(); gone("Free to set aside"); assertEquals(2_000_000, fund("Trip"))
         tap("Take out"); wait("In this fund"); type("Amount", "30000"); save(); wait("There isn't enough in that fund"); type("Amount", "5000"); save(); ui.waitUntilDoesNotExist(hasText("Amount") and hasSetTextAction(), 10_000); assertEquals(1_500_000, fund("Trip"))
-        tap("Spend from this"); wait("Title (optional)"); type("Amount", "15001"); pick("Paid from", "Bank"); pick("Category", "Travel"); save(); wait("There isn't enough in that fund"); type("Amount", "15000"); saved()
+        tap("Spend from this"); wait("Description"); type("Amount", "15001"); pick("Paid from", "Bank"); pick("Category", "Travel"); save(); wait("There isn't enough in that fund"); type("Amount", "15000"); saved()
         assertEquals(0, fund("Trip")); assertEquals(8_500_000, balance("Bank"))
     }
     @Test fun eventsGroupSpending() {
@@ -61,17 +61,17 @@ class FeatureTourTest : ScreenTest() {
     @Test fun regularBillIsPaidOnceAndCanBeSkipped() {
         icon("Settings"); ui.onNodeWithText("Regular bills and income").performScrollTo().performClick(); tap("Add a regular item"); save(); wait("Enter a name"); wait("Enter an amount")
         type("Name", "Rent"); type("Usual amount", "25000"); pick("Category", "Housing"); save(); wait("Due today")
-        ui.onAllNodes(hasText("Due today", substring = true) and hasClickAction()).onFirst().performClick(); tap("Record payment"); wait("Title (optional)"); pick("Paid from", "Bank"); saved()
+        ui.onAllNodes(hasText("Due today", substring = true) and hasClickAction()).onFirst().performClick(); tap("Record payment"); wait("Description"); pick("Paid from", "Bank"); saved()
         assertEquals(7_500_000, balance("Bank")); gone("Due today")
     }
     @Test fun rulesFillTheCategory() {
         icon("Settings"); ui.onNodeWithText("Rules").performScrollTo().performClick(); tap("Add a rule"); type("Shop or title", "Imtiaz"); pick("Category", "Groceries"); save(); wait("Imtiaz".lowercase()); icon("Back")
-        openAdd("Expense"); type("Amount", "10"); pick("Paid from", "Bank"); type("Title (optional)", "IMTIAZ #22"); wait("Groceries"); saved()
+        openAdd("Expense"); type("Amount", "10"); pick("Paid from", "Bank"); type("Description", "IMTIAZ #22"); wait("Groceries"); saved()
         assertEquals("Groceries", runBlocking { services.db.ledger().activity("", 1).first().single().categoryName })
     }
     @Test fun pastedAlertBecomesAnEntryOnlyAfterReview() {
         icon("Review inbox"); tap("Paste a bank alert"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Read")
-        wait("Rs. 1,250"); assertEquals(10_000_000, balance("Bank")); tap("Review"); wait("Title (optional)"); pick("Paid from", "Bank"); pick("Category", "Restaurant"); saved(); assertEquals(9_875_000, balance("Bank"))
+        wait("Rs. 1,250"); assertEquals(10_000_000, balance("Bank")); tap("Review"); wait("Description"); pick("Paid from", "Bank"); pick("Category", "Restaurant"); saved(); assertEquals(9_875_000, balance("Bank"))
         tap("Paste a bank alert"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Read"); wait("already"); assertEquals(9_875_000, balance("Bank"))
     }
     @Test fun checkingABalanceRecordsTheDifference() {
@@ -105,7 +105,7 @@ class FeatureTourTest : ScreenTest() {
         tap("Add category"); type("Name", "Pets"); save(); reveal("Pets"); wait("Pets"); icon("Back"); icon("Back"); wait("25 "); expense("60", "Cat food", "Pets"); assertEquals(9_994_000, balance("Bank"))
     }
     @Test fun rotationKeepsWhatWasTyped() {
-        openAdd("Expense"); type("Amount", "123.45"); type("Title (optional)", "Half done")
+        openAdd("Expense"); type("Amount", "123.45"); type("Description", "Half done")
         activity.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }; wait("Half done"); wait("123.45")
         activity.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }; wait("Half done"); wait("123.45")
     }

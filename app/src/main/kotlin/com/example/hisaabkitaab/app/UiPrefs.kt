@@ -21,6 +21,9 @@ class UiPrefs(context: Context) {
     /** When the app was first used with reminders, so a new user is not told off on the first day. */
     private var since = 0L
     fun backupDue(now: Long = System.currentTimeMillis()): Int? { val from = maxOf(lastBackup.value, since); val days = ((now - from) / 86_400_000L).toInt(); return days.takeIf { backupEvery.value > 0 && from > 0 && it >= backupEvery.value } }
+    /** Where first launch was left, so closing the app does not start it over. */
+    val setupStep = MutableStateFlow(0)
+    fun setSetupStep(n: Int) { prefs.edit { putInt("setupStep", n.coerceIn(0, 2)) }; setupStep.value = n.coerceIn(0, 2) }
     fun setBackupEvery(days: Int) { prefs.edit { putInt("backupEvery", days) }; backupEvery.value = days }
     fun backedUp(at: Long = System.currentTimeMillis()) { prefs.edit { putLong("lastBackup", at) }; lastBackup.value = at }
     init { reload() }
@@ -29,6 +32,7 @@ class UiPrefs(context: Context) {
         theme.value = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM
         hideAmounts.value = prefs.getBoolean("hideAmounts", false)
         widgetAmounts.value = prefs.getBoolean("widgetAmounts", false)
+        setupStep.value = prefs.getInt("setupStep", 0).coerceIn(0, 2)
         backupEvery.value = prefs.getInt("backupEvery", 30); lastBackup.value = prefs.getLong("lastBackup", 0)
         since = prefs.getLong("since", 0).let { if (it > 0) it else System.currentTimeMillis().also { t -> prefs.edit { putLong("since", t) } } }
         favourites.value = prefs.getStringSet("favourites", emptySet())!!.toSet()
