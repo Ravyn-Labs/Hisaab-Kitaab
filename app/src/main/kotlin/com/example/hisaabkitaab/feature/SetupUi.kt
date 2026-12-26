@@ -47,6 +47,9 @@ import com.example.hisaabkitaab.domain.capture.*
 import com.example.hisaabkitaab.domain.ledger.AccountKind
 import com.example.hisaabkitaab.domain.ledger.Figures
 import com.example.hisaabkitaab.domain.ledger.Holding
+import com.example.hisaabkitaab.core.ui.LocalAccents
+import com.example.hisaabkitaab.domain.scale.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.example.hisaabkitaab.platform.notifications.CaptureSettings
 import java.time.LocalDate
 import java.util.UUID
@@ -92,14 +95,25 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
 }
 
 @Composable
-private fun ColumnScope.Welcome(start: () -> Unit, restore: () -> Unit) = Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp)) {
-    Spacer(Modifier.weight(1f).heightIn(min = 40.dp))
-    Text(stringResource(R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-    Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(16.dp))
-    Button(start, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.start_fresh)) }
-    TextButton(restore, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.restore)) }
+private fun ColumnScope.Welcome(start: () -> Unit, restore: () -> Unit) = Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    val a = LocalAccents.current
+    // The app's own instrument, with something being put on it.
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(a.air).padding(top = 28.dp).clearAndSetSemantics { }) {
+        val scale = remember { Tarazu() }; val period = remember { com.example.hisaabkitaab.core.time.Period.monthly(LocalDate.now()) }
+        var n by rememberSaveable { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) { while (n < Sample.size) { delay(if (n == 0) 350 else 520); n++ } }
+        Scale(scale, remember(n) { period to Sample.take(n) }, null, false, null, "") { }
+        Box(Modifier.fillMaxWidth().height(4.dp).background(a.iron))
+    }
+    Column(Modifier.padding(24.dp), Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.welcome_title), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Button(start, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.start_fresh)) }
+        TextButton(restore, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.restore)) }
+    }
 }
+private val Sample = listOf(Weight("a", Side.INCOME, 6_000_000, "a"), Weight("b", Side.SPENDING, 3_500_000, "b"), Weight("c", Side.SPENDING, 1_800_000, "c"), Weight("d", Side.INCOME, 1_500_000, "d"))
 
 @Composable
 private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, next: () -> Unit) {

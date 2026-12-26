@@ -3,6 +3,9 @@ package com.example.hisaabkitaab.feature
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +29,7 @@ import java.util.UUID
     e.startDay != null && e.endDay != null -> "${shortDate(e.startDay)} – ${shortDate(e.endDay)}"; e.startDay != null -> shortDate(e.startDay); else -> null }
 
 @Composable
-fun EventRow(e: EventTotal, onClick: () -> Unit) = FlatRow(onClick, { Text(e.name) },
+fun EventRow(e: EventTotal, onClick: () -> Unit) = FlatRow(onClick, { Text(e.name) }, leading = { Mark(Icons.Outlined.Luggage) },
     supporting = { Text(listOfNotNull(if (e.archived) stringResource(R.string.archived) else null, eventDates(e), pluralStringResource(R.plurals.event_entries, e.entries, e.entries)).joinToString(" · ")) },
     trailing = { Text(money(e.personal), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) })
 

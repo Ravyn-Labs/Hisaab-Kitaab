@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,7 +33,7 @@ val BrokerValueEntity.worth get() = valueMinor + if (includesCash) 0 else cashMi
 enum class BrokerAct(val label: Int) { SEND(R.string.broker_send), TAKE(R.string.broker_take), VALUE(R.string.broker_value), DIVIDEND(R.string.broker_dividend), CHARGE(R.string.broker_charge), TARGET(R.string.broker_target) }
 
 @Composable
-fun BrokerRow(b: BrokerAccount, value: BrokerValueEntity?, onClick: () -> Unit) = FlatRow(onClick, { Text(b.name) },
+fun BrokerRow(b: BrokerAccount, value: BrokerValueEntity?, onClick: () -> Unit) = FlatRow(onClick, { Text(b.name) }, leading = { Mark(Icons.AutoMirrored.Outlined.ShowChart) },
     supporting = { Text(listOfNotNull(value?.let { stringResource(R.string.valued_on, shortDate(it.epochDay)) } ?: stringResource(R.string.broker_put_in), b.transitMinor.takeIf { it > 0 }?.let { stringResource(R.string.on_its_way, money(it)) }).joinToString(", ")) },
     trailing = { Text(money(value?.worth ?: b.cashMinor), style = MaterialTheme.typography.titleMedium.merge(Tabular)) })
 

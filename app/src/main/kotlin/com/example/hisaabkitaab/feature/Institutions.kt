@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -29,7 +30,7 @@ fun freeName(name: String, used: List<String>): String { val u = used.map { it.t
 @Composable
 fun InstitutionIcon(name: String, kind: AccountKind) = Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(LocalAccents.current.tile).clearAndSetSemantics { }, Alignment.Center) {
     val mark = Institutions.find { name.trim().startsWith(it.name, true) }?.mark ?: name.trim().split(' ').filter { it.firstOrNull()?.isLetter() == true }.take(2).joinToString("") { it.take(1).uppercase() }.takeIf { kind == AccountKind.BANK || kind == AccountKind.DIGITAL_WALLET }
-    if (mark.isNullOrEmpty()) Icon(when (kind) { AccountKind.CASH -> Icons.Outlined.Payments; AccountKind.CREDIT_CARD -> Icons.Outlined.CreditCard; AccountKind.BROKER -> Icons.Outlined.ShowChart; else -> Icons.Outlined.AccountBalance }, null, Modifier.size(20.dp))
+    if (mark.isNullOrEmpty()) Icon(when (kind) { AccountKind.CASH -> Icons.Outlined.Payments; AccountKind.CREDIT_CARD -> Icons.Outlined.CreditCard; AccountKind.BROKER -> Icons.AutoMirrored.Outlined.ShowChart; else -> Icons.Outlined.AccountBalance }, null, Modifier.size(20.dp))
     else CompactText { Text(mark, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
 }
 
@@ -39,3 +40,7 @@ fun InstitutionChips(selected: Set<String>, pick: (Institution?) -> Unit) = Flow
     (listOf(cash) + Institutions).forEach { i -> FilterChip(i.name in selected, { pick(i) }, { Text(i.name) }, Modifier.heightIn(min = 48.dp)) }
     FilterChip(false, { pick(null) }, { Text(stringResource(R.string.other_bank)) }, Modifier.heightIn(min = 48.dp))
 }
+
+/** People are round, accounts are square and things with a weight are weights. */
+@Composable
+fun PersonMark(name: String) = Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(LocalAccents.current.tile).clearAndSetSemantics { }, Alignment.Center) { CompactText { Text(name.trim().take(1).uppercase(), fontSize = 17.sp, fontWeight = FontWeight.Bold) } }

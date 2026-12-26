@@ -145,7 +145,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                 Grouping.ACCOUNT -> o.accounts.find { it.id == l[0].accountId }?.name ?: nobody
                 Grouping.PLACE -> l.maxBy { it.createdAt }.title.ifBlank { category?.name.orEmpty() }
             }
-            Group(key, name, if (by == Grouping.ACCOUNT) Icons.Outlined.AccountBalanceWallet else categoryIcon(l[0].categoryId), l.sumOf { counts.getValue(it.id) }, l.map { row.getValue(it.id) }.sortedByDescending { counts[it.id] })
+            Group(key, name, if (by == Grouping.ACCOUNT) Icons.Outlined.AccountBalanceWallet else categoryIcon(categories.find { it.id == l[0].categoryId }), l.sumOf { counts.getValue(it.id) }, l.map { row.getValue(it.id) }.sortedByDescending { counts[it.id] })
         }.sortedWith(compareByDescending<Group> { it.totalMinor }.thenBy { it.name })
     } } }
 
@@ -188,7 +188,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
             val s = side
             if (s != null) {
                 item(key = "groupby") { GroupBy(s, by) { by = it; close() } }
-                if (groups != null && groups.isEmpty()) item { EmptyCard(stringResource(if (s == Side.INCOME) R.string.no_income_yet else R.string.no_spending_yet)) }
+                if (groups != null && groups.isEmpty()) item { EmptyCard(if (s == Side.INCOME) Icons.Outlined.SouthWest else Icons.Outlined.NorthEast, stringResource(if (s == Side.INCOME) R.string.no_income_yet else R.string.no_spending_yet)) }
                 val largest = groups?.maxOfOrNull { it.totalMinor }?.coerceAtLeast(1) ?: 1
                 val total = groups?.sumOf { it.totalMinor }?.coerceAtLeast(1) ?: 1
                 groups?.forEachIndexed { i, g ->
@@ -204,8 +204,8 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                     }
                 }
                 item(key = "title") { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named)) }
-                if (o.accounts.none { !it.archived }) item { Box(Modifier.padding(horizontal = Edge)) { Empty(stringResource(R.string.no_accounts), stringResource(R.string.add_account), act.addAccount) } }
-                else if (o.recent.isEmpty()) item { EmptyCard(stringResource(R.string.no_activity)) }
+                if (o.accounts.none { !it.archived }) item { Box(Modifier.padding(20.dp)) { FilledTonalButton(act.addAccount, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } } }
+                else if (o.recent.isEmpty()) item { EmptyCard(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.no_activity)) }
                 o.recent.groupBy { it.epochDay }.forEach { (day, rows) ->
                     item(key = "d$day") { DayCard(vm, day, rows, opened, bottom, { opened = if (opened == it) null else it }, act) }
                 }
@@ -224,8 +224,8 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
 @Composable private fun Heading(text: String) =
     Text(text, Modifier.padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 10.dp).semantics { heading() }, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
 
-@Composable private fun EmptyCard(text: String) =
-    Text(text, Modifier.padding(horizontal = Edge).fillMaxWidth().card().padding(horizontal = 14.dp, vertical = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
+@Composable private fun EmptyCard(icon: ImageVector, text: String) =
+    Row(Modifier.padding(horizontal = Edge).fillMaxWidth().card().padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { WeightTile(icon, LocalAccents.current.tile); Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp) }
 
 @Composable
 private fun LinkText(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
@@ -355,7 +355,7 @@ private fun DayCard(vm: LedgerViewModel, day: Long, rows: List<ActivityRow>, ope
 
 /** "Today", "2 Dec", or "2 Dec 2025" once the year is needed to tell. */
 @Composable
-private fun shortDay(epochDay: Long): String {
+internal fun shortDay(epochDay: Long): String {
     val day = LocalDate.ofEpochDay(epochDay); val today = LocalDate.now()
     return if (day == today || day == today.minusDays(1)) dayLabel(epochDay) else day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMM" else "d MMM yyyy"))
 }
@@ -397,12 +397,6 @@ private fun RowActions(vm: LedgerViewModel, r: ActivityRow, bottom: Dp, act: Hom
         action(R.string.reverse) { act.reverse(r) }
         action(R.string.details) { act.open(r) }
     }
-}
-
-private fun entryIcon(r: ActivityRow) = when (r.type) {
-    EntryType.EXPENSE -> Icons.Outlined.ShoppingBag; EntryType.INCOME -> Icons.Outlined.Payments
-    EntryType.TRANSFER, EntryType.CARD_PAYMENT -> Icons.Outlined.SwapHoriz; EntryType.REFUND -> Icons.AutoMirrored.Outlined.Undo
-    EntryType.OPENING, EntryType.ADJUSTMENT -> Icons.Outlined.Tune; else -> Icons.Outlined.Group
 }
 
 /** Matches the built-in categories; one the user made shares its parent's icon or gets a tag. */

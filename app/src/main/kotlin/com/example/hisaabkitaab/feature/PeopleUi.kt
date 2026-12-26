@@ -188,7 +188,7 @@ private fun RefundChoice(vm: LedgerViewModel, unlinked: Boolean, onUnlinked: (Bo
 }
 
 @Composable
-fun PersonRow(p: PersonBalance, onClick: () -> Unit) = FlatRow(onClick, { Text(p.name) },
+fun PersonRow(p: PersonBalance, onClick: () -> Unit) = FlatRow(onClick, { Text(p.name) }, leading = { PersonMark(p.name) },
     supporting = { Column {
         if (p.owesMe > 0) Text(stringResource(R.string.owes_you, money(p.owesMe)), color = MaterialTheme.colorScheme.primary)
         if (p.iOwe > 0) Text(stringResource(R.string.you_owe, money(p.iOwe)))

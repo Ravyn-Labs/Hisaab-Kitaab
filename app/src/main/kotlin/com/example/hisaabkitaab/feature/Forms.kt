@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,7 +72,7 @@ internal fun failure(r: CommandResult) = if (r is CommandResult.Dependent) R.str
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, first: Pair<String, () -> Unit>? = null, onPick: (T) -> Unit) {
+internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Composable (T) -> String, error: Boolean, first: Pair<String, () -> Unit>? = null, leading: @Composable (() -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }) {
         // A null option is a real choice ("Any", "Not used"), so show its name rather than a blank field.
@@ -77,7 +80,7 @@ internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Co
         OutlinedTextField(shown, {}, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             readOnly = true, label = { Text(label) }, isError = error, singleLine = true,
             supportingText = if (error) ({ Text(stringResource(R.string.err_choose)) }) else null,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
+            leadingIcon = leading, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(open, { open = false }) {
             first?.let { (text, go) -> DropdownMenuItem({ Text(text, color = MaterialTheme.colorScheme.primary) }, { open = false; go() }) }
             options.forEach { o -> DropdownMenuItem({ Text(name(o)) }, { onPick(o); open = false }) }
@@ -160,13 +163,13 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                 prefix = { Text("Rs. ") }, singleLine = true, isError = invalid != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 supportingText = invalid?.let { { Text(stringResource(amountError(it.reason))) } })
             Picker(stringResource(when (type) { AddType.EXPENSE -> R.string.paid_from; AddType.INCOME -> R.string.received_in; else -> R.string.from_account }),
-                accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }) { chosenFrom = it.id }
+                accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }, leading = accounts.find { it.id == from }?.let { a -> { InstitutionIcon(a.name, a.kind) } } ?: { Icon(Icons.Outlined.AccountBalanceWallet, null) }) { chosenFrom = it.id }
             if (type == AddType.TRANSFER)
-                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null) { to = it.id }
+                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null, leading = accounts.find { it.id == to }?.let { a -> { InstitutionIcon(a.name, a.kind) } } ?: { Icon(Icons.Outlined.AccountBalanceWallet, null) }) { to = it.id }
             else if (!held) {
-                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, stringResource(R.string.search_or_create) to { choosing = true }) { chosenCategory = it.id }
+                Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, stringResource(R.string.search_or_create) to { choosing = true }, leading = { Icon(categories.find { it.id == category }?.let { categoryIcon(it) } ?: Icons.Outlined.Category, null) }) { chosenCategory = it.id }
             }
-            OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
+            OutlinedTextField(title, { chosenTitle = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, singleLine = true)
             val used = buildSet { if (chosenCategory == null && ruleCategory != null) add(RuleField.CATEGORY); if (chosenFrom == null && ruleAccount != null) add(RuleField.ACCOUNT)
                 if (!fundTouched && ruleFund != null && fund != null) add(RuleField.FUND); if (draft != null && chosenTitle == null && rule[RuleField.TITLE] != null) add(RuleField.TITLE) }
             WhySuggested(rule, used)

@@ -10,7 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,9 +50,9 @@ fun LockScreen(unlock: () -> Unit) = Surface(Modifier.fillMaxSize()) {
 }
 
 @Composable
-internal fun SettingRow(title: Int, help: Int?, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) = ListItem(
+internal fun SettingRow(title: Int, help: Int?, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
     { Text(stringResource(title)) }, Modifier.then(if (enabled) Modifier.clickableRow(onClick) else Modifier),
-    supportingContent = help?.let { { Text(stringResource(it)) } }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
+    supportingContent = help?.let { { Text(stringResource(it)) } }, leadingContent = icon?.let { { Icon(it, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,30 +100,30 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
                 Picker(stringResource(R.string.month_starts), (1..28).toList(), startDay, { it.toString() }, false) { prefs.setStartDay(it) }
             }
             val hidden by prefs.hideAmounts.collectAsStateWithLifecycle()
-            SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }) { prefs.setHideAmounts(!hidden) }
+            SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }, icon = Icons.Outlined.VisibilityOff) { prefs.setHideAmounts(!hidden) }
             val widget by prefs.widgetAmounts.collectAsStateWithLifecycle()
-            SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }) { prefs.setWidgetAmounts(!widget) }
-            SettingRow(R.string.categories, null, onClick = onCategories)
-            SettingRow(R.string.regular, null, onClick = onRegular)
-            SettingRow(R.string.rules, null, onClick = onRules)
+            SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
+            SettingRow(R.string.categories, null, icon = Icons.Outlined.Category, onClick = onCategories)
+            SettingRow(R.string.regular, null, icon = Icons.Outlined.EventRepeat, onClick = onRegular)
+            SettingRow(R.string.rules, null, icon = Icons.Outlined.AutoFixHigh, onClick = onRules)
             Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.privacy)) }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
-                { Switch(locked, null, enabled = canLock) }) { lock.setEnabled(activity, !locked) }
+                { Switch(locked, null, enabled = canLock) }, Icons.Outlined.Fingerprint) { lock.setEnabled(activity, !locked) }
             if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
                 Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.capture_section)) }
                 CaptureSection(capture)
             }
             Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.your_data)) }
-            SettingRow(R.string.import_csv, R.string.import_help, !busy) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
-            SettingRow(R.string.export_csv, R.string.export_help, !busy) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
-            SettingRow(R.string.backup, R.string.backup_help, !busy) { protect { passphraseFor = true } }
+            SettingRow(R.string.import_csv, R.string.import_help, !busy, icon = Icons.Outlined.UploadFile) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
+            SettingRow(R.string.export_csv, R.string.export_help, !busy, icon = Icons.Outlined.FileDownload) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
+            SettingRow(R.string.backup, R.string.backup_help, !busy, icon = Icons.Outlined.EnhancedEncryption) { protect { passphraseFor = true } }
             val every by prefs.backupEvery.collectAsStateWithLifecycle(); val lastBackup by prefs.lastBackup.collectAsStateWithLifecycle()
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.last_backup, shortDate(Instant.ofEpochMilli(lastBackup).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.bodyMedium)
                 Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
-            SettingRow(R.string.restore, null, !busy) { protect { passphraseFor = false } }
-            SettingRow(R.string.delete_all, null, !busy) { protect { deleting = true } }
+            SettingRow(R.string.restore, null, !busy, icon = Icons.Outlined.SettingsBackupRestore) { protect { passphraseFor = false } }
+            SettingRow(R.string.delete_all, null, !busy, icon = Icons.Outlined.DeleteOutline) { protect { deleting = true } }
         }
     }
     passphraseFor?.let { create ->

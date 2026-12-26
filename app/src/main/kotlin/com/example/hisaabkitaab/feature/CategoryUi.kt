@@ -43,7 +43,7 @@ fun CategorySheet(vm: LedgerViewModel, all: List<CategoryEntity>, direction: Cat
                 items(shown, key = { it.id }) { c ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).clickableRow { pick(c.id) }.heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            Icon(categoryIcon(c.id), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Mark(categoryIcon(c))
                             Text(c.name, Modifier.weight(1f), fontWeight = if (c.id == selected) FontWeight.SemiBold else FontWeight.Normal)
                             if (c.id == selected) Icon(Icons.Outlined.Check, stringResource(R.string.chosen))
                         }

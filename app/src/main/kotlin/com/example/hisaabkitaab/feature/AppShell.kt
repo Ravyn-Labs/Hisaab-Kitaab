@@ -49,9 +49,15 @@ data class External(val sharedText: String?, val due: Boolean = false, val add: 
 
 private enum class Tab(val label: Int) { HOME(R.string.home), ACTIVITY(R.string.activity), WALLETS(R.string.wallets), INSIGHTS(R.string.insights) }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
+    val all by vm.allCategories.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, onOnboarded, onDeleteAll) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshToday(); onPauseOrDispose { } }
     val overview by vm.overview.collectAsStateWithLifecycle()
     val rows by vm.activity.collectAsStateWithLifecycle()
@@ -202,9 +208,9 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                         balance = { reporting = it }, paste = { paste = "" }))
                     else when (tab) {
                         Tab.HOME -> Unit
-                        Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
+                        Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories, { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } }) { selected = it }
                         Tab.WALLETS -> WalletsScreen(vm, plan, { brokerId = it }, overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
-                        Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, allCategories, { f -> vm.filter.value = f; tab = Tab.ACTIVITY }, { preset = null; draftId = null; adding = true }, if (plan != null) ({ planning = true }) else null, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
+                        Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, allCategories, { f -> vm.filter.value = f; tab = Tab.ACTIVITY }, { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } }, if (plan != null) ({ planning = true }) else null, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
                     }
                 }
             }

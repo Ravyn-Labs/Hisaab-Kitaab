@@ -170,7 +170,7 @@
     <string name="review">Review</string>
     <string name="ignore">Ignore</string>
     <string name="review_inbox">Review inbox</string>
-    <string name="review_empty">Nothing to review.</string>
+    <string name="review_empty">Nothing to review</string>
     <string name="debit_detected">Debit detected</string>
     <string name="credit_detected">Money received</string>
     <string name="movement_detected">Possible transaction</string>

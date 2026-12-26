@@ -2,6 +2,7 @@ package com.example.hisaabkitaab.feature
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.outlined.DonutLarge
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -16,7 +17,7 @@ import com.example.hisaabkitaab.data.local.*
 fun BudgetRow(b: BudgetProgress, onClick: () -> Unit) {
     val left = b.limitMinor - b.spentMinor
     Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 8.dp), Arrangement.spacedBy(6.dp)) {
-        LabelledAmount(b.name ?: stringResource(R.string.overall_spending), stringResource(R.string.budget_progress, money(b.spentMinor), money(b.limitMinor)))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Mark(if (b.name == null) androidx.compose.material.icons.Icons.Outlined.DonutLarge else LocalCategories.current[b.name]?.let { categoryIcon(it) } ?: categoryIcon(b.scope)); Box(Modifier.weight(1f)) { LabelledAmount(b.name ?: stringResource(R.string.overall_spending), stringResource(R.string.budget_progress, money(b.spentMinor), money(b.limitMinor))) } }
         LinearProgressIndicator({ (b.spentMinor.toFloat() / b.limitMinor).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp),
             color = if (left < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, drawStopIndicator = {})
         Text(stringResource(if (left < 0) R.string.budget_over else R.string.budget_left, money(Math.abs(left))), style = MaterialTheme.typography.bodyMedium,

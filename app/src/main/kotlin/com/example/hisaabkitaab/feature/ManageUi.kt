@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,7 +45,7 @@ fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(Da
 @Composable
 fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onPick: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }) { Text(text) }
+    TextButton({ open = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.CalendarToday, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(text) }
     if (open) {
         val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
         val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year
@@ -180,7 +181,7 @@ fun CategoriesScreen(vm: LedgerViewModel, back: () -> Unit) {
             items(ordered, key = { it.id }) { c ->
                 val parentArchived = c.parentId != null && list.find { it.id == c.parentId }?.archived == true
                 ListItem({ Text(c.name) }, Modifier.clickableRow { renaming = c }.padding(start = if (c.parentId != null) 24.dp else 0.dp),
-                    supportingContent = if (c.archived) ({ Text(stringResource(R.string.archived)) }) else null,
+                    leadingContent = { Mark(categoryIcon(c)) }, supportingContent = if (c.archived) ({ Text(stringResource(R.string.archived)) }) else null,
                     trailingContent = { if (!parentArchived) TextButton({ vm.archiveCategory(c.id, !c.archived) }) { Text(stringResource(if (c.archived) R.string.unarchive else R.string.archive)) } },
                     colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
             }

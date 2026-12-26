@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,7 +44,7 @@ private fun AmountField(value: String, label: Int, error: Boolean, onChange: (St
 
 @Composable
 fun FundRow(f: FundBalance, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 10.dp), Arrangement.spacedBy(6.dp)) {
-    LabelledAmount(f.name, money(f.balanceMinor))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Mark(if (f.kind == FundKind.HELD) Icons.Outlined.Handshake else Icons.Outlined.Savings); Box(Modifier.weight(1f)) { LabelledAmount(f.name, money(f.balanceMinor)) } }
     if (f.archived) Text(stringResource(R.string.archived), style = MaterialTheme.typography.bodyMedium)
     else if (f.kind == FundKind.HELD) Text(stringResource(R.string.held_label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     f.targetMinor?.let { t ->
