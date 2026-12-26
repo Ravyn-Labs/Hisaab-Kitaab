@@ -69,3 +69,6 @@
 | 64 | A balance that was never given is unknown, not zero | A new account with nothing typed in would otherwise make the total look complete. |
 | 65 | An alert may match an entry made from another alert only when it came from another source or is the other side of a transfer | Twice from one source is two purchases. |
 | 66 | Bank names are shown as initials, not logos | The logos belong to the banks and no permission was given. |
+| 67 | An alert needs a sign that something happened: an account, a reference or what is left | Adverts name prices. More than half of the real ones looked like payments to the older rules. |
+| 68 | Two sources are joined without asking only when they state the same minute, account, amount and direction | Equal amounts minutes apart were nearly always two payments. |
+| 69 | A conversation Android has hidden is reported, not worked around | The protection keeps sign-in codes safe. |

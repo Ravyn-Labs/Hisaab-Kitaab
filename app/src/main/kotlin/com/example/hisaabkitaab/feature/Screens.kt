@@ -173,7 +173,7 @@ fun AccountRow(a: AccountBalance, check: ReconciliationState?, onClick: () -> Un
     InstitutionIcon(a.name, a.kind)
     Column(Modifier.weight(1f)) {
         Text(a.name, style = MaterialTheme.typography.titleMedium)
-        if (a.known && check?.stale == true) Text(stringResource(R.string.needs_check), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        if (a.known && outdated(check)) Text(stringResource(R.string.needs_check), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
     Column(horizontalAlignment = Alignment.End) {
         if (!a.known && !card) Text(stringResource(R.string.add_balance), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)

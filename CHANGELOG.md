@@ -7,7 +7,11 @@
 - New first launch in three steps that can be left and resumed: start or restore, accounts, automatic capture with a demo. Several accounts can be added at once, and a balance can be left unknown.
 - The + opens the number pad directly, with Expense, Income and Transfer on top and an optional description. Categories can be searched, created, renamed and archived without leaving an entry. The account used last is remembered across months.
 - Alerts: a second source for a payment you already recorded is offered that entry. A cut-off alert is completed by the full one with the same reference. Sources that disagree, and payments you ignored before, are marked. Clear alerts can be recorded in one tap. A card bill is offered as a payment of the card, not as spending.
+- Alerts were measured on real Meezan messages. The account ending, reversals, cash deposits, shop names and charges are now read, and adverts from wallets and telecoms are thrown away. A bank's app and its SMS about one payment become one draft. A payment and its reversal can be cleared together.
+- From Android 15 the phone hides a bank's SMS while a sign-in code is unread. The app now says when that happens.
 - Insights answers three questions first: what came in and went out compared with the same days of the month before, where it went, and what changed. It can be narrowed to an account or dates. Everything else is under Reports.
+- The bottom bar shows where you are with a weight that slides between the four places.
+- Icons for categories, entries, alerts, reports and settings. Empty screens show the scale.
 - Shorter wording in the whole app. Longer explanations are behind an information icon.
 
 - Home: a shop scale weighs this month's income against your spending. It moves when you add, change or reverse something, and a sentence under the balance says how far ahead or overspent you are. Hidden amounts leave it level and empty.

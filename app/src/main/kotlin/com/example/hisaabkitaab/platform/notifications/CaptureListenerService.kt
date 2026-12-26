@@ -55,6 +55,8 @@ class CaptureListenerService : NotificationListenerService() {
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         if (style != null) {
             if (style.isGroupConversation) return
+            // From Android 15 a conversation with a one-time code in it is handed over blank, payments and all. Say so, because they are missing.
+            if (style.messages.singleOrNull()?.text?.toString()?.let { it == hiddenText } == true) return app.capture.noteHidden(true)
             for (m in style.messages) {
                 val sender = m.person?.name?.toString() ?: continue
                 if (!app.capture.allowsSender(sender)) continue
@@ -69,6 +71,9 @@ class CaptureListenerService : NotificationListenerService() {
         // Not the notification's own key: some SMS apps post it again under a new one when another person writes.
         offer(sender, "sms|${SmsSender.normalize(sender)}|${n.`when`}", SmsSender.newest(x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT)) ?: return, sbn.postTime)
     }
+
+    /** What Android puts in place of a message it hides. Null on versions that hide nothing. */
+    private val hiddenText by lazy { val r = android.content.res.Resources.getSystem(); r.getIdentifier("redacted_notification_message", "string", "android").takeIf { it != 0 }?.let(r::getString) }
 
     private suspend fun process(a: Alert) {
         if (if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.

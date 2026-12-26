@@ -200,7 +200,7 @@
     <string name="capture_access">Allow notification access</string>
     <string name="capture_access_help">Android settings</string>
     <string name="capture_apps">Choose apps</string>
-    <string name="capture_apps_help">Only selected apps are read</string>
+    <string name="capture_apps_help">Most reliable. Only selected apps are read</string>
     <string name="capture_senders">Bank SMS senders</string>
     <string name="capture_senders_help">Only selected senders are read</string>
     <string name="capture_senders_explain">Enter the sender exactly as shown in your SMS app, such as 8001.\n\nAndroid may hide bank alerts while a one-time code from the same sender is in your notifications.</string>
@@ -811,4 +811,8 @@
     <string name="cleared_both">Payment and reversal cleared</string>
     <string name="cash_paid_in">Paid in from my cash</string>
     <string name="alert_cash_in">Cash deposit</string>
+    <string name="hidden_title">Android hid a message</string>
+    <string name="hidden_body">This happens while a security code is unread. If it was a payment, paste it here.</string>
+    <string name="paste_it">Paste message</string>
+    <string name="dismiss">Dismiss</string>
 </resources>

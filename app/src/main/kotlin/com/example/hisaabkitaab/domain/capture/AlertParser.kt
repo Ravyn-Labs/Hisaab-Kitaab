@@ -33,7 +33,7 @@ sealed interface ParseResult {
 }
 
 /**
- * Reads one alert with tested templates first and careful general rules after them. No bank has been verified, so
+ * Reads one alert with tested templates first and careful general rules after them. Only one bank has been observed, so
  * every result carries UNVERIFIED_FORMAT and needs review. Patterns are linear and input is bounded.
  */
 object AlertParser {

@@ -68,12 +68,15 @@ class ReviewActions(
 )
 
 @Composable
-fun ReviewScreen(vm: LedgerViewModel, drafts: List<CaptureDraftEntity>, accounts: List<AccountBalance>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, due: List<DueItem>, act: ReviewActions) {
+fun ReviewScreen(vm: LedgerViewModel, drafts: List<CaptureDraftEntity>, accounts: List<AccountBalance>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, due: List<DueItem>, hidden: Boolean, onHiddenSeen: () -> Unit, act: ReviewActions) {
     val matches by vm.matches.collectAsStateWithLifecycle()
     val reported by vm.reported.collectAsStateWithLifecycle()
     val waiting = drafts.filter { it.kind != AlertKind.BALANCE }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (waiting.isEmpty() && reported.isEmpty()) item { Empty(stringResource(R.string.review_empty), balanced = true) }
+        if (hidden) item(key = "hidden") { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.VisibilityOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Column { Text(stringResource(R.string.hidden_title), style = MaterialTheme.typography.titleMedium); Text(stringResource(R.string.hidden_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilledTonalButton({ act.paste() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.paste_it)) }; TextButton(onHiddenSeen, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dismiss)) } } } } }
+        if (waiting.isEmpty() && reported.isEmpty() && !hidden) item { Empty(stringResource(R.string.review_empty), balanced = true) }
         items(waiting, key = { it.id }) { d -> AlertCard(d, matches[d.id] ?: DraftMatch(), accounts, rules, categories, people, due, act) }
         if (reported.isNotEmpty()) item { SectionTitle(stringResource(R.string.balances_reported)) }
         items(reported, key = { "b" + it.draft.id }) { r -> ReportedCard(vm, r, accounts, act.balance) }

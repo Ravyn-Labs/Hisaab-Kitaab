@@ -4,7 +4,7 @@ The app reads bank and wallet messages with rules that live in the code. Nothing
 
 ## Register
 
-Evidence is one of: **observed** (seen on a phone, sanitised), **redacted sample** (given by a user with details removed), **synthetic** (invented), **unsupported**. No real bank or wallet has been checked yet, so nothing here is a claim about any provider.
+Evidence is one of: **observed** (seen on a phone, sanitised), **redacted sample** (given by a user with details removed), **synthetic** (invented), **unsupported**. Meezan Bank SMS has been observed; see [capture-report.md](capture-report.md) for what was measured. Nothing else here is a claim about any provider.
 
 | Template | Channels | Fields it reads | Direction from | Balance | Needs | Evidence |
 |---|---|---|---|---|---|---|

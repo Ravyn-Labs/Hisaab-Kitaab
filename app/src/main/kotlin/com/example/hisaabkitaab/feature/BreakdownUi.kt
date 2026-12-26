@@ -17,8 +17,11 @@ import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.ledger.AccountKind
 
+/** Changed since it was last checked. On the day of the check itself new entries are expected, so that day says nothing. */
+fun outdated(check: ReconciliationState?) = check?.stale == true && check.epochDay < java.time.LocalDate.now().toEpochDay()
+
 /** An account whose balance cannot be relied on: never given, or changed since it was last checked. */
-fun needsCheck(a: AccountBalance, check: ReconciliationState?) = !a.archived && (!a.known || check?.stale == true)
+fun needsCheck(a: AccountBalance, check: ReconciliationState?) = !a.archived && (!a.known || outdated(check))
 
 /** What the combined balance is made of, and what is deliberately not in it. The accounts always add up to the total above them. */
 @OptIn(ExperimentalMaterial3Api::class)

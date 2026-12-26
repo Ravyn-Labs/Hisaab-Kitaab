@@ -128,28 +128,32 @@ class CaptureTest {
             fun text(source: String) = shop(n, if (source == "sms") "11111$n" else null)
             val id = drafted(first, "a$n", text(first), at + n * minute); assertEquals(CaptureResult.AlreadySeen, capture.ingest(second, "b$n", text(second), at + n * minute + 5_000))
             assertEquals(id, pending().single().id); assertEquals("EXAMPLE MART", pending().single().merchant); assertNotNull(pending().single().referenceHash); assertTrue(capture.ignore(id))
-            assertEquals(CaptureResult.AlreadySeen, capture.ingest(second, "c$n", text(second), at + n * minute + 9_000)); assertEquals(0, pending().size) // Ignored once is ignored for both
         }
     }
+    @Test fun ignoredOnceIsIgnoredForBoth() = runBlocking { assertTrue(capture.ignore(drafted("sms", "1", shop(1, "61001")))); assertEquals(CaptureResult.AlreadySeen, capture.ingest("app", "2", shop(1, null), at + minute)); assertEquals(0, pending().size) }
     @Test fun appArrivingAfterTheSmsWasRecordedBecomesEvidence() = runBlocking {
-        val bank = account("Bank", AccountKind.BANK, 1_000_000); val sms = drafted("sms", "1", shop(1, "222"))
+        val bank = account("Bank", AccountKind.BANK, 1_000_000); val sms = drafted("sms", "1", shop(1, "22201"))
         val e = (ledger.confirmDraft(sms, EntryCommand.Expense(bank, 125_000, "food"), EntryDetails(day)) as CommandResult.Success).entryId
         assertEquals(CaptureResult.AlreadySeen, capture.ingest("app", "2", shop(1, null), at + 30 * minute)); assertEquals(0, pending().size); assertEquals(875_000L, total()); assertEquals(1, capture.linkedTo(db.ledger().entry(e)!!.logicalEventId).size)
     }
     @Test fun twoRealPaymentsInOneMinuteStayTwo() = runBlocking {
-        listOf("sms" to "31", "app" to null, "sms" to "32", "app" to null).forEachIndexed { i, (source, tid) -> capture.ingest(source, "$i", shop(1, tid), at + i * 1_000) }
+        listOf("sms" to "31001", "app" to null, "sms" to "32001", "app" to null).forEachIndexed { i, (source, tid) -> capture.ingest(source, "$i", shop(1, tid), at + i * 1_000) }
         assertEquals(2, pending().size)
-        val r = (1..8).map { n -> async(Dispatchers.IO) { capture.ingest(if (n % 2 == 0) "sms" else "app", "p$n", shop(5, if (n % 2 == 0) "77" else null), at + 1) } }.awaitAll(); assertEquals(1, r.count { it is CaptureResult.Drafted }) // Told eight times at once
+        val r = (1..8).map { n -> async(Dispatchers.IO) { capture.ingest(if (n % 2 == 0) "sms" else "app", "p${n % 2}", shop(5, if (n % 2 == 0) "77001" else null), at + 1) } }.awaitAll(); assertEquals(1, r.count { it is CaptureResult.Drafted }) // Told eight times at once
     }
     @Test fun aRestartInBetweenChangesNothing() = runBlocking {
-        drafted("sms", "1", shop(1, "41")); db.close(); db = AppDatabase.open(context, ByteArray(32) { 3 }, name); ledger = LedgerRepository(db); capture = CaptureRepository(db) { ZoneOffset.UTC }
-        assertEquals(CaptureResult.AlreadySeen, capture.ingest("app", "2", shop(1, null), at + minute)); assertEquals(CaptureResult.AlreadySeen, capture.ingest("sms", "1", shop(1, "41"), at)); assertEquals(1, pending().size)
+        drafted("sms", "1", shop(1, "41001")); db.close(); db = AppDatabase.open(context, ByteArray(32) { 3 }, name); ledger = LedgerRepository(db); capture = CaptureRepository(db) { ZoneOffset.UTC }
+        assertEquals(CaptureResult.AlreadySeen, capture.ingest("app", "2", shop(1, null), at + minute)); assertEquals(CaptureResult.AlreadySeen, capture.ingest("sms", "1", shop(1, "41001"), at)); assertEquals(1, pending().size)
     }
     @Test fun aReversalFindsThePaymentItUndoes() = runBlocking {
-        val bank = account("Bank", AccountKind.BANK, 1_000_000); val back = "PKR 1,250.00 is reversed into your A/C XXX1234 of EXAMPLE BRANCH on ${moment}3 TID:51"
-        val paid = drafted("sms", "1", shop(1, "51")); val undo = drafted("sms", "2", back, at + minute); assertEquals(paid, match(undo).undoes?.id)
+        val bank = account("Bank", AccountKind.BANK, 1_000_000); val back = "PKR 1,250.00 is reversed into your A/C XXX1234 of EXAMPLE BRANCH on ${moment}3 TID:51001"
+        val paid = drafted("sms", "1", shop(1, "51001")); val undo = drafted("sms", "2", back, at + minute); assertEquals(paid, match(undo).undoes?.id)
         assertTrue(capture.cancelOut(undo, paid)); assertEquals(0, pending().size); assertEquals(1_000_000L, total())
-        val again = drafted("sms", "3", shop(6, "52"), at + 6 * minute); val e = (ledger.confirmDraft(again, EntryCommand.Expense(bank, 125_000, "food"), EntryDetails(day)) as CommandResult.Success).entryId
-        assertEquals(e, match(drafted("sms", "4", back.replace("TID:51", "TID:52"), at + 7 * minute)).undoesEntry)
+        val again = drafted("sms", "3", shop(6, "52001"), at + 6 * minute); val e = (ledger.confirmDraft(again, EntryCommand.Expense(bank, 125_000, "food"), EntryDetails(day)) as CommandResult.Success).entryId
+        assertEquals(e, match(drafted("sms", "4", back.replace("TID:51001", "TID:52001"), at + 7 * minute)).undoesEntry)
+    }
+    @Test fun postedAgainInTheSamePlaceIsTheSameNotification() = runBlocking {
+        drafted("app", "0|app|7|null|1|100", shop(1, null)); assertEquals(CaptureResult.AlreadySeen, capture.ingest("app", "0|app|7|null|1|900", shop(1, null), at + minute)); assertEquals(1, pending().size)
+        drafted("app", "0|app|8|null|1|950", shop(1, null), at + minute); assertEquals(2, pending().size) // Another place: it may be a second payment, so the user decides
     }
 }

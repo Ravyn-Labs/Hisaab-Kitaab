@@ -99,18 +99,19 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 
 ## Tests
 
-- 127 unit tests pass.
-- TESTLINE
+- 137 unit tests pass.
+- Device tests: about 150. **The whole set has not been run on this final version.** The owner chose to skip it. What was run: `AcceptanceTest`, `AmountFormsTest` and `HomeTest` passed together (22), then `CaptureTest` and `AcceptanceTest` ran with 26 of 29 passing. The 3 failures were mistakes in new `CaptureTest` cases (references too short to count, one expectation too strict). They were corrected but not run again. The bottom bar was changed after that. Run everything first.
+- `FeatureTourTest`, `PracticalUseTest` and `CoreJourneyTest` were adapted to the new screens. Their last failures were old wording, since corrected and not run again.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.
 - `PeopleTest.backupKeepsPeopleAndRejectsOverpaid` failed once in an earlier full run and passed by itself. It expects a fixed order for entries saved in the same instant.
 
-Not checked: a real phone, a screen reader, and any real bank's messages. Every alert and statement format was tested with invented examples only.
+Not checked: a real phone, a screen reader, and statements from a real bank. Alerts were measured on real Meezan SMS only, see `docs/capture-report.md`.
 
 ## What is left
 
 Suggested order:
 
-1. Run every device test again, then try the app on a real phone.
+1. Run every device test, with no real phone connected, then try the app on a real phone.
 2. Decide what to do about the two designs, this branch and `main`.
 3. Check alert formats against real messages, with names, numbers and references removed first. `docs/alert-formats.md` explains how to add one.
 4. Automatic backups. A backup needs a passphrase, which the app does not store. Someone has to decide whether a key protected by the phone may be kept for this.

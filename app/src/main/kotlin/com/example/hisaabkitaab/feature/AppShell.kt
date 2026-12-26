@@ -191,7 +191,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                     editAmount = { e, title -> pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
                 ))
                 else Box(Modifier.padding(inner)) {
-                    if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, ReviewActions(
+                    if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
                         review = { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; preset = null; adding = true } },
                         ignore = { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) },
                         settle = { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) },

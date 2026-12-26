@@ -18,6 +18,8 @@ sealed interface CaptureResult {
 data class DraftMatch(val entries: List<SameEntry> = emptyList(), val twin: CaptureDraftEntity? = null, val pair: CaptureDraftEntity? = null, val usualAccount: String? = null, val usualCategory: String? = null,
     /** For a reversal: the payment it undoes, still waiting, or the entry it was recorded as. */ val undoes: CaptureDraftEntity? = null, val undoesEntry: String? = null)
 private const val HOUR = 3_600_000L
+/** Stands between a notification's place and the time it was shown. */
+const val SHOWN = "|"
 
 class CaptureRepository(private val db: AppDatabase, private val zone: () -> ZoneId = ZoneId::systemDefault) {
     private val dao = db.capture()
@@ -32,14 +34,16 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
             is ParseResult.Candidate -> r.observation
             is ParseResult.Balance -> r.observation
         }
-        val fingerprint = hash("$source\u001f$eventKey\u001f${AlertParser.normalize(text)}")
+        val words = AlertParser.normalize(text)
+        // Posted again in the same place with the same words and the same stated minute, it is the same notification, whatever time the app now puts on it.
+        val posted = hash("$source\u001f$eventKey\u001f$words"); val fingerprint = if (channel == Channel.NOTIFICATION && SHOWN in eventKey && o.date != null && o.time != null) hash("$source\u001f${eventKey.substringBeforeLast(SHOWN)}\u001f$words") else posted
         val reference = o.reference?.let { hash("ref\u001f$it") }
         val arrived = Instant.ofEpochMilli(at).atZone(zone())
         val date = o.date ?: arrived.toLocalDate()
         // A time only means something next to the day it belongs to. Without one, an alert that came the same day is close enough.
         val occurred = o.time?.let { date.atTime(it).atZone(zone()).toInstant().toEpochMilli() } ?: at.takeIf { channel != Channel.SHARED && date == arrived.toLocalDate() }
         return db.withTransaction {
-            if (dao.seen(fingerprint)) return@withTransaction CaptureResult.AlreadySeen
+            if (dao.seen(fingerprint) || dao.seen(posted)) return@withTransaction CaptureResult.AlreadySeen
             val amount = o.amountMinor
             // The same reference, amount and direction from another channel is the same payment. It may still know something new.
             val day = date.toEpochDay(); val id = UUID.randomUUID().toString()

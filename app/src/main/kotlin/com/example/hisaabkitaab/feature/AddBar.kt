@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -133,7 +135,12 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
 /** Every key and tile on the bar answers the finger the same way. */
 private fun Modifier.tappable(onClick: () -> Unit) = composed { val h = haptics(); clickable(role = Role.Button) { h.tick(); onClick() } }
 
+private fun Modifier.tappable(source: androidx.compose.foundation.interaction.MutableInteractionSource, onClick: () -> Unit) = composed { val h = haptics(); clickable(source, LocalIndication.current, role = Role.Button) { h.tick(); onClick() } }
+
 private val BarHeight = 68.dp
+private val PlateWidth = 54.dp
+private val PlateHeight = 32.dp
+private val PlateTop = 8.dp
 private val AddWidth = 74.dp
 private val Swift = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
@@ -169,20 +176,26 @@ fun AddBar(
             val height by animateDpAsState(target, tween(180, easing = Swift), label = "height")
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth().height(height)) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), (AddWidth + 8.dp).toPx(), 26.dp.toPx(), grown); clip = true }.background(a.bar)) {
+                    Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), (AddWidth + 8.dp).toPx(), 26.dp.toPx(), grown); clip = true; shadowElevation = 8.dp.toPx(); ambientShadowColor = a.bar; spotShadowColor = a.bar }.background(a.bar)) {
                         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
                         Layer(mode == BarMode.MENU) { Menu(large, onType, onMore) }
                         Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onType, onDetails, onKinds, onCategories, onSave) }
-                        if (!open) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = AddWidth + 14.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                            BarTabs.forEachIndexed { i, t -> NavItem(t, tab == i, Modifier.weight(1f)) { onTab(i) } }
+                        if (!open) BoxWithConstraints(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = AddWidth + 14.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }) {
+                            // The place you are in rests on a weight, which slides to the next one. Away from all four there is none.
+                            val each = maxWidth / BarTabs.size; var last by remember { mutableIntStateOf(tab ?: 0) }; if (tab != null) last = tab
+                            val x by animateDpAsState(each * last + (each - PlateWidth) / 2, spring(Spring.DampingRatioNoBouncy, 500f), label = "plate"); val there by animateFloatAsState(if (tab == null) 0f else 1f, tween(150), label = "there")
+                            Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.padding(top = PlateTop).size(PlateWidth, PlateHeight).graphicsLayer { alpha = there }.background(a.barButton, WeightShape))
+                            Row(Modifier.fillMaxSize().selectableGroup()) { BarTabs.forEachIndexed { i, t -> NavItem(t, tab == i, Modifier.weight(1f)) { onTab(i) } } }
                         }
                     }
                     // A weight waiting beside the bar. It is drawn over the panel, so it stays put while the panel grows behind it.
                     if (mode != BarMode.PAD) {
                         val add = stringResource(if (open) R.string.close_menu else R.string.add)
                         val fill = lerp(MaterialTheme.colorScheme.primary, Color.White, grown); val ink = lerp(MaterialTheme.colorScheme.onPrimary, OnBar.ink, grown)
-                        Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp * grown).size(AddWidth, BarHeight).graphicsLayer { val k = 1 - .18f * grown; scaleX = k; scaleY = k }.clip(WeightShape).background(fill)
-                            .tappable(if (open) onClose else onAdd).semantics { contentDescription = add }, Alignment.Center) {
+                        val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }; val down by touch.collectIsPressedAsState(); val press by animateFloatAsState(if (down) .96f else 1f, tween(150, easing = LinearOutSlowInEasing), label = "press")
+                        Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp * grown).size(AddWidth, BarHeight).graphicsLayer { val k = (1 - .18f * grown) * press; scaleX = k; scaleY = k }.shadow(8.dp, WeightShape, clip = false, ambientColor = a.bar, spotColor = a.bar)
+                            // Filled before it is clipped: a clipped edge is jagged, a drawn one is smooth.
+                            .background(fill, WeightShape).clip(WeightShape).tappable(touch, if (open) onClose else onAdd).semantics { contentDescription = add }, Alignment.Center) {
                             // Drawn rather than taken from the icon set, whose plus sits half a pixel off centre in this shape.
                             Canvas(Modifier.size(22.dp).rotate(45 * grown)) {
                                 val w = 2.75.dp.toPx(); val half = w / 2
@@ -207,9 +220,9 @@ private fun BoxScope.Layer(visible: Boolean, content: @Composable () -> Unit) =
 
 @Composable
 private fun NavItem(t: BarTab, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val ink = if (on) Color.White else LocalAccents.current.barSoft; val h = haptics()
-    Column(modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).selectable(on, role = Role.Tab) { h.pick(); onClick() }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Icon(if (on) t.activeIcon else t.icon, null, Modifier.size(23.dp), ink)
+    val ink by animateColorAsState(if (on) Color.White else LocalAccents.current.barSoft, tween(150), label = "ink"); val h = haptics()
+    Column(modifier.fillMaxHeight().clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.Tab) { h.pick(); onClick() }.padding(top = PlateTop), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
+        Box(Modifier.height(PlateHeight), Alignment.Center) { Icon(if (on) t.activeIcon else t.icon, null, Modifier.size(24.dp), ink) }
         Text(stringResource(t.label), color = ink, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }

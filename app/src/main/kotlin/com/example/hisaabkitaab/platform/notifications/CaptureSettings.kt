@@ -18,6 +18,10 @@ class CaptureSettings(private val context: Context) {
 
     val senders = MutableStateFlow(prefs.getStringSet("senders", emptySet())!!.toSet())
 
+    /** Android hid a message that may have been a payment. Only the fact is kept. */
+    val hidden = MutableStateFlow(prefs.getBoolean("hidden", false))
+    fun noteHidden(value: Boolean) { if (hidden.value != value) { prefs.edit { putBoolean("hidden", value) }; hidden.value = value } }
+
     fun hasAccess() = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 
     /** Takes effect immediately, whatever the system access setting says. */
@@ -40,7 +44,7 @@ class CaptureSettings(private val context: Context) {
     private fun saveSenders(next: Set<String>) { prefs.edit { putStringSet("senders", next) }; senders.value = next }
 
     fun allows(name: String) = enabled.value && name in packages.value && name != messagingApp()
-    fun clear() { prefs.edit { clear() }; enabled.value = false; packages.value = emptySet(); senders.value = emptySet() }
+    fun clear() { prefs.edit { clear() }; enabled.value = false; packages.value = emptySet(); senders.value = emptySet(); hidden.value = false }
 
     /** The SMS app is read only for approved senders, so this is false until there is one. */
     fun readsSmsFrom(name: String) = enabled.value && senders.value.isNotEmpty() && name == messagingApp()
