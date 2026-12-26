@@ -56,7 +56,7 @@ class CaptureListenerService : NotificationListenerService() {
             if (style.isGroupConversation) return
             for (m in style.messages) {
                 val sender = m.person?.name?.toString() ?: continue
-                if (!app.capture.allowsSender(sender)) continue
+                if (!app.capture.allowsSender(sender, m.person?.uri)) { app.capture.noteUnread(sender); continue }
                 // One notification can hold several messages and is posted again for each, so each message has its own key.
                 offer(sender, "sms|${SmsSender.normalize(sender)}|${m.timestamp}", m.text ?: continue, m.timestamp.takeIf { it > 0 } ?: sbn.postTime)
             }
@@ -64,7 +64,7 @@ class CaptureListenerService : NotificationListenerService() {
         }
         val x = n.extras ?: return
         val sender = x.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
-        if (!app.capture.allowsSender(sender)) return
+        if (!app.capture.allowsSender(sender)) { app.capture.noteUnread(sender); return }
         // Not the notification's own key: some SMS apps post it again under a new one when another person writes.
         offer(sender, "sms|${SmsSender.normalize(sender)}|${n.`when`}", SmsSender.newest(x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT)) ?: return, sbn.postTime)
     }
@@ -72,7 +72,7 @@ class CaptureListenerService : NotificationListenerService() {
     private suspend fun process(a: Alert) {
         if (if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.
         val services = (app.open() as? OpenResult.Ready)?.services ?: return
-        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at)
+        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, a.sender?.let(app.capture::bankOf))
         if (r is CaptureResult.Drafted) ReviewNotifier.show(this, r.id)
     }
 }

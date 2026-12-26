@@ -155,7 +155,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
         ) { inner ->
             Box(Modifier.padding(inner)) {
                 if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
-                    { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { paste = "" })
+                    { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { out, into -> draftId = out.id; preset = AddPreset(com.example.hisaabkitaab.data.repository.AddType.TRANSFER, null, pair = into); adding = true }, { paste = "" })
                 else when (tab) {
                     Tab.HOME -> HomeScreen(vm, overview, toReview, budgets, drafts?.size ?: 0, plan, due, people, HomeActions(
                         settings = { settings = true }, hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) },
@@ -173,7 +173,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     paste?.let { initial ->
         PasteDialog(initial, { paste = null }) { text ->
             paste = null
-            vm.readAlert(text) { r -> if (r !is CaptureResult.Drafted) scope.launch { snack.say(res.getString(if (r is CaptureResult.AlreadySeen) R.string.alert_seen else R.string.alert_ignored)) } }
+            vm.readAlert(text) { r -> if (r !is CaptureResult.Drafted) scope.launch { snack.say(res.getString(when { r is CaptureResult.AlreadySeen -> R.string.alert_seen; (r as? CaptureResult.Ignored)?.reason == com.example.hisaabkitaab.domain.capture.IgnoreReason.SUSPICIOUS -> R.string.alert_scam; else -> R.string.alert_ignored })) } }
         }
     }
     val draft = draftId?.let { id -> drafts?.find { it.id == id } }
@@ -185,6 +185,8 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     }
     if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> more = MoreStart(k, draft = draft); adding = false; draftId = null; preset = null }, { adding = false; draftId = null; preset = null }) { id ->
         draftId?.let { ReviewNotifier.cancel(context, it) }
+        // One transfer covers both alerts.
+        preset?.pair?.let { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }
         adding = false; draftId = null; preset = null
         saved(id)
     }

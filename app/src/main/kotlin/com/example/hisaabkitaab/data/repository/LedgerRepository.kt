@@ -133,7 +133,7 @@ class LedgerRepository(
         dao.entryByKey("draft:$draftId")?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
         val draft = db.capture().draft(draftId) ?: return@withTransaction CommandResult.NotFound
         if (draft.status != DraftStatus.PENDING) return@withTransaction CommandResult.Conflict
-        val r = postInTransaction(command, details.copy(source = "capture", sourceDraftId = draftId, occurredAt = draft.receivedAt), "draft:$draftId")
+        val r = postInTransaction(command, details.copy(source = "capture", sourceDraftId = draftId, occurredAt = (draft.occurredAt ?: draft.receivedAt).takeIf { details.date.toEpochDay() == draft.epochDay }), "draft:$draftId")
         if (r is CommandResult.Success) db.capture().resolve(draftId, DraftStatus.CONFIRMED)
         r
     }

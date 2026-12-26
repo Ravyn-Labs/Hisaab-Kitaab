@@ -5,7 +5,7 @@ import com.example.hisaabkitaab.domain.capture.ReviewReason.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Spec 17.2. All messages are fictional and prove nothing about any real bank's format. */
+/** Spec 17.2. All messages in these tests are fictional and prove nothing about any real bank's format. */
 class AlertParserTest {
     private fun ok(s: String) = (AlertParser.parse(s) as ParseResult.Candidate).observation
     private fun ignored(r: IgnoreReason, s: String) = assertEquals(s, ParseResult.Ignored(r), AlertParser.parse(s))
@@ -30,11 +30,12 @@ class AlertParserTest {
     }
     @Test fun P15_foreignCurrency() = ok("You spent USD 12.50 at Example Store").run { assertNull(amountMinor); assertTrue(OTHER_CURRENCY in reasons) }
     @Test fun P16_truncatedAmount() = ok("Account debited PKR 1,2…").run { assertNull(amountMinor); assertTrue(UNREADABLE_AMOUNT in reasons) }
-    @Test fun P17_conflictingHints() = assertNull(ok("Sent PKR 100 from ****1111 to ****2222").accountHint)
+    @Test fun P17_bothAccounts() = ok("Sent PKR 100 from ****1111 to ****2222").run { assertEquals("1111", accountHint); assertEquals("2222", partyHint) }
+    @Test fun P17_twoUnexplainedNumbers() = assertNull(ok("PKR 100 debited ****1111 ****2222").accountHint)
     @Test fun P19_refundAmbiguity() = assertTrue(REFUND_OR_REVERSAL in ok("Refund of PKR 900 for failed payment credited").reasons)
     @Test fun severalAmountsAndUnclearDirection() {
         ok("Paid Rs 500 and Rs 700").run { assertNull(amountMinor); assertTrue(SEVERAL_AMOUNTS in reasons) }
-        ok("Received Rs 500, paid by A").run { assertNull(direction); assertTrue(UNCLEAR_DIRECTION in reasons) }
+        ok("Rs 500 debited and credited").run { assertNull(direction); assertTrue(UNCLEAR_DIRECTION in reasons) }
         assertEquals(Direction.DEBIT, ok("Credit card charged Rs 500").direction)
     }
 }

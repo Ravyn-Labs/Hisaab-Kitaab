@@ -18,9 +18,9 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
     private val dao = db.capture()
     val pending = dao.pending()
 
-    /** [text] is parsed in memory and then dropped; it is neither stored nor logged. */
-    suspend fun ingest(source: String, eventKey: String, text: String, at: Long): CaptureResult {
-        val o = when (val r = AlertParser.parse(text)) {
+    /** [text] is parsed in memory and then dropped; it is neither stored nor logged. [bank] is known only from a trusted sender. */
+    suspend fun ingest(source: String, eventKey: String, text: String, at: Long, bank: Bank? = null): CaptureResult {
+        val o = when (val r = AlertParser.parse(text, bank, at, zone())) {
             is ParseResult.Ignored -> return CaptureResult.Ignored(r.reason)
             is ParseResult.Candidate -> r.observation
         }
@@ -31,11 +31,15 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
             val amount = o.amountMinor
             // The same reference, amount and direction from another channel is the same payment.
             if (reference != null && amount != null && o.direction != null && dao.sameReference(reference, amount, o.direction)) return@withTransaction CaptureResult.AlreadySeen
-            val day = Instant.ofEpochMilli(at).atZone(zone()).toLocalDate().toEpochDay()
-            val reasons = if (amount != null && dao.looksDuplicate(amount, reference, at, day)) o.reasons + ReviewReason.POSSIBLE_DUPLICATE else o.reasons
+            val day = (o.date ?: Instant.ofEpochMilli(at).atZone(zone()).toLocalDate()).toEpochDay()
+            val occurredAt = o.date?.let { d -> o.time?.let { d.atTime(it).atZone(zone()).toInstant().toEpochMilli() } }
+            val reasons = o.reasons.toMutableSet()
+            if (amount != null && dao.looksDuplicate(amount, reference, at, day, o.direction)) reasons += ReviewReason.POSSIBLE_DUPLICATE
+            if (amount != null && o.direction != null && dao.hasOtherHalf(amount, if (o.direction == Direction.DEBIT) Direction.CREDIT else Direction.DEBIT, occurredAt ?: at)) reasons += ReviewReason.OWN_TRANSFER
             val id = UUID.randomUUID().toString()
-            dao.insert(CaptureDraftEntity(id, fingerprint, reference, source, o.direction, amount, o.feeMinor, o.accountHint, o.merchant,
-                reasons.joinToString(",") { it.name }, at, day, DraftStatus.PENDING, AlertParser.VERSION))
+            dao.insert(CaptureDraftEntity(id, fingerprint, reference, o.bank?.let { "bank:$it" } ?: source, o.direction, amount, o.feeMinor, o.accountHint, o.merchant,
+                reasons.joinToString(",") { it.name }, at, day, DraftStatus.PENDING, AlertParser.VERSION,
+                o.kind, o.bank, o.partyBank, o.partyHint, o.via, o.balanceMinor, occurredAt))
             CaptureResult.Drafted(id)
         }
     }

@@ -134,7 +134,7 @@ class PracticalUseTest : ScreenTest() {
         for ((stone, sign) in listOf("Review inbox" to "Nothing to review", "Monthly review" to "Monthly review", "Regular bills and income" to "Add a regular item")) { icon(stone); wait(sign); shell("input keyevent 4"); wait("2 accounts") }
         icon("Split bill"); wait("Total bill"); again(); icon("Lend"); wait("Person's name")
     }
-    private fun senders() { app.capture.setEnabled(true); setting("Bank SMS senders"); ui.waitUntilAtLeastOneExists(hasText("Sender") and hasSetTextAction(), 15_000) }
+    private fun senders() { app.capture.setEnabled(true); setting("Bank SMS senders"); tap("Add another sender"); ui.waitUntilAtLeastOneExists(hasText("Sender") and hasSetTextAction(), 15_000) }
     @Test fun aTypedSmsSenderIsNeverLostUnnoticed() {
         senders(); type("Sender", "8001"); ui.onNodeWithText("Close").assertDoesNotExist(); tap("Add"); wait("Remove"); assertEquals(setOf("8001"), app.capture.senders.value)
         type("Sender", " 80-01 "); wait("already added"); type("Sender", " - "); gone("already added"); ui.onNodeWithText("Add").assertDoesNotExist()

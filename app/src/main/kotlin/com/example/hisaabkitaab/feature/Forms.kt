@@ -90,15 +90,16 @@ internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Co
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
-    var type by rememberSaveable { mutableStateOf(edit?.type ?: preset?.type ?: if (draft?.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE) }
+    var type by rememberSaveable { mutableStateOf(edit?.type ?: preset?.type ?: if (draft != null && AlertDefaults.isOwnMove(draft)) AddType.TRANSFER else if (draft?.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE) }
     var amount by rememberSaveable { mutableStateOf((edit?.amountMinor ?: draft?.amountMinor ?: preset?.due?.item?.amountMinor)?.let(Money::toInput).orEmpty()) }
     var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title) }
     var chosenFrom by rememberSaveable { mutableStateOf(edit?.accountId ?: preset?.due?.item?.accountId) }
-    var to by rememberSaveable { mutableStateOf(edit?.toAccountId) }
+    var to by rememberSaveable { mutableStateOf(edit?.toAccountId ?: draft?.takeIf { type == AddType.TRANSFER }?.let { AlertDefaults.to(it, preset?.pair, accounts, rules) }) }
     var chosenCategory by rememberSaveable { mutableStateOf(edit?.categoryId ?: preset?.due?.item?.categoryId) }
-    var notes by rememberSaveable { mutableStateOf(edit?.notes.orEmpty()) }
+    val alertNote = draft?.let { alertNote(it) }.orEmpty()
+    var notes by rememberSaveable { mutableStateOf(edit?.notes ?: alertNote) }
     var event by rememberSaveable { mutableStateOf(currentEvent) }
-    var fee by rememberSaveable { mutableStateOf(edit?.feeMinor?.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
+    var fee by rememberSaveable { mutableStateOf((edit?.feeMinor ?: draft?.takeIf { type == AddType.TRANSFER }?.feeMinor)?.takeIf { it > 0 }?.let(Money::toInput).orEmpty()) }
     var fundTouched by rememberSaveable { mutableStateOf(edit != null || preset?.fundId != null || preset?.due != null) }
     var chosenFund by rememberSaveable { mutableStateOf(edit?.fundId ?: preset?.fundId) }
     // An existing entry cannot become money held for someone else; that is a different kind of record.
@@ -111,18 +112,21 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val ruleCategory = rule[RuleField.CATEGORY]?.takeIf { id -> categories.any { it.id == id && it.direction == direction } }
     val ruleAccount = rule[RuleField.ACCOUNT]?.takeIf { id -> accounts.any { it.id == id && (type != AddType.INCOME || it.kind.isLiquid) } }
     val ruleFund = rule[RuleField.FUND]?.takeIf { type == AddType.EXPENSE }
-    val category = chosenCategory ?: ruleCategory
+    // Rules the user made come before the app's own guess from the shop's name.
+    val guess = draft?.let(AlertDefaults::category)?.takeIf { id -> categories.any { it.id == id && it.direction == direction && !it.archived } }
+    val category = chosenCategory ?: ruleCategory ?: guess
     // A plain new entry starts as the compact panel. Anything that arrives with details of its own opens the full form.
     val plain = edit == null && draft == null && preset?.due == null && preset?.fundId == null
     var details by rememberSaveable { mutableStateOf(!plain) }
     val compact = !details && panelFits()
     val usual by produceState<Pair<String?, List<String>>>(null to emptyList(), type) { value = if (plain) vm.usual(type) else null to emptyList() }
     val usualAccount = accounts.find { it.name == usual.first && type != AddType.TRANSFER && (type != AddType.INCOME || it.kind.isLiquid) }?.id
-    val from = chosenFrom ?: ruleAccount ?: accounts.singleOrNull()?.id ?: usualAccount
+    val from = chosenFrom ?: ruleAccount ?: draft?.let { AlertDefaults.from(it, type == AddType.TRANSFER, accounts, rules) } ?: accounts.singleOrNull()?.id?.takeIf { type != AddType.TRANSFER || draft == null } ?: usualAccount
     val fundId = if (fundTouched) chosenFund else chosenFund ?: ruleFund
     val title = chosenTitle ?: (if (draft != null) rule[RuleField.TITLE] else null) ?: draft?.merchant.orEmpty()
     var rememberCategory by rememberSaveable { mutableStateOf(false) }
-    var rememberAccount by rememberSaveable { mutableStateOf(false) }
+    // Confirming an account once is how the app learns which one a bank's alerts are about.
+    var rememberAccount by rememberSaveable { mutableStateOf(draft?.accountHint != null) }
     val usableFunds = funds.filter { !it.archived && (edit == null || it.kind == FundKind.PERSONAL) }
     val fund = usableFunds.find { it.id == fundId }.takeIf { type != AddType.TRANSFER }
     val held = fund?.kind == FundKind.HELD
@@ -168,7 +172,9 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                 }, onMore, { details = true }, submit)
             return@FormSheet
         }
-        LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() }
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current; val focused = androidx.compose.ui.platform.LocalFocusManager.current
+        // With the amount already known, the filled-in account and category are what needs checking, so the keyboard stays away.
+        LaunchedEffect(Unit) { if (edit == null && draft?.amountMinor == null && preset?.due == null) focus.requestFocus() else if (draft != null) { focused.clearFocus(); keyboard?.hide() } }
         Column(Modifier.padding(horizontal = PageSide).imePadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
             val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }

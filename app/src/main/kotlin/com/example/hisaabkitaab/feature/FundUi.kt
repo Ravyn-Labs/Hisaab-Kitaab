@@ -33,7 +33,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class PlanView(val inputs: PlanInputs, val plan: SpendingPlan, val lastDay: Long, val setting: PlanSettingEntity, val dateExpired: Boolean, val payables: Long)
-data class AddPreset(val type: AddType, val fundId: String?, val due: DueItem? = null)
+data class AddPreset(val type: AddType, val fundId: String?, val due: DueItem? = null, val pair: com.example.hisaabkitaab.data.local.CaptureDraftEntity? = null)
 private enum class FundAction { ADD, TAKE, MOVE }
 
 private fun fundError(r: FundResult) = when (r) {

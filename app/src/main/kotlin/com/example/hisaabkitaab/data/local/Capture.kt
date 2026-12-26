@@ -1,6 +1,7 @@
 package com.example.hisaabkitaab.data.local
 
 import androidx.room.*
+import com.example.hisaabkitaab.domain.capture.AlertKind
 import com.example.hisaabkitaab.domain.capture.Direction
 import kotlinx.coroutines.flow.Flow
 
@@ -25,6 +26,15 @@ data class CaptureDraftEntity(
     val epochDay: Long,
     val status: DraftStatus,
     val parserVersion: Int,
+    @ColumnInfo(defaultValue = "PAYMENT") val kind: AlertKind = AlertKind.PAYMENT,
+    /** The user's own bank or wallet, and the other side's, as [com.example.hisaabkitaab.domain.capture.Bank.id]. */
+    val bank: String? = null, val partyBank: String? = null,
+    /** The last digits of the other side's account. */
+    val partyHint: String? = null,
+    /** Raast, IBFT, 1Link, QR and so on. */
+    val via: String? = null, val balanceMinor: Long? = null,
+    /** When the message says it happened, if it gives a day and a time. */
+    val occurredAt: Long? = null,
 )
 
 @Dao
@@ -36,11 +46,14 @@ interface CaptureDao {
     @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE fingerprint = :f)") suspend fun seen(f: String): Boolean
     @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE referenceHash = :r AND amountMinor = :amount AND direction = :d)")
     suspend fun sameReference(r: String, amount: Long, d: Direction): Boolean
-    @Query("""SELECT EXISTS(SELECT 1 FROM capture_draft WHERE amountMinor = :amount AND status != 'IGNORED' AND ABS(receivedAt - :at) < 600000
+    @Query("""SELECT EXISTS(SELECT 1 FROM capture_draft WHERE amountMinor = :amount AND status != 'IGNORED' AND ABS(receivedAt - :at) < 600000 AND (direction IS NULL OR :d IS NULL OR direction = :d)
           AND (referenceHash IS NULL OR :r IS NULL))
         OR EXISTS(SELECT 1 FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
           WHERE ABS(p.signedMinor) = :amount AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND e.epochDay = :day
             AND e.sourceDraftId IS NULL AND e.type != 'OPENING' AND e.reversesId IS NULL
             AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id))""")
-    suspend fun looksDuplicate(amount: Long, r: String?, at: Long, day: Long): Boolean
+    suspend fun looksDuplicate(amount: Long, r: String?, at: Long, day: Long, d: Direction?): Boolean
+    /** The other half of a move between the user's own accounts: the same amount, the other way, within 15 minutes. */
+    @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE amountMinor = :amount AND direction = :other AND status = 'PENDING' AND ABS(COALESCE(occurredAt, receivedAt) - :at) < 900000)")
+    suspend fun hasOtherHalf(amount: Long, other: Direction, at: Long): Boolean
 }

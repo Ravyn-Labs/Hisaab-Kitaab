@@ -35,6 +35,8 @@ import com.example.hisaabkitaab.data.local.RuleEntity
 import com.example.hisaabkitaab.data.local.RuleField
 import com.example.hisaabkitaab.data.local.RuleInput
 import com.example.hisaabkitaab.data.local.PersonBalance
+import com.example.hisaabkitaab.domain.capture.AlertKind
+import com.example.hisaabkitaab.domain.capture.Banks
 import com.example.hisaabkitaab.domain.capture.Direction
 import com.example.hisaabkitaab.domain.capture.ReviewReason
 import com.example.hisaabkitaab.domain.capture.SmsSender
@@ -42,20 +44,16 @@ import com.example.hisaabkitaab.platform.notifications.CaptureSettings
 import com.example.hisaabkitaab.platform.notifications.SourceApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 private fun reasonText(r: ReviewReason) = when (r) {
     ReviewReason.UNVERIFIED_FORMAT -> null
     ReviewReason.SEVERAL_AMOUNTS -> R.string.why_several; ReviewReason.UNREADABLE_AMOUNT -> R.string.why_unreadable
     ReviewReason.OTHER_CURRENCY -> R.string.why_currency; ReviewReason.UNCLEAR_DIRECTION -> R.string.why_direction
-    ReviewReason.REFUND_OR_REVERSAL -> R.string.why_refund; ReviewReason.POSSIBLE_DUPLICATE -> R.string.why_duplicate
+    ReviewReason.REFUND_OR_REVERSAL -> R.string.why_refund; ReviewReason.POSSIBLE_DUPLICATE -> R.string.why_duplicate; ReviewReason.OWN_TRANSFER -> R.string.why_own_transfer
 }
 
 @Composable
-fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, onSettle: (CaptureDraftEntity, PersonBalance) -> Unit, due: List<DueItem>, onDue: (CaptureDraftEntity, DueItem) -> Unit, onReview: (CaptureDraftEntity) -> Unit, onIgnore: (CaptureDraftEntity) -> Unit, onPaste: () -> Unit) {
+fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, onSettle: (CaptureDraftEntity, PersonBalance) -> Unit, due: List<DueItem>, onDue: (CaptureDraftEntity, DueItem) -> Unit, onReview: (CaptureDraftEntity) -> Unit, onIgnore: (CaptureDraftEntity) -> Unit, onPair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, onPaste: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { val c = LocalIsland.current; PageIsland(if (drafts.isEmpty()) c.land else c.coral) { BigFigure(if (drafts.isEmpty()) stringResource(R.string.all_clear) else pluralStringResource(R.plurals.to_review, drafts.size, drafts.size)); Text(stringResource(if (drafts.isEmpty()) R.string.review_empty else R.string.review_lead), style = MaterialTheme.typography.bodyLarge) } }
         items(drafts, key = { it.id }) { d ->
@@ -63,16 +61,17 @@ fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, cate
                 Column(Modifier.padding(18.dp), Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(when (d.direction) { Direction.DEBIT -> R.string.debit_detected; Direction.CREDIT -> R.string.credit_detected; null -> R.string.movement_detected }), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(d.amountMinor?.let { money(it) } ?: stringResource(R.string.amount_unknown), style = MaterialTheme.typography.headlineMedium.merge(Tabular), fontWeight = FontWeight.Bold)
-                    Text(listOfNotNull(d.merchant, d.accountHint?.let { "••$it" }, Instant.ofEpochMilli(d.receivedAt).atZone(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-                    d.feeMinor?.let { Text(stringResource(R.string.fee_noted, money(it)), style = MaterialTheme.typography.bodyMedium) }
-                    if (d.direction == Direction.CREDIT) Text(stringResource(R.string.credit_question), style = MaterialTheme.typography.bodyMedium)
+                    AlertFacts(d)
+                    if (d.feeMinor != null && d.kind != AlertKind.FEE && !AlertDefaults.isOwnMove(d)) Text(stringResource(R.string.fee_noted), style = MaterialTheme.typography.bodyMedium)
+                    if (d.kind == AlertKind.LOAN) Text(stringResource(if (d.direction == Direction.CREDIT) R.string.loan_in else R.string.loan_out), style = MaterialTheme.typography.bodyMedium)
+                    else if (d.direction == Direction.CREDIT && d.kind != AlertKind.SALARY) Text(stringResource(R.string.credit_question), style = MaterialTheme.typography.bodyMedium)
                     d.reasons.split(',').mapNotNull { n -> ReviewReason.entries.find { it.name == n } }.mapNotNull(::reasonText).forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                     if (d.direction != null) {
                         val s = remember(rules, d) { RuleEngine.suggest(rules, RuleInput(d.merchant, d.direction == Direction.CREDIT, d.amountMinor, d.accountHint, d.source)) }
-                        categories.find { it.id == s[RuleField.CATEGORY] }?.let { Text(stringResource(R.string.category_suggested, it.name), style = MaterialTheme.typography.bodyMedium) }
+                        (categories.find { it.id == s[RuleField.CATEGORY] } ?: categories.find { it.id == AlertDefaults.category(d) })?.let { Text(stringResource(R.string.category_suggested, it.name), style = MaterialTheme.typography.bodyMedium) }
                         WhySuggested(s, setOf(RuleField.CATEGORY, RuleField.ACCOUNT))
                     }
+                    AlertDefaults.ownMove(d, drafts)?.let { (out, into) -> FilledTonalButton({ onPair(out, into) }) { Text(stringResource(R.string.record_as_transfer)) } }
                     // An equal amount is only a hint; the user still confirms who it was.
                     people.filter { d.amountMinor != null && (if (d.direction == Direction.CREDIT) it.owesMe else if (d.direction == Direction.DEBIT) it.iOwe else 0L) == d.amountMinor }.take(2).forEach { p ->
                         FilledTonalButton({ onSettle(d, p) }) { Text(stringResource(if (d.direction == Direction.CREDIT) R.string.maybe_from else R.string.maybe_to, p.name)) }
@@ -105,6 +104,7 @@ fun CaptureSection(settings: CaptureSettings) {
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val packages by settings.packages.collectAsStateWithLifecycle()
     val senders by settings.senders.collectAsStateWithLifecycle()
+    val directory by settings.directory.collectAsStateWithLifecycle()
     var access by remember { mutableStateOf(settings.hasAccess()) }
     var disclose by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
@@ -112,7 +112,7 @@ fun CaptureSection(settings: CaptureSettings) {
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); onPauseOrDispose { } }
     val notify = rememberLauncherForActivityResult(RequestPermission()) { }
     fun openAccess() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    val status = when { !enabled -> R.string.capture_off; !access -> R.string.capture_no_access; packages.isEmpty() && senders.isEmpty() -> R.string.capture_no_apps; else -> R.string.capture_on }
+    val status = when { !enabled -> R.string.capture_off; !access -> R.string.capture_no_access; packages.isEmpty() && senders.isEmpty() && !directory -> R.string.capture_no_apps; else -> R.string.capture_on }
     SettingRow(R.string.capture, status, trailing = { Switch(enabled, null) }) { if (enabled) settings.setEnabled(false) else disclose = true }
     if (enabled) {
         if (!access) SettingRow(R.string.capture_access, R.string.capture_access_help) { openAccess() }
@@ -122,7 +122,7 @@ fun CaptureSection(settings: CaptureSettings) {
     }
     if (disclose) AlertDialog({ disclose = false }, { TextButton({ disclose = false; settings.setEnabled(true); if (!access) openAccess() }) { Text(stringResource(R.string.enable_settings)) } },
         dismissButton = { TextButton({ disclose = false }) { Text(stringResource(R.string.not_now)) } }, title = { Text(stringResource(R.string.capture)) }, text = { Text(stringResource(R.string.capture_disclosure)) })
-    if (editingSenders) SendersDialog(senders.sortedBy { it.lowercase() }, settings::addSender, settings::removeSender) { editingSenders = false }
+    if (editingSenders) SendersDialog(settings, senders.sortedBy { it.lowercase() }, settings::addSender, settings::removeSender) { editingSenders = false }
     if (choosing) {
         val apps by produceState<List<SourceApp>?>(null) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
         AlertDialog({ choosing = false }, { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
@@ -134,17 +134,29 @@ fun CaptureSection(settings: CaptureSettings) {
 }
 
 @Composable
-private fun SendersDialog(senders: List<String>, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
+private fun SendersDialog(settings: CaptureSettings, senders: List<String>, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders.toSet())
+    val directory by settings.directory.collectAsStateWithLifecycle(); val off by settings.banksOff.collectAsStateWithLifecycle(); val unread by settings.unread.collectAsStateWithLifecycle()
+    var listed by rememberSaveable { mutableStateOf(false) }
+    // The box appears only when asked for, because the keyboard that comes with it hides the list.
+    var typing by rememberSaveable { mutableStateOf(false) }
+    val phone = SmsSender.isPhoneNumber(name); val usable = SmsSender.normalize(name).isNotEmpty() && !phone; val known = SmsSender.matches(name, senders.toSet())
     val submit = { if (add(name)) name = "" }
     // Closing with a sender still typed would lose it unnoticed, so the button adds it first.
     AlertDialog({ if (!usable || known) close() }, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
         dismissButton = { if (usable && !known) TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
         // One list, so everything can be scrolled to when the keyboard leaves little room.
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known,
-                supportingText = if (known) { { Text(stringResource(R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
+            item("directory") { ListItem({ Text(stringResource(R.string.senders_directory), fontWeight = FontWeight.Bold) }, Modifier.clickableRow { settings.setDirectory(!directory) }, supportingContent = { Text(stringResource(R.string.senders_directory_help)) },
+                trailingContent = { Switch(directory, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
+            if (directory && !listed) item("list") { TextButton({ listed = true }) { Text(stringResource(R.string.senders_choose)) } }
+            if (directory && listed) items(Banks.all, key = { "b" + it.id }) { b -> val on = b.id !in off
+                ListItem({ Text(b.name) }, Modifier.clickableRow { settings.setBank(b.id, !on) }, supportingContent = if (b.codes.isNotEmpty()) ({ Text(b.codes.joinToString(", ")) }) else null, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
+            if (unread.isNotEmpty()) { item("unread") { Text(stringResource(R.string.senders_unread), style = MaterialTheme.typography.titleSmall) }
+                items(unread.sorted(), key = { "u$it" }) { s -> ListItem({ Text(s) }, trailingContent = { TextButton({ add(s) }) { Text(stringResource(R.string.trust)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+            if (!typing) item("another") { TextButton({ typing = true }) { Text(stringResource(R.string.senders_another)) } }
+            else item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known || phone,
+                supportingText = if (known || phone) { { Text(stringResource(if (phone) R.string.capture_sender_phone else R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
             items(senders, key = { "s$it" }) { s ->
                 ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
             item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }

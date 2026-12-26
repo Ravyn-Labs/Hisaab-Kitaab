@@ -55,3 +55,7 @@
 | 50 | Unlikely entries get a warning, never a refusal | A person may really have more cash than they recorded. |
 | 51 | SMS notifications are read only from senders the user types in, matched on the whole name | Bank SMS are useful, but the SMS app also holds personal messages. Matching part of a name would let look-alike senders in. |
 | 52 | From a notification that joins unread SMS, only the newest is read | Read as one text, their amounts mix, and a login code hides the alerts after it. Each message was posted by itself first. |
+| 53 | Alerts are read by written rules plus what the user confirms, not by a trained model | There are too few real messages to train on, and a model cannot say why it chose an amount. Rules leave a field blank when unsure. |
+| 54 | Trust is decided from the sender before any text is read, and never for an ordinary phone number | A stranger can copy a bank's wording exactly, but not its short code. Where Android gives the number behind a name, it is checked too. |
+| 55 | Sender codes come from public lists, and one that lists disagree about is left out | Banks do not publish a complete list. An unknown code is shown to the user by number only, and they decide. |
+| 56 | The database goes from version 9 to 20 | Versions 10 to 12 were used on another branch with a different shape. |
