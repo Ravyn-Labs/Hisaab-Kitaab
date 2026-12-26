@@ -53,7 +53,7 @@ private fun reasonText(r: ReviewReason) = when (r) {
 }
 
 @Composable
-fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, onSettle: (CaptureDraftEntity, PersonBalance) -> Unit, due: List<DueItem>, onDue: (CaptureDraftEntity, DueItem) -> Unit, onReview: (CaptureDraftEntity) -> Unit, onIgnore: (CaptureDraftEntity) -> Unit, onPair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, onPaste: () -> Unit) {
+fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, onSettle: (CaptureDraftEntity, PersonBalance) -> Unit, due: List<DueItem>, onDue: (CaptureDraftEntity, DueItem) -> Unit, onReview: (CaptureDraftEntity) -> Unit, onIgnore: (CaptureDraftEntity) -> Unit, onPair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, onPaste: () -> Unit, onSetUp: (() -> Unit)? = null) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { val c = LocalIsland.current; PageIsland(if (drafts.isEmpty()) c.land else c.coral) { BigFigure(if (drafts.isEmpty()) stringResource(R.string.all_clear) else pluralStringResource(R.plurals.to_review, drafts.size, drafts.size)); Text(stringResource(if (drafts.isEmpty()) R.string.review_empty else R.string.review_lead), style = MaterialTheme.typography.bodyLarge) } }
         items(drafts, key = { it.id }) { d ->
@@ -87,6 +87,7 @@ fun ReviewScreen(drafts: List<CaptureDraftEntity>, rules: List<RuleEntity>, cate
             }
         }
         item { val c = LocalIsland.current; StoneRow({ Stone(c.yellow, Icons.Outlined.ContentPaste, 46.dp, c.ink) }, stringResource(R.string.paste_alert), null, onPaste) }
+        if (onSetUp != null) item { val c = LocalIsland.current; StoneRow({ Stone(c.lilac, Icons.Outlined.Sms, 46.dp, c.ink) }, stringResource(R.string.set_up_capture), stringResource(R.string.set_up_capture_help), onSetUp) }
     }
 }
 

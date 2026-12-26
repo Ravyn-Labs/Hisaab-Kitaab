@@ -56,6 +56,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
     var addingAccount by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val drafts by vm.drafts.collectAsStateWithLifecycle()
+    val capturing by capture.enabled.collectAsStateWithLifecycle()
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var draftId by rememberSaveable { mutableStateOf<String?>(null) }
     var regular by rememberSaveable { mutableStateOf(false) }
@@ -155,7 +156,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
         ) { inner ->
             Box(Modifier.padding(inner)) {
                 if (reviewing) ReviewScreen(drafts.orEmpty(), rules, categories, people, { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) }, due, { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } }, { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; adding = true } },
-                    { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { out, into -> draftId = out.id; preset = AddPreset(com.example.hisaabkitaab.data.repository.AddType.TRANSFER, null, pair = into); adding = true }, { paste = "" })
+                    { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) }, { out, into -> draftId = out.id; preset = AddPreset(com.example.hisaabkitaab.data.repository.AddType.TRANSFER, null, pair = into); adding = true }, { paste = "" }, if (capturing && capture.hasAccess()) null else ({ settings = true }))
                 else when (tab) {
                     Tab.HOME -> HomeScreen(vm, overview, toReview, budgets, drafts?.size ?: 0, plan, due, people, HomeActions(
                         settings = { settings = true }, hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) },

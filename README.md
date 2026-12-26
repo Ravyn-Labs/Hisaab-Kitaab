@@ -14,6 +14,17 @@ Working title and package name are provisional. **Not production-ready:** see "N
 
 If Play Protect asks to scan the app, let it. The app is not on the Play Store, so Android may say it does not recognise the developer.
 
+The app can read bank messages from notifications, so Play Protect may warn about it or block the install. If it is blocked, install it from a
+computer with `adb install -r HisaabKitaab.apk`.
+
+### Reading bank messages automatically
+
+1. In the app, open Settings and turn on **Notification capture**.
+2. In the Android screen that opens, turn on Hisaab Kitaab. If it is greyed out, open the phone's Settings, Apps, Hisaab Kitaab, tap the three
+   dots at the top, choose **Allow restricted settings**, and try again.
+
+Only known Pakistani banks and wallets, and senders you add, are read. Nothing is recorded until you approve it.
+
 Needs Android 8.0 or later. Every version is signed with the same key, so newer ones install over older ones and keep the records.
 Make an encrypted backup first anyway: removing the app also removes its records.
 
@@ -49,7 +60,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Activity: search, and filters by type, account, category, date and amount.
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
 - Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
-- Bank messages pasted or shared into a review inbox. Every detection needs review. Reading them automatically from the notifications of chosen apps, or of SMS senders you add, is only in builds made from source (`assembleDebug`).
+- Bank messages pasted or shared into a review inbox. Every detection needs review. They can also be read automatically from the notifications of trusted bank and wallet senders, and of apps you choose. This is off until you turn it on.
 - App lock, hidden amounts, light/dark theme, delete all.
 
 ## Not built yet

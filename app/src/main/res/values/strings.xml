@@ -239,7 +239,9 @@
     <string name="capture_no_apps">On, but no apps or SMS senders are chosen yet.</string>
     <string name="capture_on">On for the apps and SMS senders you chose. Some alerts can still be missed.</string>
     <string name="capture_access">Allow notification access</string>
-    <string name="capture_access_help">Opens Android settings.</string>
+    <string name="capture_access_help">Opens Android settings. Find Hisaab Kitaab and turn it on.\n\nIf it is greyed out, open the phone\'s Settings, Apps, Hisaab Kitaab, tap the three dots at the top and choose Allow restricted settings. Then come back here.</string>
+    <string name="set_up_capture">Read bank messages for me</string>
+    <string name="set_up_capture_help">Off. Set it up in Settings.</string>
     <string name="capture_apps">Choose apps</string>
     <string name="capture_apps_help">Only these apps\' notifications are read.</string>
     <string name="capture_senders">Bank SMS senders</string>

@@ -50,7 +50,7 @@
 | 45 | Restore limits are wider than anything the app can create, and a device test proves it | A backup the app itself refuses is the worst failure a finance app can have. |
 | 46 | CSV columns may hold some unreadable dates; with any present, day-first and month-first are both offered | One typo should not block a file, but the date order is still never guessed. |
 | 47 | Releases are signed on the owner's computer and the signed APK is committed; CI only publishes it | The signing key never leaves that computer. Updates need the same key. |
-| 48 | The release build cannot read notifications; only debug builds can | Play Protect blocks browser downloads that declare it. Pasting and sharing cover the same need without the access. |
+| 48 | (Until 0.5.0; see the last row) The release build cannot read notifications; only debug builds can | Play Protect blocks browser downloads that declare it. Pasting and sharing cover the same need without the access. |
 | 49 | Months without records are skipped, not shown empty | Paging through empty months tells the user nothing. The chart still shows gaps between used months, so time is not distorted. |
 | 50 | Unlikely entries get a warning, never a refusal | A person may really have more cash than they recorded. |
 | 51 | SMS notifications are read only from senders the user types in, matched on the whole name | Bank SMS are useful, but the SMS app also holds personal messages. Matching part of a name would let look-alike senders in. |
@@ -59,3 +59,4 @@
 | 54 | Trust is decided from the sender before any text is read, and never for an ordinary phone number | A stranger can copy a bank's wording exactly, but not its short code. Where Android gives the number behind a name, it is checked too. |
 | 55 | Sender codes come from public lists, and one that lists disagree about is left out | Banks do not publish a complete list. An unknown code is shown to the user by number only, and they decide. |
 | 56 | The database goes from version 9 to 20 | Versions 10 to 12 were used on another branch with a different shape. |
+| 57 | From 0.5.0 the download can read notifications again | The owner chose automatic reading over an easier install, knowing that Play Protect may block the download. It stays off until the user turns it on twice: in the app and in Android. |

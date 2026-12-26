@@ -135,10 +135,8 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
                 { Switch(locked, null, enabled = canLock) }) { lock.setEnabled(activity, !locked) }
-            if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
-                Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.capture_section)) }
-                CaptureSection(capture)
-            }
+            Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.capture_section)) }
+            CaptureSection(capture)
             Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.your_data)) }
             SettingRow(R.string.import_csv, if (accounts.isEmpty()) R.string.needs_account else R.string.import_help, !busy && accounts.isNotEmpty()) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
             SettingRow(R.string.export_csv, R.string.export_help, !busy) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }

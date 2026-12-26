@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Bank and wallet messages are read far more completely, on the phone: money in or out, who it went to or came from, their bank, your account, how it moved (Raast, IBFT, card, cash machine), the fee, the date and time, and your balance after. The category is suggested from the shop's name.
 - The app remembers which account a message is about after you confirm it once.
 - Cash withdrawals and deposits are filled in as transfers, not spending. When both halves of a move between your own accounts arrive, one tap records them as one transfer.
 - Messages that look like scams are refused: "sent by mistake", prizes, calls to mobile numbers, and requests for a PIN or CNIC.
-- In builds that read SMS notifications, only known banks and wallets, and senders you add, are read. A personal phone number can never be added. Other short codes are listed by number only, so you can trust one you know.
+- New in the download: bank SMS can be read automatically as they arrive. It is off until you turn it on in Settings. Google Play Protect may warn about or block apps that can do this.
+- Only known banks and wallets, and senders you add, are read. A personal phone number can never be added. Other short codes are listed by number only, so you can trust one you know.
 
 ## 0.4.1
 
