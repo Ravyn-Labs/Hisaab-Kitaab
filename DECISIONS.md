@@ -65,3 +65,7 @@
 | 60 | What is left of each loan is worked out, not stored | It always adds up to the person's total, whatever is edited or reversed. |
 | 61 | The scale draws one weight per group, heaviest at the bottom, and joins the ones too thin to see | Drawn one by one, many small entries looked heavier than they were. |
 | 62 | A new database version for every shape that was ever pushed | A build with the older shape would refuse to open its own records. |
+| 63 | The combined balance counts entries dated up to today, in cash, bank and wallet accounts | It answers "what do I have now". A planned payment has not happened yet. Every screen and the widget use `Figures.kt`, so the words always mean the same. |
+| 64 | A balance that was never given is unknown, not zero | A new account with nothing typed in would otherwise make the total look complete. |
+| 65 | An alert may match an entry made from another alert only when it came from another source or is the other side of a transfer | Twice from one source is two purchases. |
+| 66 | Bank names are shown as initials, not logos | The logos belong to the banks and no permission was given. |

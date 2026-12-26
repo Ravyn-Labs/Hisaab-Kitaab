@@ -45,7 +45,7 @@ fun PaceCard(vm: LedgerViewModel, o: Overview) {
     val pace = remember(entries, o.period) { InsightMath.pace(entries.filter { it.spending != 0L }.map { DaySpend(LocalDate.ofEpochDay(it.epochDay), it.spending) }, o.period.start, o.period.endExclusive, today) }
     val rate = InsightMath.savingsRate(o.totals.income, o.totals.spending)
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    InsightCard(R.string.how_it_goes) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (rate != null) Text(if (LocalHideAmounts.current) stringResource(R.string.amounts_hidden) else if (rate >= 0) stringResource(R.string.kept_share, rate) else stringResource(R.string.spent_beyond, -rate))
         else Text(stringResource(R.string.no_rate), color = soft)
         if (today in o.period) { if (pace != null) {
@@ -66,7 +66,7 @@ fun RegularCard(vm: LedgerViewModel) {
     val bills = items.filter { !it.income && it.status == RecurringStatus.ACTIVE }
     if (bills.isEmpty()) return
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    InsightCard(R.string.regular_costs) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LabelledAmount(stringResource(R.string.a_year_all), money(bills.sumOf { InsightMath.yearly(it.amountMinor, it.cadence, it.every) }), MaterialTheme.typography.titleMedium)
         bills.sortedByDescending { InsightMath.yearly(it.amountMinor, it.cadence, it.every) }.take(8).forEach { b ->
             LabelledAmount(b.title, stringResource(R.string.a_year, money(InsightMath.yearly(b.amountMinor, b.cadence, b.every))))
@@ -94,7 +94,7 @@ fun ReplayCard(vm: LedgerViewModel, o: Overview) {
     val weights = remember(shown) { o.period to shown.flatMap { w -> listOfNotNull(w.income.takeIf { it != 0L }?.let { Weight(w.id, Side.INCOME, it, (w.categoryId ?: "") + "|i") }, w.spending.takeIf { it != 0L }?.let { Weight(w.id, Side.SPENDING, it, (w.categoryId ?: "") + "|o") }) } }
     val income = shown.sumOf { it.income }; val spending = shown.sumOf { it.spending }; val date = LocalDate.ofEpochDay(first + day - 1).format(DateTimeFormatter.ofPattern("d MMMM"))
     val hidden = LocalHideAmounts.current
-    InsightCard(R.string.replay) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val says = stringResource(R.string.up_to, date) + ". " + if (hidden) stringResource(R.string.amounts_hidden) else stringResource(R.string.scale_says, money(income), money(spending))
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalAccents.current.air)) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Scale(scale, weights, null, hidden, null, says) { } } }
         Text(stringResource(R.string.up_to, date), fontWeight = FontWeight.SemiBold)

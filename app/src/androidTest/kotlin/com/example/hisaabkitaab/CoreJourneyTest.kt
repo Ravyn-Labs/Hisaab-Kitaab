@@ -27,7 +27,7 @@ class CoreJourneyTest {
     }
     private fun account(kind: String, name: String, balance: String) {
         pick("Type", kind); field("Name").performTextReplacement(name)
-        ui.onNode(hasSetTextAction() and (hasText("Balance now") or hasText("Amount owed now"))).performTextInput(balance)
+        ui.onNode(hasSetTextAction() and (hasText("Current balance") or hasText("Current amount owed"))).performTextInput(balance)
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press()
     }
     private fun entry(type: String, amount: String, from: String, second: Pair<String, String>, fromLabel: String) {
@@ -39,9 +39,9 @@ class CoreJourneyTest {
     }
 
     @Test fun accountsSpendingTransferAndCardRepayment() {
-        ui.onNodeWithText("Start fresh").performClick(); waitText("My accounts"); tap("Other bank or wallet"); field("Name").performTextReplacement("Test Bank"); field("Balance now").performTextInput("20000"); waitText("Rs. 20,000"); tap("Save 1 account"); tap("Open my hisaab"); waitText("Combined balance")
+        ui.onNodeWithText("Start fresh").performClick(); waitText("My accounts"); tap("Other"); field("Name").performTextReplacement("Test Bank"); field("Current balance").performTextInput("20000"); waitText("Rs. 20,000"); tap("Continue"); tap("Get started"); waitText("Combined balance")
         tap("Wallets"); tap("Add account"); account("Credit card", "Test Card", ""); waitText("Test Card")
-        tap("Add account"); waitText("Balance now"); field("Name").performTextReplacement("Pocket")
+        tap("Add account"); waitText("Current balance"); field("Name").performTextReplacement("Pocket")
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press(); waitText("Pocket")
         entry("Expense", "1200", "Test Bank", "Category" to "Groceries", "Paid from")
         entry("Transfer", "5000", "Test Bank", "To" to "Pocket", "From")

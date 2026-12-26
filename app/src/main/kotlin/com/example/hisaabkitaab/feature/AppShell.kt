@@ -204,7 +204,7 @@ fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: C
                         Tab.HOME -> Unit
                         Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories) { selected = it }
                         Tab.WALLETS -> WalletsScreen(vm, plan, { brokerId = it }, overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
-                        Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
+                        Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, allCategories, { f -> vm.filter.value = f; tab = Tab.ACTIVITY }, { preset = null; draftId = null; adding = true }, if (plan != null) ({ planning = true }) else null, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
                     }
                 }
             }

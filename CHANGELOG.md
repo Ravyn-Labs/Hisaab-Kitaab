@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Home leads with one combined balance: recorded money today in cash, bank and wallets. Tap it for the accounts that add up to it and for what is left out. Available to spend, Per day, days left and the "ahead" or "overspent" lines are gone from Home. The plan is in Insights, Reports.
+- Entries dated after today no longer change today's balance, or this month's income and spending, before their day.
+- New first launch in three steps that can be left and resumed: start or restore, accounts, automatic capture with a demo. Several accounts can be added at once, and a balance can be left unknown.
+- The + opens the number pad directly, with Expense, Income and Transfer on top and an optional description. Categories can be searched, created, renamed and archived without leaving an entry. The account used last is remembered across months.
+- Alerts: a second source for a payment you already recorded is offered that entry. A cut-off alert is completed by the full one with the same reference. Sources that disagree, and payments you ignored before, are marked. Clear alerts can be recorded in one tap. A card bill is offered as a payment of the card, not as spending.
+- Insights answers three questions first: what came in and went out compared with the same days of the month before, where it went, and what changed. It can be narrowed to an account or dates. Everything else is under Reports.
+- Shorter wording in the whole app. Longer explanations are behind an information icon.
+
 - Home: a shop scale weighs this month's income against your spending. It moves when you add, change or reverse something, and a sentence under the balance says how far ahead or overspent you are. Hidden amounts leave it level and empty.
 - Each pan holds one weight per category, account or shop, whichever you choose, with the heaviest at the bottom. A new entry lands on top, then joins its group.
 - Tap Income or Personal spending, or a pan, to see what is on it, heaviest first, with each group's share. A shared bill counts only your share. Tap an entry to change its amount, reverse it or see its details.

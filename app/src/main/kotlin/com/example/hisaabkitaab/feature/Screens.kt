@@ -220,41 +220,88 @@ fun WalletsScreen(vm: LedgerViewModel, plan: PlanView?, onBroker: (String) -> Un
     }
 }
 
+/** The three questions first: what came in and went out, where it went, what changed. Everything else is one tap away under its own name. */
 @Composable
-fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, trend: List<MonthBar>, events: List<EventTotal>, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
-    if (o == null) return Loading()
+fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, trend: List<MonthBar>, events: List<EventTotal>, categories: List<CategoryEntity>, onActivity: (ActivityFilter) -> Unit, onAdd: () -> Unit, /** Null until there is an account to plan with. */ onPlan: (() -> Unit)?, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
+    val x by vm.insight.collectAsStateWithLifecycle(); val q by vm.insightQuery.collectAsStateWithLifecycle()
+    val i = x
+    if (o == null || i == null) return Loading()
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = { id: String -> categories.find { it.id == id }?.name.orEmpty() }
+    val before = dayRange(i.window.beforeStart, i.window.beforeEnd.minusDays(1))
+    val inside = ActivityFilter(from = i.window.start.toEpochDay(), to = i.window.endExclusive.toEpochDay() - 1, accountId = q.accountId)
+    val custom = q.from != null && q.to != null
     LazyColumn(Modifier.fillMaxSize(), contentPadding = Edges, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { val months by vm.months.collectAsStateWithLifecycle(); PeriodPicker(o.period, months) { vm.period.value = it } }
-        item { Panel {
-            Row { Metric(stringResource(R.string.income), o.totals.income, Modifier.weight(1f)); Metric(stringResource(R.string.personal_spending), o.totals.spending, Modifier.weight(1f)) }
-            Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) }
-            Text(stringResource(R.string.cashflow_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val months by vm.months.collectAsStateWithLifecycle()
+            Box(Modifier.weight(1f)) { if (custom) Text(dayRange(i.window.start, i.window.endExclusive.minusDays(1)), style = MaterialTheme.typography.titleMedium) else PeriodPicker(o.period, months) { vm.period.value = it } }
+            IconButton({ filtering = true }) { BadgedBox({ if (q != InsightQuery()) Badge() }) { Icon(Icons.Outlined.Tune, stringResource(R.string.filter_insights)) } }
         } }
-        if (trend.any { it.income > 0 || it.spending > 0 }) item { Panel {
-            Text(stringResource(R.string.trend_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it }
+        if (q != InsightQuery()) item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            q.accountId?.let { id -> InputChip(true, { vm.insightQuery.value = q.copy(accountId = null) }, { Text(o.accounts.find { it.id == id }?.name.orEmpty()) }, trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.remove)) }) }
+            if (custom) InputChip(true, { vm.insightQuery.value = q.copy(from = null, to = null) }, { Text(stringResource(R.string.custom_dates)) }, trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.remove)) })
         } }
-        item(key = "pace") { Column { PaceCard(vm, o) } }
-        item(key = "replay") { ReplayCard(vm, o) }
-        item(key = "regular") { RegularCard(vm) }
-        item { OutlinedButton(onReviewMonth, Modifier.fillMaxWidth()) { Text(stringResource(R.string.monthly_review)) } }
-        item { SectionTitle(stringResource(R.string.budgets)) }
-        if (budgets.isEmpty()) item { Text(stringResource(R.string.no_budgets), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(budgets, key = { "b" + it.scope }) { b -> BudgetRow(b) { onBudget(b) } }
-        item { FilledTonalButton({ onBudget(null) }) { Text(stringResource(R.string.set_budget)) } }
-        item { SectionTitle(stringResource(R.string.spending_by_category)) }
-        if (o.categories.isEmpty()) item { Empty(stringResource(R.string.no_spending)) }
-        // Bars show the share of everything spent. A category with more refunds than spending has no share.
-        val spent = o.categories.sumOf { maxOf(0, it.totalMinor) }.coerceAtLeast(1)
-        items(o.categories, key = { it.categoryId }) { c ->
-            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
-                val share = maxOf(0, c.totalMinor).toDouble() / spent
-                LabelledAmount(c.name, if (c.totalMinor <= 0) money(c.totalMinor) else stringResource(R.string.amount_share, money(c.totalMinor), if (share < .01) "<1" else "${Math.round(share * 100)}"))
-                LinearProgressIndicator({ share.toFloat() }, Modifier.fillMaxWidth().height(8.dp), drawStopIndicator = {})
+        if (i.now.isEmpty()) item { Empty(stringResource(R.string.no_activity), stringResource(R.string.add_transaction), onAdd) }
+        else {
+            item { Panel { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Compared(R.string.income, i.income, i.before.sumOf { it.income }, i.before.isNotEmpty(), before, Modifier.weight(1f)); Compared(R.string.personal_spending, i.spending, i.before.sumOf { it.spending }, i.before.isNotEmpty(), before, Modifier.weight(1f)) } } }
+            com.example.hisaabkitaab.domain.insight.InsightMath.shift(i.categories, i.categoriesBefore)?.let { c -> item(key = "shift") {
+                FlatRow({ onActivity(inside.copy(categoryId = c.categoryId)) }, { Text(if (c.before <= 0) stringResource(R.string.shift_new, name(c.categoryId), money(c.now)) else stringResource(if (c.by > 0) R.string.shift_up else R.string.shift_down, name(c.categoryId), money(Math.abs(c.by)))) },
+                    leading = { Icon(if (c.by > 0) Icons.Outlined.NorthEast else Icons.Outlined.SouthEast, null, tint = soft) }, trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = soft) }) } }
+            item { SectionTitle(stringResource(R.string.spending_by_category)) }
+            if (i.categories.isEmpty()) item { Text(stringResource(R.string.no_spending), color = soft) }
+            // Shares are of everything spent. A category with more refunds than spending has none.
+            val spent = i.categories.values.sumOf { maxOf(0, it) }.coerceAtLeast(1)
+            items(i.categories.entries.sortedByDescending { it.value }, key = { "c" + it.key }) { (id, minor) ->
+                val share = maxOf(0, minor).toDouble() / spent
+                Column(Modifier.fillMaxWidth().clickableRow { onActivity(inside.copy(categoryId = id)) }.padding(vertical = 6.dp), Arrangement.spacedBy(6.dp)) {
+                    LabelledAmount(name(id), if (minor <= 0) money(minor) else stringResource(R.string.amount_share, money(minor), if (share < .01) "<1" else "${Math.round(share * 100)}"))
+                    LinearProgressIndicator({ share.toFloat() }, Modifier.fillMaxWidth().height(6.dp), drawStopIndicator = {})
+                }
             }
         }
-        item { SectionTitle(stringResource(R.string.events), R.string.events_help) }
-        items(events, key = { "e" + it.id }) { e -> EventRow(e) { onEvent(e.id) } }
-        item { FilledTonalButton(onAddEvent) { Text(stringResource(R.string.add_event)) } }
+        item { SectionTitle(stringResource(R.string.reports)) }
+        @Composable fun Fold(title: Int, info: Int? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth()) {
+            val on = open == title
+            FlatRow({ open = if (on) null else title }, { Text(stringResource(title)) }, trailing = { Icon(if (on) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = soft) })
+            if (on) Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) { info?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = soft) }; content() }
+        }
+        if (trend.any { it.income > 0 || it.spending > 0 }) item(key = "trend") { Fold(R.string.trend_title) { TrendChart(trend, o.period) { if (it in vm.months.value) vm.period.value = it } } }
+        item(key = "budgets") { Fold(R.string.budgets) { budgets.forEach { b -> BudgetRow(b) { onBudget(b) } }; TextButton({ onBudget(null) }) { Text(stringResource(R.string.set_budget)) } } }
+        item(key = "events") { Fold(R.string.events, R.string.events_help) { events.forEach { e -> EventRow(e) { onEvent(e.id) } }; TextButton(onAddEvent) { Text(stringResource(R.string.add_event)) } } }
+        item(key = "regular") { val items by vm.recurring.collectAsStateWithLifecycle(); if (items.any { !it.income && it.status == RecurringStatus.ACTIVE }) Fold(R.string.regular_costs) { RegularCard(vm) } }
+        item(key = "pace") { Fold(R.string.how_it_goes) { PaceCard(vm, o) } }
+        item(key = "flow") { Fold(R.string.cash_flow, R.string.cashflow_note) { Row { Metric(stringResource(R.string.cash_in), o.totals.inflow, Modifier.weight(1f)); Metric(stringResource(R.string.cash_out), o.totals.outflow, Modifier.weight(1f)) } } }
+        item(key = "replay") { Fold(R.string.replay) { ReplayCard(vm, o) } }
+        if (onPlan != null) item(key = "plan") { FlatRow(onPlan, { Text(stringResource(R.string.spending_plan)) }, trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = soft) }) }
+        item(key = "review") { FlatRow(onReviewMonth, { Text(stringResource(R.string.monthly_review)) }, trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = soft) }) }
+    }
+    if (filtering) InsightFilter(o.accounts.filter { !it.archived && (it.kind.isLiquid || it.kind == AccountKind.CREDIT_CARD) }, q, { filtering = false }) { vm.insightQuery.value = it; filtering = false }
+}
+
+@Composable
+private fun Compared(label: Int, now: Long, was: Long, known: Boolean, range: String, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}) {
+    Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(money(now), style = MaterialTheme.typography.titleLarge.merge(Tabular), fontWeight = FontWeight.SemiBold)
+    // The same number of days, so a month that has just begun is not compared with a whole one.
+    if (known) Text(if (now == was) stringResource(R.string.same_as_range, range) else stringResource(if (now > was) R.string.more_than_range else R.string.less_than_range, money(Math.abs(now - was)), range), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private fun dayRange(a: java.time.LocalDate, b: java.time.LocalDate): String { val f = DateTimeFormatter.ofPattern("d MMM"); return if (a == b) a.format(f) else if (a.month == b.month && a.year == b.year) "${a.dayOfMonth}–${b.format(f)}" else "${a.format(f)} – ${b.format(f)}" }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InsightFilter(accounts: List<AccountBalance>, q: InsightQuery, close: () -> Unit, apply: (InsightQuery) -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val today = java.time.LocalDate.now().toEpochDay()
+    var account by rememberSaveable { mutableStateOf(q.accountId) }; var from by rememberSaveable { mutableStateOf(q.from) }; var to by rememberSaveable { mutableStateOf(q.to) }
+    val all = stringResource(R.string.all_accounts)
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(8.dp)) {
+        Picker(stringResource(R.string.account), listOf<String?>(null) + accounts.map { it.id }, account, { id -> accounts.find { it.id == id }?.name ?: all }, false) { account = it }
+        Row(Modifier.fillMaxWidth().clickableRow { if (from == null) { from = today - 29; to = today } else { from = null; to = null } }.heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Text(stringResource(R.string.custom_dates)); Switch(from != null, null) }
+        from?.let { f -> DateButton(stringResource(R.string.from_day, shortDate(f)), f) { from = it; if (to!! < it) to = it } }
+        to?.let { d -> DateButton(stringResource(R.string.to_day, shortDate(d)), d, min = from) { to = it } }
+        Button({ apply(InsightQuery(account, from, to)) }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.apply)) }
     }
 }

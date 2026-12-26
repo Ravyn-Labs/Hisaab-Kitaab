@@ -7,7 +7,7 @@ Debits are positive, credits negative.
 3. An entry is reversed at most once: unique index on `entry.reversesId`.
 4. A command is applied at most once: unique index on `entry.idempotencyKey`.
 5. A capture draft can create at most one entry: unique index on `entry.sourceDraftId`.
-6. Balances are always derived from postings; no stored counter exists.
+6. Balances are always derived from postings; no stored counter exists. A balance shown as current counts entries dated up to today; later ones are listed apart until their day.
 7. Foreign keys use RESTRICT. Accounts and categories are archived, not deleted.
 8. Opening balances and adjustments post against equity: never income, spending or cash flow.
 9. Transfers between own liquid accounts net to zero in consolidated cash flow. Fees are spending.

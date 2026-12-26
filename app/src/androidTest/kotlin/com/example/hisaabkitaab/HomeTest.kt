@@ -24,7 +24,7 @@ class HomeTest : ScreenTest() {
     private fun combined(minor: String) = wait(minor)
 
     @Test fun typingSavingAndUndoing() {
-        combined("100,000"); quick("Income", "9", "000"); wait("Combined balance if you save this"); combined("109,000"); tap("Add"); gone("Combined balance if you save this"); combined("109,000"); assertTrue(scale().contains("Income Rs. 9,000"))
+        combined("100,000"); quick("Income", "9", "000"); wait("Balance after saving"); combined("109,000"); tap("Add"); gone("Balance after saving"); combined("109,000"); assertTrue(scale().contains("Income Rs. 9,000"))
         messageGone()
         quick("Expense", "4", "2", "000"); combined("67,000"); assertEquals(0, rows().count { it.amountMinor == 4_200_000L }) // Nothing is recorded by typing.
         shell("input keyevent 4"); combined("109,000"); assertTrue(scale().contains("personal spending Rs. 0")) // Cancelled: exactly as it was
@@ -36,7 +36,7 @@ class HomeTest : ScreenTest() {
         quick("Income", "9", "000"); tap("Add"); combined("109,000"); listOf("ahead", "overspent", "Available to spend", "Per day", "See calculation", "until ").forEach { t -> assertTrue(t, shown().none { it.contains(t, true) }); assertFalse(scale().contains(t, true)) }
     }
     @Test fun anEmptyAmountIsRefusedAndBackDropsIt() {
-        quick("Expense"); tap("Add"); wait("Enter an amount.")
+        quick("Expense"); tap("Add"); wait("Enter an amount")
         listOf("5", ".", "2", "5", "9").forEach { tap(it) }; combined("99,994.75") // A third decimal is not taken.
         icon("Delete last digit"); combined("99,994.80"); shell("input keyevent 4"); combined("100,000"); assertEquals(0, rows().count { it.type.name == "EXPENSE" })
     }
@@ -46,7 +46,7 @@ class HomeTest : ScreenTest() {
     @Test fun theAccountsAddUpToTheTotalAndLaterMoneyIsLeftOut() {
         runBlocking { val bank = services.ledger.account(services.db.ledger().balances().first().single { it.name == "Bank" }.id)!!
             services.ledger.post(EntryCommand.Expense(bank, 1_000_000, "food"), EntryDetails(LocalDate.now().plusDays(3), "Planned"), "later"); services.ledger.post(EntryCommand.Income(bank, 500_000, "income.salary"), EntryDetails(LocalDate.now(), "Pay"), "now") }
-        combined("105,000"); icon("See the accounts"); wait("Not in this total"); wait("Dated after today"); wait("−Rs. 10,000"); assertTrue(scale().contains("personal spending Rs. 0")); wait("not a live bank balance")
+        combined("105,000"); icon("Account breakdown"); wait("Not in this total"); wait("Dated after today"); wait("−Rs. 10,000"); assertTrue(scale().contains("personal spending Rs. 0")); wait("not a live bank feed")
     }
     @Test fun aSideListsWhatIsOnItAndEditsKeepTheRest() {
         runBlocking {
@@ -61,7 +61,7 @@ class HomeTest : ScreenTest() {
         row("Groceries"); row("Bread"); tap("Edit amount"); wait("Edit Bread"); repeat(3) { icon("Delete last digit") }; listOf("8", "0", "0").forEach { tap(it) }; combined("103,300"); tap("Save"); gone("Edit Bread"); combined("103,300")
         val bread = rows().single { it.title == "Bread" }; assertEquals(80_000L, bread.amountMinor); assertEquals("from the corner", bread.notes); assertEquals("Groceries", bread.categoryName)
         reveal("Bread"); row("Bread"); tap("Reverse"); wait("Reverse this transaction?"); ui.onAllNodes(hasText("Reverse") and hasClickAction() and hasAnyAncestor(isDialog())).onLast().press(); gone("Bread"); assertEquals(1, rows().count { it.type.name == "EXPENSE" })
-        ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0); tap("Personal spending"); row("Groceries"); row("Groceries"); tap("Account"); row("Bank"); messageGone()
+        ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0); tap("Personal spending"); row("Groceries"); row("Groceries"); tap("Account"); row("Bank")
     }
     @Test fun hiddenAmountsStayHidden() {
         quick("Income", "9", "000"); tap("Add"); combined("109,000"); messageGone(); icon("Hide amounts"); gone("109,000")

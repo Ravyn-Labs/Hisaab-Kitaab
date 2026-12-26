@@ -91,7 +91,8 @@ interface LedgerDao {
     @Query("""SELECT en.id AS id, en.createdAt AS createdAt, en.title AS title, en.epochDay AS epochDay,
           SUM(CASE WHEN a.kind = 'INCOME' THEN -p.signedMinor ELSE 0 END) AS income,
           SUM(CASE WHEN a.kind = 'EXPENSE' THEN p.signedMinor ELSE 0 END) AS spending,
-          MAX(CASE WHEN a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') THEN a.id END) AS accountId,
+          (SELECT q.accountId FROM posting q JOIN account b ON b.id = q.accountId JOIN entry y ON y.id = q.entryId WHERE q.entryId = en.id AND b.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
+            ORDER BY CASE WHEN y.type IN ('INCOME','REFUND') THEN -q.signedMinor ELSE q.signedMinor END LIMIT 1) AS accountId,
           MAX(p.categoryId) AS categoryId
         FROM entry en JOIN posting p ON p.entryId = en.id JOIN account a ON a.id = p.accountId
         WHERE en.epochDay >= :start AND en.epochDay < :end

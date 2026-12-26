@@ -33,6 +33,14 @@ data class ActivityFilter(
     val extraCount get() = listOf(accountId, categoryId, from ?: to, min ?: max).count { it != null }
 }
 
+/** What Insights is narrowed to. Without dates it follows the month. */
+data class InsightQuery(val accountId: String? = null, val from: Long? = null, val to: Long? = null)
+data class Insight(val window: com.example.hisaabkitaab.domain.insight.Window, val now: List<EntryWeight>, val before: List<EntryWeight>) {
+    val income = now.sumOf { it.income }; val spending = now.sumOf { it.spending }
+    val categories = now.filter { it.categoryId != null && it.spending != 0L }.groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.spending } }
+    val categoriesBefore = before.filter { it.categoryId != null && it.spending != 0L }.groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.spending } }
+}
+
 data class Overview(
     val period: Period, val accounts: List<AccountBalance>, val totals: PeriodTotals,
     val categories: List<CategoryTotal>, val recent: List<ActivityRow>,
@@ -160,6 +168,14 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
 
     val reconciliations: StateFlow<Map<String, ReconciliationState>> = services.db.manage().latest().map { l -> l.associateBy { it.accountId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val insightQuery = MutableStateFlow(InsightQuery())
+    val insight: StateFlow<Insight?> = combine(period, today, insightQuery) { p, now, q ->
+        val custom = q.from != null && q.to != null
+        q to com.example.hisaabkitaab.domain.insight.InsightMath.window(if (custom) LocalDate.ofEpochDay(q.from!!) else p.start, if (custom) LocalDate.ofEpochDay(q.to!! + 1) else p.endExclusive, now, custom)
+    }.flatMapLatest { (q, w) ->
+        fun List<EntryWeight>.mine() = if (q.accountId == null) this else filter { it.accountId == q.accountId }
+        combine(dao.weights(w.start.toEpochDay(), w.endExclusive.toEpochDay()), dao.weights(w.beforeStart.toEpochDay(), w.beforeEnd.toEpochDay())) { a, b -> Insight(w, a.mine(), b.mine()) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lastPaidFrom: StateFlow<String?> = dao.lastAccount(EntryType.EXPENSE).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val lastPaidInto: StateFlow<String?> = dao.lastAccount(EntryType.INCOME).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val categoryUse: StateFlow<Map<String, Long>> = dao.categoryUse().map { l -> l.associate { it.id to it.at } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())

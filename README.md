@@ -41,11 +41,11 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Funds: set aside your own money, spend or refund through a fund, move between funds; hold money for someone else without it counting as income or spending.
 - Events that group spending for a trip or occasion, with your own spending, what you paid and what others owe.
 - Monthly review: comparison with the month before, a checklist, and closing that notices later changes.
-- Home screen widgets (quick add, daily budget with amounts hidden until allowed) and launcher shortcuts.
+- Home screen widgets (quick add, combined balance with amounts hidden until allowed) and launcher shortcuts.
 - Rules that remember a category, account, fund or title for a shop or account number. They fill in forms, alerts and blank import rows, say why, and can be applied to past transactions with a preview and undo.
 - Regular bills and income: due dates, optional reminders, matching to alerts or recorded payments, skipping, and suggestions from history. Nothing is posted until confirmed.
 - Insights: income and spending for six months, each category's share, and cash in and out.
-- Available to spend and a per-day figure, with the full calculation shown.
+- One combined balance with the accounts behind it. Available to spend and a per-day figure are in Insights, Reports, with the full calculation shown.
 - Activity: search, and filters by type, account, category, date and amount.
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
 - Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
