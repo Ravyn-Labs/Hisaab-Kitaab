@@ -52,7 +52,6 @@ fun RecurringScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categor
     val items = all.filter { it.status != RecurringStatus.IGNORED }
     SubScreen(stringResource(R.string.regular), back, snack) { inner ->
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text(stringResource(R.string.regular_help)) }
             item { Button({ editing = null to null }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_regular)) } }
             if (shown.isNotEmpty()) item { SectionTitle(stringResource(R.string.coming_up)) }
             items(shown, key = { "${it.item.id}${it.dueDay}" }) { d -> DueRow(d) { acting = d } }

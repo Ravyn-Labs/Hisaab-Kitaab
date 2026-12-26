@@ -34,9 +34,10 @@ fun BreakdownSheet(vm: LedgerViewModel, o: Overview, onAccount: (String) -> Unit
             Spacer(Modifier.height(12.dp))
             // An archived account with money in it still counts, so it is shown rather than leaving the sum unexplained.
             o.accounts.filter { it.kind.isLiquid && (!it.archived || it.balanceMinor != 0L) }.forEach { a ->
-                Row(Modifier.fillMaxWidth().clickableRow { onAccount(a.id) }.heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickableRow { onAccount(a.id) }.heightIn(min = 56.dp).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    InstitutionIcon(a.name, a.kind)
                     Column(Modifier.weight(1f)) { Text(a.name, style = MaterialTheme.typography.titleMedium)
-                        Text(if (!a.known) stringResource(R.string.balance_not_set) else reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodyMedium, color = if (needsCheck(a, checks[a.id])) MaterialTheme.colorScheme.error else soft) }
+                        if (a.known) Text(reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodyMedium, color = if (needsCheck(a, checks[a.id])) MaterialTheme.colorScheme.error else soft) }
                     Text(if (a.known) money(a.balanceMinor) else stringResource(R.string.not_known), style = MaterialTheme.typography.titleMedium.merge(Tabular))
                 }
             }

@@ -36,7 +36,6 @@ fun RulesScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categories:
     var nothing by remember { mutableStateOf(false) }
     SubScreen(stringResource(R.string.rules), back, snack) { inner ->
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text(stringResource(R.string.rules_help)) }
             if (undo.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(pluralStringResource(R.plurals.rule_changed, undo.size, undo.size), Modifier.weight(1f)); TextButton({ vm.undoRule() }) { Text(stringResource(R.string.undo)) } } } }
             item { Button({ editing = true to null }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_rule)) } }

@@ -49,9 +49,9 @@ fun LockScreen(unlock: () -> Unit) = Surface(Modifier.fillMaxSize()) {
 }
 
 @Composable
-internal fun SettingRow(title: Int, help: Int, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) = ListItem(
+internal fun SettingRow(title: Int, help: Int?, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) = ListItem(
     { Text(stringResource(title)) }, Modifier.then(if (enabled) Modifier.clickableRow(onClick) else Modifier),
-    supportingContent = { Text(stringResource(help)) }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
+    supportingContent = help?.let { { Text(stringResource(it)) } }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,12 +99,12 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
                 Picker(stringResource(R.string.month_starts), (1..28).toList(), startDay, { it.toString() }, false) { prefs.setStartDay(it) }
             }
             val hidden by prefs.hideAmounts.collectAsStateWithLifecycle()
-            SettingRow(R.string.hide_amounts, R.string.hide_amounts_help, trailing = { Switch(hidden, null) }) { prefs.setHideAmounts(!hidden) }
+            SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }) { prefs.setHideAmounts(!hidden) }
             val widget by prefs.widgetAmounts.collectAsStateWithLifecycle()
             SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }) { prefs.setWidgetAmounts(!widget) }
-            SettingRow(R.string.categories, R.string.categories_help, onClick = onCategories)
-            SettingRow(R.string.regular, R.string.regular_help, onClick = onRegular)
-            SettingRow(R.string.rules, R.string.rules_help, onClick = onRules)
+            SettingRow(R.string.categories, null, onClick = onCategories)
+            SettingRow(R.string.regular, null, onClick = onRegular)
+            SettingRow(R.string.rules, null, onClick = onRules)
             Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.privacy)) }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
@@ -121,8 +121,8 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.last_backup, shortDate(Instant.ofEpochMilli(lastBackup).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.bodyMedium)
                 Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
-            SettingRow(R.string.restore, R.string.restore_help, !busy) { protect { passphraseFor = false } }
-            SettingRow(R.string.delete_all, R.string.delete_help, !busy) { protect { deleting = true } }
+            SettingRow(R.string.restore, null, !busy) { protect { passphraseFor = false } }
+            SettingRow(R.string.delete_all, null, !busy) { protect { deleting = true } }
         }
     }
     passphraseFor?.let { create ->
@@ -193,7 +193,6 @@ private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountB
             val none = stringResource(R.string.not_used)
             val columns = file.header.indices.toList()
             val name: @Composable (Int?) -> String = { i -> if (i == null) none else file.header[i].ifBlank { "${i + 1}" } }
-            Text(stringResource(R.string.columns_help), style = MaterialTheme.typography.bodySmall)
             Picker(stringResource(R.string.amount), columns, amountCol, { name(it) }, amountCol == null) { amountCol = it }
             Picker(stringResource(R.string.date), columns, dateCol, { name(it) }, dateCol == null) { dateCol = it }
             Picker(stringResource(R.string.column_title), listOf<Int?>(null) + columns, titleCol, name, false) { titleCol = it }

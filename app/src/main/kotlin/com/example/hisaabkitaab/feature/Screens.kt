@@ -44,8 +44,16 @@ val LocalHideAmounts = staticCompositionLocalOf { false }
 val Tabular = TextStyle(fontFeatureSettings = "tnum")
 private val Edges = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
 
-@Composable fun SectionTitle(text: String) =
-    Text(text, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+/** A heading, with its explanation behind an icon for whoever wants it. */
+@Composable fun SectionTitle(text: String, info: Int? = null) = Row(Modifier.fillMaxWidth().heightIn(min = if (info != null) 48.dp else 0.dp).padding(top = if (info != null) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    if (info != null) Info(text, info)
+}
+@Composable fun Info(about: String, text: Int) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    IconButton({ open = true }) { Icon(Icons.Outlined.Info, stringResource(R.string.about, about), Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (open) AlertDialog({ open = false }, { TextButton({ open = false }) { Text(stringResource(R.string.close)) } }, title = { Text(about) }, text = { Text(stringResource(text)) })
+}
 
 @Composable fun Empty(text: String, action: String? = null, onClick: () -> Unit = {}) =
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
@@ -165,6 +173,22 @@ fun ActivityScreen(vm: LedgerViewModel, rows: List<ActivityRow>?, accounts: List
     if (filtering) FilterDialog(f, accounts, categories, { filtering = false }) { vm.filter.value = it }
 }
 
+/** One account on one line. A second line appears only when something needs doing. */
+@Composable
+fun AccountRow(a: AccountBalance, check: ReconciliationState?, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickableRow(onClick).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    val card = a.kind == AccountKind.CREDIT_CARD
+    InstitutionIcon(a.name, a.kind)
+    Column(Modifier.weight(1f)) {
+        Text(a.name, style = MaterialTheme.typography.titleMedium)
+        if (a.known && check?.stale == true) Text(stringResource(R.string.needs_check), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        if (!a.known && !card) Text(stringResource(R.string.add_balance), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        else Text(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor), style = MaterialTheme.typography.titleMedium.merge(Tabular))
+        if (card && a.balanceMinor != 0L) Text(stringResource(if (a.balanceMinor > 0) R.string.prepaid else R.string.owed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 fun WalletsScreen(vm: LedgerViewModel, plan: PlanView?, onBroker: (String) -> Unit, o: Overview?, checks: Map<String, ReconciliationState>, people: List<PersonBalance>, onPerson: (String) -> Unit, funds: List<FundBalance>, onFund: (String) -> Unit, onAddFund: () -> Unit, onOpen: (String) -> Unit, onAddAccount: () -> Unit) {
     val brokers by vm.brokers.collectAsStateWithLifecycle(); val values by vm.brokerValues.collectAsStateWithLifecycle()
@@ -175,31 +199,16 @@ fun WalletsScreen(vm: LedgerViewModel, plan: PlanView?, onBroker: (String) -> Un
         val (liquid, cards) = o.accounts.filter { !it.archived }.partition { it.kind.isLiquid }
         if (liquid.isEmpty() && cards.isEmpty()) item { Empty(stringResource(R.string.no_accounts)) }
         listOf(R.string.liquid_accounts to liquid, R.string.credit_cards to cards, R.string.archived to o.accounts.filter { it.archived }).forEach { (title, list) ->
-            if (list.isNotEmpty()) item { SectionTitle(stringResource(title)) }
-            items(list, key = { it.id }) { a ->
-                Panel(Modifier.clickableRow { onOpen(a.id) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(a.name, style = MaterialTheme.typography.titleMedium)
-                            Text(kindLabel(a.kind), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        val card = a.kind == AccountKind.CREDIT_CARD
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor), style = MaterialTheme.typography.titleMedium.merge(Tabular))
-                            if (card) Text(stringResource(if (a.balanceMinor > 0) R.string.prepaid else R.string.owed), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
+            if (list.isNotEmpty()) item { if (list === liquid) Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) { val bold = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold); Text(stringResource(title), Modifier.semantics { heading() }, style = bold); Text(money(o.liquid), style = bold.merge(Tabular)) } else SectionTitle(stringResource(title)) }
+            if (list.isNotEmpty()) item { Column(Modifier.fillMaxWidth().clip(CardDefaults.shape).background(MaterialTheme.colorScheme.surfaceContainerLowest)) { list.forEach { a -> AccountRow(a, checks[a.id]) { onOpen(a.id) } } } }
         }
         if (brokers.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.brokers)) }
             items(brokers, key = { "k" + it.id }) { b -> BrokerRow(b, values.firstOrNull { it.accountId == b.id }) { onBroker(b.id) } }
             if (plan != null) item { FlatRow({ investing = true }, { Text(stringResource(R.string.free_to_invest)) }, supporting = { Text(stringResource(R.string.see_calculation)) }, trailing = { Text(money(com.example.hisaabkitaab.domain.budget.InvestPlanner.plan(plan.inputs, plan.payables).free), style = MaterialTheme.typography.titleMedium.merge(Tabular)) }) }
         }
-        item { OutlinedButton(onAddAccount, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } }
-        item { SectionTitle(stringResource(R.string.funds)); Text(stringResource(R.string.funds_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { TextButton(onAddAccount) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } }
+        item { SectionTitle(stringResource(R.string.funds), R.string.funds_note) }
         items(funds, key = { "f" + it.id }) { f -> FundRow(f) { onFund(f.id) } }
         item { TextButton(onAddFund) { Text(stringResource(R.string.add_fund)) } }
         if (people.isNotEmpty()) {
@@ -244,7 +253,7 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
                 LinearProgressIndicator({ share.toFloat() }, Modifier.fillMaxWidth().height(8.dp), drawStopIndicator = {})
             }
         }
-        item { SectionTitle(stringResource(R.string.events)); Text(stringResource(R.string.events_help), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { SectionTitle(stringResource(R.string.events), R.string.events_help) }
         items(events, key = { "e" + it.id }) { e -> EventRow(e) { onEvent(e.id) } }
         item { FilledTonalButton(onAddEvent) { Text(stringResource(R.string.add_event)) } }
     }

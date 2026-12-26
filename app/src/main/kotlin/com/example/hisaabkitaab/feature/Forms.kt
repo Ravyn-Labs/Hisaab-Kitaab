@@ -242,6 +242,7 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
     var name by rememberSaveable { mutableStateOf(if (existing.any { it.equals(cash, true) }) "" else cash) }
     val taken = existing.any { it.equals(name.trim(), true) }
     var opening by rememberSaveable { mutableStateOf("") }
+    var known by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -252,9 +253,9 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
         // What the bank already said is quicker and surer than typing it.
         detected.take(3).forEach { r -> FilledTonalButton({ using = r }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.use_detected, stringResource(balanceName(r.draft.balanceType), money(r.draft.balanceMinor!!)) + (r.draft.accountHint?.let { " ••$it" } ?: ""))) } }
-        if (detected.isNotEmpty()) Text(stringResource(R.string.detected_help), style = MaterialTheme.typography.bodySmall)
         if (onImport != null) OutlinedButton(onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.import_statement)) }
-        Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount && it != AccountKind.TRANSIT }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
+        InstitutionChips(emptySet()) { i -> name = i?.name?.let { n -> freeName(n, existing) } ?: ""; kind = i?.kind ?: AccountKind.BANK; known = i != null }
+        if (!known) Picker(stringResource(R.string.account_type), AccountKind.entries.filter { it.isUserAccount && it != AccountKind.TRANSIT }, kind, { kindLabel(it) }, false) { if (name == cash) name = ""; kind = it }
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
             isError = tried && name.isBlank() || taken && !saving, supportingText = if (taken && !saving) ({ Text(stringResource(R.string.name_taken)) }) else if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
         val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }

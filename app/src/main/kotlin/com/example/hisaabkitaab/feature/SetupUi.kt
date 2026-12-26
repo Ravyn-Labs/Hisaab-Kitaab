@@ -7,11 +7,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -66,7 +75,7 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (step > 0 || statement != null) IconButton({ if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
                 Text(stringResource(R.string.setup_step, step + 1, 3), Modifier.weight(1f).padding(start = if (step == 0) 16.dp else 0.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (step > 0 && statement == null) TextButton({ if (step == 1) prefs.setSetupStep(2) else done() }) { Text(stringResource(R.string.skip)) }
+                if (step == 1 && statement == null) TextButton({ prefs.setSetupStep(2) }) { Text(stringResource(R.string.skip)) }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = statement
@@ -83,13 +92,13 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
 }
 
 @Composable
-private fun ColumnScope.Welcome(start: () -> Unit, restore: () -> Unit) = Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(16.dp)) {
+private fun ColumnScope.Welcome(start: () -> Unit, restore: () -> Unit) = Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp)) {
     Spacer(Modifier.weight(1f).heightIn(min = 40.dp))
     Text(stringResource(R.string.welcome_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-    Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(16.dp))
     Button(start, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.start_fresh)) }
-    OutlinedButton(restore, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.restore)) }
+    TextButton(restore, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.restore)) }
 }
 
 @Composable
@@ -99,69 +108,97 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
     val today = LocalDate.now().toEpochDay()
     val list = rememberSaveable(saver = AccountsSaver) { mutableStateListOf() }
     val key = rememberSaveable { UUID.randomUUID().toString() }
+    var open by rememberSaveable { mutableIntStateOf(-1) } // One at a time, so the list stays a list.
+    var details by rememberSaveable { mutableStateOf(false) }
     var using by remember { mutableStateOf<ReportedBalance?>(null) }
     var saving by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<Int?>(null) }
-    val cash = stringResource(R.string.kind_cash)
-    // A second account at the same place gets a number, so two are never mixed up.
-    fun free(name: String): String { val used = (existing.map { it.name } + list.map { it.name }).map { it.trim().lowercase() }; return if (name.lowercase() !in used) name else (2..99).map { "$name $it" }.first { it.lowercase() !in used } }
     fun taken(i: Int) = list[i].name.trim().lowercase().let { n -> existing.any { it.name.trim().lowercase() == n } || list.withIndex().any { (k, a) -> k < i && a.name.trim().lowercase() == n } }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.my_accounts), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.my_accounts_body))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            listOf(cash to AccountKind.CASH, "Meezan Bank" to AccountKind.BANK, "JazzCash" to AccountKind.DIGITAL_WALLET, "Easypaisa" to AccountKind.DIGITAL_WALLET, "SadaPay" to AccountKind.DIGITAL_WALLET).forEach { (n, k) ->
-                FilterChip(list.any { it.name == n }, { list.add(0, SetupAccount(free(n), k, "", today)) }, { Text(n) }, Modifier.heightIn(min = 48.dp)) }
-            FilterChip(false, { list.add(0, SetupAccount("", AccountKind.BANK, "", today)) }, { Text(stringResource(R.string.other_bank)) }, Modifier.heightIn(min = 48.dp))
-        }
-        if (existing.isNotEmpty()) Text(pluralStringResource(R.plurals.accounts_ready, existing.size, existing.size), color = MaterialTheme.colorScheme.secondary)
-        list.forEachIndexed { i, a -> key(i, list.size) { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(14.dp), Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                OutlinedTextField(a.name, { list[i] = list[i].copy(name = it.take(60)) }, Modifier.weight(1f), label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken(i), supportingText = if (taken(i)) ({ Text(stringResource(R.string.name_taken)) }) else null)
-                IconButton({ list.removeAt(i) }) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_named, a.name)) }
+        InstitutionChips(list.map { it.name }.toSet()) { i -> list += SetupAccount(i?.let { x -> freeName(x.name, existing.map { it.name } + list.map { it.name }) } ?: "", i?.kind ?: AccountKind.BANK, "", today); open = list.lastIndex; details = i == null }
+        if (existing.isNotEmpty() || list.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).animateContentSize()) {
+            existing.forEach { a -> SetupRow(a.name, a.kind, if (a.known) money(a.balanceMinor) else null, null) { } }
+            list.forEachIndexed { i, a ->
+                val on = open == i
+                SetupRow(a.name.ifBlank { stringResource(R.string.other_bank) }, a.kind, minor(a)?.let { money(Math.abs(it)) }, on) { open = if (on) -1 else i; details = false }
+                if (on) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
+                    val focus = remember { FocusRequester() }
+                    if (details) {
+                        OutlinedTextField(a.name, { list[i] = list[i].copy(name = it.take(60)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken(i), supportingText = if (taken(i)) ({ Text(stringResource(R.string.name_taken)) }) else null)
+                        if (a.kind != AccountKind.CASH) Picker(stringResource(R.string.account_type), listOf(AccountKind.BANK, AccountKind.DIGITAL_WALLET, AccountKind.CREDIT_CARD), a.kind, { kindLabel(it) }, false) { list[i] = list[i].copy(kind = it) }
+                    }
+                    OutlinedTextField(a.balance, { list[i] = list[i].copy(balance = it.take(24)) }, Modifier.fillMaxWidth().focusRequester(focus), prefix = { Text("Rs. ") }, singleLine = true, isError = wrong(a), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { open = -1 },
+                        label = { Text(stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)) }, supportingText = { Text(stringResource(if (wrong(a)) R.string.err_amount_invalid_zero else R.string.balance_unknown_help)) })
+                    LaunchedEffect(i) { if (!details) focus.requestFocus() }
+                    if (details && a.balance.isNotBlank()) DateButton(stringResource(R.string.balance_on, dayLabel(a.day)), a.day, today) { list[i] = list[i].copy(day = it) }
+                    Row { if (!details) TextButton({ details = true }) { Text(stringResource(R.string.details_label)) }; TextButton({ open = -1; list.removeAt(i) }) { Text(stringResource(R.string.remove)) } }
+                }
             }
-            if (a.kind != AccountKind.CASH) Picker(stringResource(R.string.account_type), listOf(AccountKind.BANK, AccountKind.DIGITAL_WALLET, AccountKind.CREDIT_CARD), a.kind, { kindLabel(it) }, false) { list[i] = list[i].copy(kind = it) }
-            OutlinedTextField(a.balance, { list[i] = list[i].copy(balance = it.take(24)) }, Modifier.fillMaxWidth(), prefix = { Text("Rs. ") }, singleLine = true, isError = wrong(a), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                label = { Text(stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)) }, supportingText = { Text(stringResource(if (wrong(a)) R.string.err_amount_invalid_zero else R.string.balance_unknown_help)) })
-            if (a.balance.isNotBlank()) DateButton(stringResource(R.string.balance_on, dayLabel(a.day)), a.day, today) { list[i] = list[i].copy(day = it) }
-        } } }
+        }
         detected.take(3).forEach { r -> FilledTonalButton({ using = r }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.use_detected, stringResource(balanceName(r.draft.balanceType), money(r.draft.balanceMinor!!)) + (r.draft.accountHint?.let { " ••$it" } ?: ""))) } }
         TextButton(onStatement) { Text(stringResource(R.string.import_statement)) }
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(8.dp))
     }
     // Worked out the same way as on Home, before anything is saved.
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 20.dp, vertical = 12.dp)) {
         val holdings = existing.map { Holding(it.kind, it.balanceMinor) } + list.mapNotNull { a -> minor(a)?.let { Holding(a.kind, it) } }
         LabelledAmount(stringResource(R.string.combined_balance), money(Figures.combined(holdings)), MaterialTheme.typography.titleMedium)
         val unknown = list.count { it.balance.isBlank() } + existing.count { !it.known }
         if (unknown > 0) Text(pluralStringResource(R.plurals.balances_unknown, unknown, unknown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button({ if (list.isEmpty()) next() else { saving = true; error = null
             vm.createAccounts(list.map { NewAccount(it.name.trim(), it.kind, minor(it), LocalDate.ofEpochDay(if (it.balance.isBlank()) today else it.day)) }, key) { r -> saving = false; if (r is CommandResult.Success) { list.clear(); next() } else error = failure(r) } } },
-            Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !saving && list.indices.all { list[it].name.isNotBlank() && !taken(it) && !wrong(list[it]) } && (list.isNotEmpty() || existing.isNotEmpty())) {
-            Text(if (list.isEmpty()) stringResource(R.string.continue_label) else pluralStringResource(R.plurals.save_accounts, list.size, list.size)) }
+            Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp), enabled = !saving && list.indices.all { list[it].name.isNotBlank() && !taken(it) && !wrong(list[it]) } && (list.isNotEmpty() || existing.isNotEmpty())) { Text(stringResource(R.string.continue_label)) }
     }
     using?.let { r -> ReportedBalanceDialog(vm, r, existing, drafts.orEmpty(), { _, _ -> }) { using = null } }
 }
 
+/** [balance] is null while it is not known, which never looks like zero. [open] is null for one that is already saved. */
+@Composable
+private fun SetupRow(name: String, kind: AccountKind, balance: String?, open: Boolean?, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().then(if (open != null) Modifier.clickableRow(onClick) else Modifier).heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        InstitutionIcon(name, kind)
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(balance ?: stringResource(R.string.add_balance), style = MaterialTheme.typography.titleMedium.merge(Tabular), color = if (balance == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        if (open != null) Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
 @Composable
 private fun ColumnScope.CaptureStep(capture: CaptureSettings, done: () -> Unit) {
-    var tried by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.auto_capture), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(if (BuildConfig.CAPTURE) R.string.auto_capture_on else R.string.auto_capture_share))
-            Text(stringResource(R.string.auto_capture_promise))
-            // Read by the same parser as a real alert, and then thrown away.
-            OutlinedButton({ tried = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.try_example)) }
-            if (tried) { val text = stringResource(R.string.example_alert); val o = remember(text) { (AlertParser.parse(text) as? ParseResult.Candidate)?.observation }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (o != null) { Text("−" + money(o.amountMinor ?: 0), style = MaterialTheme.typography.titleLarge.merge(Tabular), fontWeight = FontWeight.SemiBold); Text(listOfNotNull(o.merchant, o.accountHint?.let { "••$it" }).joinToString(", ")) }
-                    Text(stringResource(R.string.example_note), style = MaterialTheme.typography.bodyMedium)
-                } }
-        }
-        Spacer(Modifier.height(12.dp))
-        if (BuildConfig.CAPTURE) CaptureSection(capture)
+        Text(stringResource(R.string.auto_capture), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        CaptureDemo()
+        if (BuildConfig.CAPTURE) CaptureSection(capture) else Text(stringResource(R.string.auto_capture_share), Modifier.padding(horizontal = 20.dp))
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant); Text(stringResource(R.string.auto_capture_promise), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     Button(done, Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 52.dp)) { Text(stringResource(R.string.finish_setup)) }
+}
+
+/** An invented alert, read by the same parser as a real one and then thrown away. */
+@Composable
+private fun CaptureDemo() {
+    val text = stringResource(R.string.example_alert)
+    val found = remember(text) { (AlertParser.parse(text) as? ParseResult.Candidate)?.observation } ?: return
+    var step by rememberSaveable { mutableIntStateOf(0) }; var run by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(run) { if (run > 0 && step < 2) { delay(350); step = 1; delay(800); step = 2 } }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        Stage(R.string.demo_alert, true, false) {
+            Text("Meezan Bank", fontWeight = FontWeight.SemiBold); Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Stage(R.string.demo_found, step >= 1, false) { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Column { Text(found.merchant.orEmpty(), fontWeight = FontWeight.SemiBold); Text("Meezan Bank ••${found.accountHint}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text("−" + money(found.amountMinor ?: 0), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold) } }
+        Stage(R.string.demo_ready, step >= 2, true) { }
+        FilledTonalButton({ step = 0; run++ }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(if (step == 2) R.string.replay_demo else R.string.try_example)) }
+    }
+}
+
+@Composable
+private fun Stage(label: Int, reached: Boolean, last: Boolean, content: @Composable ColumnScope.() -> Unit) = Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+    val ink by animateColorAsState(if (reached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, label = "stage")
+    Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(if (last && reached) Icons.Outlined.CheckCircle else Icons.Outlined.Circle, null, Modifier.size(18.dp), ink); if (!last) Box(Modifier.width(2.dp).weight(1f).background(ink)) }
+    Column(Modifier.weight(1f).padding(bottom = if (last) 4.dp else 14.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, fontWeight = if (last && reached) FontWeight.SemiBold else FontWeight.Medium, color = if (last && reached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        AnimatedVisibility(reached, enter = fadeIn(tween(220)) + expandVertically(tween(220))) { Column(Modifier.padding(top = 4.dp), content = content) }
+    }
 }

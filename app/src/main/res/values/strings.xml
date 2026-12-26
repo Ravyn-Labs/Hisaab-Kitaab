@@ -28,10 +28,10 @@
     <string name="card_owed">%1$s owed on cards</string>
     <string name="personal_spending">Personal spending</string>
     <string name="recent_activity">Recent activity</string>
-    <string name="no_accounts">Add an account to start recording your money.</string>
-    <string name="no_activity">No transactions yet.</string>
-    <string name="no_match">No matching transactions.</string>
-    <string name="no_spending">No spending recorded in this period.</string>
+    <string name="no_accounts">No accounts</string>
+    <string name="no_activity">No transactions</string>
+    <string name="no_match">No results</string>
+    <string name="no_spending">No spending in this period</string>
     <string name="add_account">Add account</string>
     <string name="add_transaction">Add transaction</string>
     <string name="search">Search</string>
@@ -41,7 +41,7 @@
     <string name="prepaid">Prepaid</string>
     <string name="cash_in">Cash in</string>
     <string name="cash_out">Cash out</string>
-    <string name="cashflow_note">Moving money between your own accounts is not counted. Card purchases count as spending now and as cash out when you pay the bill.</string>
+    <string name="cashflow_note">Transfers between your accounts are excluded. Card purchases count as spending when made, and as cash out when the bill is paid.</string>
     <string name="spending_by_category">Spending by category</string>
     <string name="amount">Amount</string>
     <string name="paid_from">Paid from</string>
@@ -53,26 +53,26 @@
     <string name="date_value">Date: %1$s</string>
     <string name="account_type">Type</string>
     <string name="account_name">Name</string>
-    <string name="balance_now">Balance now</string>
-    <string name="amount_owed_now">Amount owed now</string>
-    <string name="opening_help">Optional. This is your own figure; no bank is connected.</string>
+    <string name="balance_now">Current balance</string>
+    <string name="amount_owed_now">Current amount owed</string>
+    <string name="opening_help">Optional</string>
     <string name="saved">Saved</string>
     <string name="reversed">Transaction reversed</string>
     <string name="reverse">Reverse</string>
-    <string name="reverse_help">Reversing removes this from balances and totals. The original stays in the audit history.</string>
+    <string name="reverse_help">Removes it from balances and totals. The original stays in history.</string>
     <string name="try_again">Try again</string>
-    <string name="err_amount_empty">Enter an amount.</string>
-    <string name="err_amount_precise">Use at most two decimal places.</string>
-    <string name="err_amount_large">That amount is too large.</string>
-    <string name="err_amount_invalid">Enter a valid amount above zero.</string>
-    <string name="err_amount_negative">Enter the amount without a minus sign. Expense, Income or Transfer already says which way the money went.</string>
+    <string name="err_amount_empty">Enter an amount</string>
+    <string name="err_amount_precise">Maximum two decimals</string>
+    <string name="err_amount_large">Amount too large</string>
+    <string name="err_amount_invalid">Enter an amount above zero</string>
+    <string name="err_amount_negative">Enter the amount without a minus sign.</string>
     <string name="trend_title">Month by month</string>
     <string name="keep_editing">Keep editing</string>
     <string name="discard">Discard</string>
     <string name="discard_title">Discard this entry?</string>
-    <string name="discard_body">What you typed has not been saved.</string>
-    <string name="more_than_held">%1$s has only %2$s recorded, so this takes it below zero.</string>
-    <string name="before_opening">You entered the balance of %1$s on %2$s. If that balance already took this into account, adding it now counts it twice.</string>
+    <string name="discard_body">Your changes will be lost.</string>
+    <string name="more_than_held">%1$s has only %2$s recorded.</string>
+    <string name="before_opening">%1$s was opened with a balance on %2$s. If it already included this, it will be counted twice.</string>
     <string name="activity_in">Transactions in %1$s</string>
     <string name="see_all">See all</string>
     <string name="clear_search">Clear search</string>
@@ -82,24 +82,24 @@
     <string name="per_day_budget">The daily figure is held down by your overall budget.</string>
     <string name="err_range">The maximum is below the minimum.</string>
     <string name="err_dates">The end date is before the start date.</string>
-    <string name="future_date">This date is in the future. It joins your balance on that day.</string>
-    <string name="opening_help_bank">Optional. Use a minus sign if the account is overdrawn. This is your own figure; no bank is connected.</string>
-    <string name="err_choose">Choose one.</string>
+    <string name="future_date">Counts from that date.</string>
+    <string name="opening_help_bank">Optional. Use − if overdrawn.</string>
+    <string name="err_choose">Required</string>
     <string name="err_name">Enter a name.</string>
     <string name="err_same_account">Choose two different accounts.</string>
     <string name="err_account_kind">That account type can\'t be used here.</string>
     <string name="err_archived">That account is archived.</string>
-    <string name="err_save">Couldn\'t save. Nothing was changed.</string>
-    <string name="err_reverse">Couldn\'t reverse. Nothing was changed.</string>
-    <string name="welcome_title">See where your money is and where it went.</string>
-    <string name="welcome_body">Your bank, wallets and cash in one place, kept on this phone with no account and no internet.</string>
+    <string name="err_save">Not saved. Try again.</string>
+    <string name="err_reverse">Not reversed. Try again.</string>
+    <string name="welcome_title">All your money in one place</string>
+    <string name="welcome_body">Offline and encrypted on this phone.</string>
     <string name="open_failed_title">Can\'t open your records</string>
     <string name="open_failed_body">Nothing was deleted. Check that the device has free storage, then try again.</string>
     <string name="key_unavailable">The key that unlocks your records is not available on this device. Nothing was deleted.</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="budgets">Budgets</string>
-    <string name="no_budgets">Set a budget for the categories you want to track.</string>
+    <string name="no_budgets">No budgets</string>
     <string name="set_budget">Set a budget</string>
     <string name="budget_for">Budget for</string>
     <string name="overall_spending">All personal spending</string>
@@ -109,33 +109,32 @@
     <string name="budget_progress">%1$s of %2$s</string>
     <string name="budget_left">%1$s left</string>
     <string name="budget_over">%1$s over your chosen budget</string>
-    <string name="budget_note">Category budgets include their subcategories. Budgets are tracked separately and never added together.</string>
+    <string name="budget_note">Includes subcategories.</string>
     <string name="privacy">Privacy</string>
     <string name="app_lock">App lock</string>
-    <string name="app_lock_help">Ask for your fingerprint, face or screen lock when you return after a minute. Also hides the app from screenshots.</string>
-    <string name="app_lock_unavailable">Set up a screen lock on this device first.</string>
+    <string name="app_lock_help">Also hides the app from screenshots</string>
+    <string name="app_lock_unavailable">Requires a screen lock on this phone</string>
     <string name="locked_title">Hisaab Kitaab is locked</string>
     <string name="unlock">Unlock</string>
     <string name="unlock_reason">Unlock your records</string>
     <string name="your_data">Your data</string>
     <string name="import_csv">Import CSV</string>
-    <string name="import_help">Bring in a bank statement, or a list of expenses or income from Notion or a spreadsheet, saved as CSV.</string>
+    <string name="import_help">Bank statement or spreadsheet</string>
     <string name="export_csv">Export CSV</string>
-    <string name="export_help">CSV files may contain sensitive financial information and are not encrypted. Choose where to save.</string>
+    <string name="export_help">Not encrypted</string>
     <string name="backup">Encrypted backup</string>
-    <string name="backup_help">Save everything to one file protected by a passphrase.</string>
+    <string name="backup_help">Encrypted file</string>
     <string name="restore">Restore backup</string>
-    <string name="restore_help">Replace the records on this device with a backup.</string>
     <string name="passphrase">Passphrase</string>
     <string name="passphrase_again">Repeat passphrase</string>
-    <string name="passphrase_note">Keep your recovery passphrase safe. Without it, the backup may be unrecoverable.</string>
+    <string name="passphrase_note">Without this passphrase, the backup cannot be opened.</string>
     <string name="err_passphrase_short">Use at least 10 characters.</string>
     <string name="err_passphrase_match">The passphrases don\'t match.</string>
     <string name="continue_label">Continue</string>
-    <string name="restore_confirm">This backup from %1$s has %2$d accounts and %3$d transactions. Restoring replaces everything currently on this device.</string>
+    <string name="restore_confirm">Backup from %1$s: %2$d accounts, %3$d transactions. This replaces everything on this device.</string>
     <string name="replace">Replace my records</string>
     <string name="delete_all">Delete all data</string>
-    <string name="delete_help">This deletes local financial records and settings. Files you\'ve previously exported are not affected.</string>
+    <string name="delete_help">Exported files are not affected.</string>
     <string name="delete_confirm">This can\'t be undone. Type DELETE to confirm.</string>
     <string name="msg_exported">Exported.</string>
     <string name="msg_backed_up">Backup saved.</string>
@@ -161,8 +160,8 @@
     <string name="import_preview">%1$d ready, total %2$s, %3$s to %4$s</string>
     <string name="import_invalid">%1$d skipped because the amount or date can\'t be read (row %2$s)</string>
     <string name="import_new_categories">New categories: %1$s</string>
-    <string name="import_no_category">Rows without a category go to Other.</string>
-    <string name="import_balance_note">Importing changes this account\'s balance. Check it against your real balance afterwards.</string>
+    <string name="import_no_category">Uncategorised rows go to Other.</string>
+    <string name="import_balance_note">This changes the account balance.</string>
     <string name="import_now">Import</string>
     <string name="import_done">%1$d added, %2$d already imported, %3$d skipped.</string>
     <string name="import_undo">Undo this import</string>
@@ -176,49 +175,48 @@
     <string name="credit_detected">Money received</string>
     <string name="movement_detected">Possible transaction</string>
     <string name="amount_unknown">Amount needed</string>
-    <string name="fee_noted">The alert also mentions a fee of %1$s, which is not included.</string>
-    <string name="credit_question">Is it income, a transfer, a refund or a repayment? Review lets you choose.</string>
-    <string name="why_several">The alert mentions more than one amount.</string>
-    <string name="why_unreadable">The amount was cut off or unclear.</string>
-    <string name="why_currency">The amount is not in rupees. Enter the rupee amount yourself.</string>
-    <string name="why_direction">It isn\'t clear whether money came in or went out.</string>
-    <string name="why_refund">This looks like a refund or reversal, so it may not be income.</string>
-    <string name="why_duplicate">This might be the same payment as one you already have.</string>
-    <string name="paste_alert">Paste a bank alert</string>
-    <string name="paste_help">Paste one transaction message. It is read on this device and the text is not kept.</string>
+    <string name="fee_noted">Fee %1$s, not included</string>
+    <string name="credit_question">Could be income, a transfer, a refund or a repayment.</string>
+    <string name="why_several">More than one amount</string>
+    <string name="why_unreadable">Amount unclear</string>
+    <string name="why_currency">Foreign currency. Enter the rupee amount.</string>
+    <string name="why_direction">Unclear whether money came in or went out</string>
+    <string name="why_refund">Refund or reversal. May not be income.</string>
+    <string name="why_duplicate">Possible duplicate</string>
+    <string name="paste_alert">Paste bank message</string>
+    <string name="paste_help">Read on this device. The text is not kept.</string>
     <string name="read_alert">Read</string>
     <string name="alert_seen">You already have this alert.</string>
-    <string name="alert_ignored">No completed transaction was found in that text.</string>
+    <string name="alert_ignored">No completed transaction found</string>
     <string name="channel_capture">Transactions to review</string>
     <string name="notify_title">New transaction to review</string>
     <string name="notify_text">Open Hisaab Kitaab to check it.</string>
     <string name="capture_section">Automatic capture</string>
     <string name="capture">Notification capture</string>
-    <string name="capture_off">Off. You can still add, paste or import transactions.</string>
-    <string name="capture_no_access">Waiting for notification access in Android settings.</string>
-    <string name="capture_no_apps">On, but no apps or SMS senders are chosen yet.</string>
-    <string name="capture_on">On for the apps and SMS senders you chose. Some alerts can still be missed.</string>
+    <string name="capture_off">Off</string>
+    <string name="capture_no_access">Needs notification access</string>
+    <string name="capture_no_apps">No sources selected</string>
+    <string name="capture_on">On</string>
     <string name="capture_access">Allow notification access</string>
-    <string name="capture_access_help">Opens Android settings.</string>
+    <string name="capture_access_help">Android settings</string>
     <string name="capture_apps">Choose apps</string>
-    <string name="capture_apps_help">Only these apps\' notifications are read.</string>
+    <string name="capture_apps_help">Only selected apps are read</string>
     <string name="capture_senders">Bank SMS senders</string>
-    <string name="capture_senders_help">Only SMS from these senders are read.</string>
-    <string name="capture_senders_explain">Type the sender as your SMS app shows it, such as 8001 or your bank\'s name. Use only bank senders. Messages from anyone else are ignored.\n\nAndroid can hide a bank\'s alerts while a one-time code from the same sender is still in your notifications. Clear it to see new alerts again, and paste any you missed.</string>
+    <string name="capture_senders_help">Only selected senders are read</string>
+    <string name="capture_senders_explain">Enter the sender exactly as shown in your SMS app, such as 8001.\n\nAndroid may hide bank alerts while a one-time code from the same sender is in your notifications.</string>
     <string name="capture_sender">Sender</string>
     <string name="capture_sender_known">This sender is already added.</string>
-    <string name="capture_prompts">Review prompts</string>
-    <string name="capture_prompts_help">Allow a quiet notification when something needs review. It never shows amounts.</string>
-    <string name="capture_unverified">No bank\'s alerts have been verified yet, so every detection needs your review.</string>
-    <string name="enable_settings">Enable in Settings</string>
+    <string name="capture_prompts">Review notifications</string>
+    <string name="capture_prompts_help">Amounts are never shown</string>
+    <string name="capture_unverified">Bank formats are not verified. Review every detection.</string>
+    <string name="enable_settings">Continue</string>
     <string name="not_now">Not now</string>
-    <string name="capture_disclosure">Android notification access can expose notifications from other apps. We process only alerts from the apps and SMS senders you choose, on your device, discard unrelated content, and never upload message text. Capture can miss alerts, so check your balances from time to time.</string>
+    <string name="capture_disclosure">Android notification access can expose notifications from other apps. Only the apps and SMS senders you select are processed, on this device. Message text is never stored or uploaded. Some alerts may be missed.</string>
     <plurals name="pending_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
     <string name="err_csv_empty">That file has no rows to import.</string>
     <string name="hidden_amount">Rs. ••••</string>
     <string name="show_amounts">Show amounts</string>
     <string name="hide_amounts">Hide amounts</string>
-    <string name="hide_amounts_help">Covers balances and amounts until you show them again.</string>
     <string name="filters">Filters</string>
     <string name="filters_count">Filters (%1$d)</string>
     <string name="show_more">Show more</string>
@@ -232,36 +230,35 @@
     <string name="max_amount">Maximum amount</string>
     <string name="edit">Edit</string>
     <string name="edit_transaction">Edit transaction</string>
-    <string name="updated">Updated. The earlier version is kept in the history.</string>
+    <string name="updated">Updated</string>
     <string name="fee_optional">Fee (optional)</string>
     <string name="fee_category">Fee category</string>
     <string name="fee_value">Fee: %1$s</string>
     <string name="notes">Notes</string>
     <string name="notes_optional">Notes (optional)</string>
-    <string name="reconciled_warning">You have checked this account\'s balance for a period that includes this transaction. Changing it means checking again.</string>
+    <string name="reconciled_warning">This period was already checked. Changing it means checking the balance again.</string>
     <string name="rename">Rename</string>
     <string name="archive">Archive</string>
     <string name="unarchive">Restore</string>
     <string name="archived">Archived</string>
-    <string name="archived_account">Archived. Restore it to add new transactions.</string>
-    <string name="archive_help">The account and its history are kept, but it can\'t be used for new transactions.</string>
-    <string name="archive_nonzero">This account still has %1$s recorded. It stays in your totals after archiving, but can\'t be used for new transactions.</string>
+    <string name="archived_account">Archived</string>
+    <string name="archive_help">History is kept. No new transactions.</string>
+    <string name="archive_nonzero">%1$s stays in your totals. No new transactions.</string>
     <string name="check_balance">Check balance</string>
-    <string name="never_checked">Balance not checked yet</string>
-    <string name="checked_on">Balance checked for %1$s</string>
-    <string name="check_stale">Changed since it was checked for %1$s</string>
+    <string name="never_checked">Not checked</string>
+    <string name="checked_on">Checked %1$s</string>
+    <string name="check_stale">Changed since %1$s</string>
     <string name="recorded_value">Recorded here: %1$s</string>
     <string name="actual_balance">Actual balance</string>
     <string name="actual_owed">Actual amount owed</string>
     <string name="balances_match">These match.</string>
-    <string name="actual_higher">The actual figure is %1$s higher.</string>
-    <string name="actual_lower">The actual figure is %1$s lower.</string>
-    <string name="difference_help">A transaction may be missing or wrong. Fix that first if you can.</string>
+    <string name="actual_higher">%1$s higher than recorded</string>
+    <string name="actual_lower">%1$s lower than recorded</string>
+    <string name="difference_help">Look for a missing or incorrect transaction first.</string>
     <string name="record_adjustment">Record the difference as an adjustment</string>
     <string name="reason">Reason</string>
     <string name="mark_checked">Mark as checked</string>
     <string name="categories">Categories</string>
-    <string name="categories_help">Add, rename or archive categories.</string>
     <string name="add_category">Add category</string>
     <string name="parent_category">Inside</string>
     <string name="no_parent">None (top level)</string>
@@ -274,24 +271,24 @@
     <string name="month_starts">Month starts on day</string>
     <string name="choose_columns">Choose columns</string>
     <string name="hide_columns">Hide columns</string>
-    <string name="columns_help">Pick which column in the file holds each detail.</string>
+    <string name="columns_help">Match each detail to a column.</string>
     <string name="not_used">Not used</string>
     <string name="date">Date</string>
     <string name="column_title">Title</string>
     <plurals name="times_edited"><item quantity="one">Edited %1$d time</item><item quantity="other">Edited %1$d times</item></plurals>
     <string name="split_bill">Split bill</string>
-    <string name="split_help">You paid the whole bill. Only your share counts as spending.</string>
-    <string name="refund_help">Money returned for something you bought. It lowers spending and is not income.</string>
+    <string name="split_help">Only your share counts as spending.</string>
+    <string name="refund_help">Reduces spending. Not income.</string>
     <string name="lent">Lent</string>
-    <string name="lent_help">Money you gave and expect back. It is not spending.</string>
+    <string name="lent_help">Not counted as spending.</string>
     <string name="got_back">Paid back to me</string>
-    <string name="got_back_help">Someone returned money they owed you. It is not income.</string>
+    <string name="got_back_help">Not counted as income.</string>
     <string name="borrowed">Borrowed</string>
-    <string name="borrowed_help">Money you received and must return. It is not income.</string>
+    <string name="borrowed_help">Not counted as income.</string>
     <string name="paid_back">I paid back</string>
-    <string name="paid_back_help">You returned money you owed. It is not new spending.</string>
+    <string name="paid_back_help">Not counted as spending.</string>
     <string name="paid_for_me">Someone paid for me</string>
-    <string name="paid_for_me_help">It counts as your spending now, and you owe them.</string>
+    <string name="paid_for_me_help">Counts as spending, and you owe them.</string>
     <string name="total_bill">Total bill</string>
     <string name="split_with">Split with</string>
     <string name="percent">Percent</string>
@@ -315,12 +312,12 @@
     <string name="you_owe">You owe %1$s</string>
     <string name="err_over_owed">That is more than is owed. Record any extra separately.</string>
     <string name="err_exceeds">That is more than the amount left to repay or refund.</string>
-    <string name="err_dependent">A later repayment, refund or payment from a fund depends on this. Reverse that first. Nothing was changed.</string>
+    <string name="err_dependent">Reverse the later repayment, refund or fund payment first.</string>
     <string name="settled">Settled</string>
-    <string name="not_netted">The two directions are kept separate and never cancelled against each other.</string>
+    <string name="not_netted">Both directions are tracked separately.</string>
     <string name="owed_to_you">Owed to you</string>
     <string name="you_owe_total">You owe</string>
-    <string name="owed_note">Not included in your recorded balance.</string>
+    <string name="owed_note">Not in your combined balance</string>
     <string name="people">People</string>
     <string name="people_refunds">Refunds and people</string>
     <string name="maybe_from">Is this %1$s paying you back?</string>
@@ -329,13 +326,13 @@
     <string name="refunded_so_far">Refunded so far: %1$s</string>
     <string name="add_refund">Add a refund</string>
     <string name="funds">Funds</string>
-    <string name="funds_note">Money you set aside for a purpose. Funds are not separate bank accounts.</string>
+    <string name="funds_note">Money set aside inside your accounts.</string>
     <string name="add_fund">Add a fund</string>
     <string name="edit_fund">Edit fund</string>
     <string name="fund_mine">My own money</string>
-    <string name="fund_mine_help">Set aside for something, such as fuel or fees.</string>
+    <string name="fund_mine_help">Set aside for a purpose</string>
     <string name="fund_held">Someone else\'s money</string>
-    <string name="fund_held_help">You are holding this for its owner. It never counts as your income or spending.</string>
+    <string name="fund_held_help">Not counted as your income or spending.</string>
     <string name="held_label">Held for someone else</string>
     <string name="target_optional">Target (optional)</string>
     <string name="fund_target">Target: %1$s</string>
@@ -357,8 +354,8 @@
     <string name="put_in_fund">Put into fund</string>
     <string name="pay_from_fund">Pay from fund</string>
     <string name="fund_value">Fund: %1$s</string>
-    <string name="held_in_help">This adds to the %1$s you are holding. It is not your income.</string>
-    <string name="held_out_help">This comes out of the %1$s you are holding. It is not your spending.</string>
+    <string name="held_in_help">Added to %1$s held. Not your income.</string>
+    <string name="held_out_help">Taken from %1$s held. Not your spending.</string>
     <string name="refund_to_fund">Put it back into %1$s</string>
     <string name="available_to_spend">Available to spend</string>
     <string name="per_day">Per day</string>
@@ -369,9 +366,9 @@
     <string name="plan_cards">Owed on cards</string>
     <string name="plan_owed">Owed to people</string>
     <string name="plan_extra">Extra kept back</string>
-    <string name="limited_by_budget">Your overall budget has %1$s left this month, so the daily figure uses that.</string>
-    <string name="date_expired">The date you chose has passed, so this uses the end of the month.</string>
-    <string name="plan_note">An estimate based on recorded balances and the choices below. It leaves out future income, money people owe you, and bills you haven\'t added.</string>
+    <string name="limited_by_budget">Limited by your overall budget: %1$s left</string>
+    <string name="date_expired">Date passed. Using month end.</string>
+    <string name="plan_note">Estimate from recorded balances. Excludes future income, money owed to you and bills not added.</string>
     <string name="plan_choices">Your choices</string>
     <string name="make_it_last">Make it last until %1$s</string>
     <string name="use_month_end">Use month end</string>
@@ -379,7 +376,7 @@
     <string name="extra_reserve">Extra to keep back</string>
     <plurals name="days_left"><item quantity="one">%1$d day, until %2$s</item><item quantity="other">%1$d days, until %2$s</item></plurals>
     <string name="regular">Regular bills and income</string>
-    <string name="regular_help">What you expect to pay or receive. Nothing is recorded until you confirm it.</string>
+    <string name="regular_help">Confirmed by you each time.</string>
     <string name="add_regular">Add a regular item</string>
     <string name="edit_regular">Edit regular item</string>
     <string name="coming_up">Coming up</string>
@@ -415,9 +412,9 @@
     <string name="reminder">Reminder</string>
     <string name="no_reminder">No reminder</string>
     <string name="on_the_day">On the day</string>
-    <string name="reminder_note">Reminders arrive around 9 in the morning and never show names or amounts. Android may delay them.</string>
+    <string name="reminder_note">Around 9 am, without names or amounts.</string>
     <string name="delete_regular">Delete %1$s?</string>
-    <string name="delete_regular_help">It will no longer come up. Payments you have recorded are kept.</string>
+    <string name="delete_regular_help">Recorded payments are kept.</string>
     <string name="settles_due">%1$s, due %2$s</string>
     <string name="maybe_due">Is this %1$s?</string>
     <string name="plan_bills">Bills due by then</string>
@@ -429,10 +426,10 @@
     <plurals name="days_before"><item quantity="one">%1$d day before</item><item quantity="other">%1$d days before</item></plurals>
     <plurals name="more_due"><item quantity="one">%1$d more</item><item quantity="other">%1$d more</item></plurals>
     <string name="rules">Rules</string>
-    <string name="rules_help">Fill in the category or account for names you use often. Rules only suggest; you still confirm.</string>
+    <string name="rules_help">Suggestions only. You still confirm.</string>
     <string name="add_rule">Add a rule</string>
     <string name="edit_rule">Edit rule</string>
-    <string name="no_rules">No rules yet. You can also tick \"Always use\" while adding a transaction.</string>
+    <string name="no_rules">No rules</string>
     <string name="rule_starts">Starts with “%1$s”</string>
     <string name="rule_account_hint">Alerts for account ••%1$s</string>
     <string name="rule_when">When</string>
@@ -444,18 +441,18 @@
     <string name="apply_past">Apply to past transactions</string>
     <string name="rule_nothing">No past transactions need changing.</string>
     <string name="rule_preview_row">%1$s · %2$s · %3$s (now %4$s)</string>
-    <string name="rule_history">Amounts and balances stay the same. Earlier versions are kept, and you can undo this until you close the app.</string>
+    <string name="rule_history">Amounts do not change.</string>
     <string name="why_rule">Filled in by your rule: %1$s</string>
-    <string name="rule_conflict">Two of your rules disagree, so something was left blank. Choose it yourself, or fix the rules in Settings.</string>
+    <string name="rule_conflict">Two rules disagree. Choose manually.</string>
     <string name="remember_category">Always use %1$s for “%2$s”</string>
     <string name="remember_account">Always use %1$s for alerts ending %2$s</string>
     <string name="category_suggested">%1$s suggested</string>
     <plurals name="rule_changed"><item quantity="one">%1$d transaction changed</item><item quantity="other">%1$d transactions changed</item></plurals>
     <plurals name="rule_preview"><item quantity="one">Move %1$d transaction to %2$s?</item><item quantity="other">Move %1$d transactions to %2$s?</item></plurals>
-    <plurals name="rule_recheck"><item quantity="one">%1$d is in a period you have checked. You will need to check that balance again.</item><item quantity="other">%1$d are in periods you have checked. You will need to check those balances again.</item></plurals>
+    <plurals name="rule_recheck"><item quantity="one">%1$d is in a checked period. Check that balance again.</item><item quantity="other">%1$d are in checked periods. Check those balances again.</item></plurals>
     <plurals name="import_by_rule"><item quantity="one">%1$d row without a category will use your rules.</item><item quantity="other">%1$d rows without a category will use your rules.</item></plurals>
     <string name="events">Events</string>
-    <string name="events_help">Group spending for a trip, wedding or Eid without changing your records.</string>
+    <string name="events_help">Group spending for a trip, wedding or Eid.</string>
     <string name="event">Event</string>
     <string name="no_event">No event</string>
     <string name="add_event">Add an event</string>
@@ -464,10 +461,10 @@
     <string name="event_personal">Your spending</string>
     <string name="event_paid">Paid from your accounts</string>
     <string name="event_shared">For others to repay</string>
-    <string name="event_note">After refunds. Repayments you have received are shown on each person\'s page.</string>
+    <string name="event_note">After refunds. Repayments appear under each person.</string>
     <string name="choose_transactions">Choose transactions</string>
     <string name="event_empty">No transactions in this event yet.</string>
-    <string name="delete_event_help">The transactions stay in your records. Only the grouping is removed.</string>
+    <string name="delete_event_help">Transactions are kept.</string>
     <string name="monthly_review">Monthly review</string>
     <string name="same_as_before">Same as the month before</string>
     <string name="more_than_before">%1$s more than the month before</string>
@@ -477,18 +474,18 @@
     <string name="nothing_left">Nothing left to check.</string>
     <string name="check_account">Check the balance of %1$s</string>
     <string name="closed_on">Closed on %1$s</string>
-    <string name="changed_since">Something changed since then. When you closed it, income was %1$s and spending was %2$s.</string>
+    <string name="changed_since">Changed since closing. Was: income %1$s, spending %2$s.</string>
     <string name="not_ended">You can close this month after %1$s.</string>
     <string name="close_month">Close this month</string>
     <string name="close_again">Close again with the new figures</string>
-    <string name="close_help">Closing saves the figures so you can see if they change later. Nothing is locked.</string>
+    <string name="close_help">Saves these figures so later changes are visible.</string>
     <string name="review_last_month">Ready to review %1$s?</string>
-    <string name="widget_amounts">Show amounts on widgets</string>
-    <string name="widget_amounts_help">Anyone who sees your home screen can read them. App lock doesn\'t cover widgets.</string>
+    <string name="widget_amounts">Amounts on widgets</string>
+    <string name="widget_amounts_help">Visible on your home screen</string>
     <string name="widget_quick">Quick add</string>
     <string name="widget_quick_help">Add an expense, income or transfer</string>
     <string name="widget_summary">My money</string>
-    <string name="widget_summary_help">Your combined balance and what you spent this month. Amounts are hidden unless you allow them in Settings.</string>
+    <string name="widget_summary_help">Combined balance and monthly spending</string>
     <string name="widget_per_day">Combined balance</string>
     <string name="widget_spent">%1$s spent this month</string>
     <string name="widget_open">Tap to open</string>
@@ -533,7 +530,7 @@
     <string name="amount_added">%1$s added, %2$s</string>
 
     <!-- Reviewing alerts -->
-    <string name="why_date">The date can be read two ways. Check it.</string>
+    <string name="why_date">Date unclear</string>
     <string name="alert_atm">Cash withdrawal</string>
     <string name="alert_salary">Salary received</string>
     <string name="alert_refund">Refund or reversal</string>
@@ -548,14 +545,13 @@
     <string name="alert_recorded">Already recorded: %1$s, %2$s</string>
     <string name="own_transfer">Moved between my accounts, %1$s</string>
     <string name="own_transfer_title">Between your accounts</string>
-    <string name="own_transfer_help">Recorded once as a transfer. It is not income or spending.</string>
+    <string name="own_transfer_help">Not income or spending.</string>
     <string name="atm_to_cash">I took out cash</string>
     <string name="find_purchase">Find the purchase it refunds</string>
-    <string name="linked">Linked. Nothing was added twice.</string>
-    <string name="merged">Treated as one payment.</string>
+    <string name="linked">Linked</string>
+    <string name="merged">Merged</string>
     <string name="unlink_alert">Unlink alert</string>
     <string name="linked_alert">Linked to an alert from %1$s</string>
-    <string name="paste_note">You can also share a bank email or message to Hisaab Kitaab from another app. It is read on this phone and not kept.</string>
     <string name="balances_reported">Balances your bank reported</string>
     <string name="balance_ledger">Ledger balance %1$s</string>
     <string name="balance_current">Current balance %1$s</string>
@@ -569,26 +565,25 @@
     <string name="use_balance">Use this balance</string>
     <string name="start_from_balance">Start an account from this balance</string>
     <string name="a_new_account">A new account</string>
-    <string name="available_note">Available money can be less than what you hold, because of holds or cheques that have not cleared.</string>
-    <string name="unknown_balance_note">The message does not say which kind of balance this is.</string>
-    <string name="start_covered">Start at %1$s. Anything before this is already counted.</string>
+    <string name="available_note">May exclude holds and uncleared cheques.</string>
+    <string name="unknown_balance_note">Balance type not stated.</string>
+    <string name="start_covered">Start at %1$s. Earlier payments are already included.</string>
     <string name="start_before">Start at %1$s, then record the %2$s payment.</string>
-    <plurals name="alerts_covered"><item quantity="one">%1$d earlier alert for this account is already in this balance and will be set aside.</item><item quantity="other">%1$d earlier alerts for this account are already in this balance and will be set aside.</item></plurals>
+    <plurals name="alerts_covered"><item quantity="one">%1$d earlier alert is included in this balance</item><item quantity="other">%1$d earlier alerts are included in this balance</item></plurals>
     <string name="your_records_then">Your records at that time</string>
     <string name="this_payment">This payment</string>
-    <string name="same_day_unsure">Some entries from that day have no time, so they are counted as before it.</string>
-    <string name="newer_check">This account was checked on a later day. An older figure cannot replace that.</string>
-    <string name="record_first">Record this payment first, then compare the balance.</string>
+    <string name="same_day_unsure">Entries without a time that day are counted before it.</string>
+    <string name="newer_check">A newer check exists for this account.</string>
+    <string name="record_first">Record this payment first.</string>
     <string name="explains_alert">An alert waiting for review would explain this: %1$s</string>
     <string name="explains_entry">This would be explained if one entry were a mistake: %1$s, %2$s</string>
-    <string name="adjust_note">Record the difference as an adjustment. It changes the balance, not income or spending.</string>
+    <string name="adjust_note">Record as an adjustment. Not income or spending.</string>
     <string name="import_statement">Import a statement</string>
     <string name="balance_history">Balance checks</string>
     <string name="use_detected">Detected: %1$s</string>
-    <string name="detected_help">Your bank reported this. You will see what it changes before anything is saved.</string>
 
     <!-- Bank statements -->
-    <string name="err_not_csv">That file is a PDF or a spreadsheet, which cannot be read. Ask your bank for the CSV version, or save the spreadsheet as CSV.</string>
+    <string name="err_not_csv">PDF and spreadsheet files are not supported. Use a CSV file.</string>
     <string name="statement_account">This statement is for</string>
     <string name="column_out">Money out</string>
     <string name="column_in">Money in</string>
@@ -600,17 +595,17 @@
     <string name="statement_opening">Balance at the start</string>
     <string name="statement_closing">Balance at the end</string>
     <string name="statement_adds_up">Every balance on the statement adds up.</string>
-    <string name="statement_gap">Some balances do not follow from the line before, so a line may be missing.</string>
-    <string name="statement_no_balance">The statement shows no balance, so it cannot be checked.</string>
+    <string name="statement_gap">Balances do not follow on. A line may be missing.</string>
+    <string name="statement_no_balance">No balance column to verify against.</string>
     <string name="statement_all">Add payments</string>
     <string name="statement_balance_only">Only set the balance</string>
-    <plurals name="statement_new"><item quantity="one">%1$d new payment will be added.</item><item quantity="other">%1$d new payments will be added.</item></plurals>
-    <plurals name="statement_known"><item quantity="one">%1$d is already in your records and will be left alone.</item><item quantity="other">%1$d are already in your records and will be left alone.</item></plurals>
-    <plurals name="statement_held"><item quantity="one">%1$d payment into this card could be a bill you paid or a refund, so record it yourself.</item><item quantity="other">%1$d payments into this card could be bills you paid or refunds, so record them yourself.</item></plurals>
+    <plurals name="statement_new"><item quantity="one">%1$d new payment</item><item quantity="other">%1$d new payments</item></plurals>
+    <plurals name="statement_known"><item quantity="one">%1$d already recorded</item><item quantity="other">%1$d already recorded</item></plurals>
+    <plurals name="statement_held"><item quantity="one">%1$d card payment needs manual entry</item><item quantity="other">%1$d card payments need manual entry</item></plurals>
     <string name="statement_adjust">Start the account with %1$s %2$s, so the balance at the end matches</string>
     <string name="more_word">more</string>
     <string name="less_word">less</string>
-    <string name="statement_adjust_help">It is dated before the first payment and counts as neither income nor spending.</string>
+    <string name="statement_adjust_help">Not income or spending.</string>
     <string name="set_balance">Set balance</string>
     <string name="statement_as_list">Read it as a plain list instead</string>
     <string name="kind_broker">Broker</string>
@@ -620,7 +615,7 @@
     <string name="over_budget_by">%1$s: %2$s over</string>
     <string name="your_budget">Budget</string>
     <string name="budget_would_leave">%1$s of budget left</string>
-    <string name="saved_one">Saved %1$s. Ready for the next.</string>
+    <string name="saved_one">Saved %1$s</string>
     <string name="favourite">Mark or unmark as favourite</string>
     <string name="another_date">Another date</string>
     <string name="calculator">Calculator</string>
@@ -642,24 +637,24 @@
     <string name="broker_worth">Worth</string>
     <string name="broker_gain">Gain</string>
     <string name="broker_loss">Loss</string>
-    <string name="broker_note">Kept apart from your everyday money. Sending money here is not spending. Values are the ones you enter.</string>
+    <string name="broker_note">Separate from your combined balance. Sending money here is not spending.</string>
     <string name="valued_on">Valued %1$s</string>
     <string name="on_its_way">%1$s on its way</string>
     <string name="sent_on">Sent %1$s</string>
     <string name="it_arrived">It arrived</string>
     <string name="sent_this_month">Sent this month</string>
     <string name="past_values">Past values</string>
-    <string name="broker_send_help">It leaves your account now and waits as on its way until you confirm that it arrived.</string>
-    <string name="broker_value_help">What your broker shows for everything you hold there.</string>
+    <string name="broker_send_help">Shown as in transit until you confirm it arrived.</string>
+    <string name="broker_value_help">As shown by your broker</string>
     <string name="amount_arrived">Amount that arrived</string>
-    <string name="arrived_less">%1$s less than you sent. It will be recorded as a charge.</string>
+    <string name="arrived_less">%1$s less than sent. Recorded as a charge.</string>
     <string name="value_includes_cash">This includes cash waiting at the broker</string>
     <string name="cash_at_broker">Cash waiting there</string>
     <string name="free_to_invest">Free to invest</string>
     <string name="invest_aside">In funds or held for others</string>
     <string name="invest_people">You owe people</string>
     <string name="invest_spending">Rest of this month\'s budget</string>
-    <string name="invest_note">A guide from your own records, not advice. The app never moves money or places orders.</string>
+    <string name="invest_note">Based on your records. Not financial advice.</string>
 
     <!-- Loans -->
     <string name="loans_mine">What they owe you</string>
@@ -678,8 +673,8 @@
     <string name="reminder_due">It is due %1$s.</string>
     <string name="write_off">Write off</string>
     <string name="write_off_title">Write off %1$s?</string>
-    <string name="write_off_mine">You stop expecting this money. No cash comes in, and it does not count as spending.</string>
-    <string name="write_off_theirs">They let you keep this money. No cash moves, and it does not count as income.</string>
+    <string name="write_off_mine">No cash comes in. Not counted as spending.</string>
+    <string name="write_off_theirs">No cash moves. Not counted as income.</string>
     <string name="share_statement">Share statement</string>
     <string name="statement_with">Hisaab with %1$s</string>
 
@@ -688,10 +683,10 @@
     <string name="add_receipt">Add receipt photo</string>
     <string name="change_receipt">Change photo</string>
     <string name="receipt_failed">That picture could not be read.</string>
-    <string name="receipt_note">Kept encrypted on this phone. Photos are not part of backups.</string>
+    <string name="receipt_note">Encrypted. Not included in backups.</string>
 
     <!-- Backups -->
-    <string name="backup_unreadable">The backup was saved but could not be read back, so do not rely on it. Try another place.</string>
+    <string name="backup_unreadable">This backup could not be verified. Save it somewhere else.</string>
     <string name="never_backed_up">No backup has been made yet.</string>
     <string name="last_backup">Last backup %1$s</string>
     <string name="backup_reminder">Remind me to back up</string>
@@ -704,10 +699,10 @@
     <string name="how_it_goes">How it is going</string>
     <string name="kept_share">You kept %1$d%% of your income.</string>
     <string name="spent_beyond">You spent %1$d%% more than your income.</string>
-    <string name="no_rate">No income recorded, so there is no savings rate.</string>
+    <string name="no_rate">No income recorded</string>
     <string name="pace_projected">Estimate: about %1$s spent by %2$s.</string>
-    <string name="pace_how">What you spent so far, plus %1$s a day for the days left. One-off payments such as rent are counted once.</string>
-    <string name="pace_early">An estimate for the month appears after five days.</string>
+    <string name="pace_how">Spent so far plus %1$s a day. One-off payments count once.</string>
+    <string name="pace_early">Estimate available after five days</string>
     <string name="larger_than_usual">Larger than usual</string>
     <string name="usual_for">Usually about %1$s for %2$s</string>
     <string name="regular_costs">Regular costs</string>
@@ -726,34 +721,30 @@
     <string name="skip">Skip</string>
     <string name="start_fresh">Start fresh</string>
     <string name="my_accounts">My accounts</string>
-    <string name="my_accounts_body">Tap each place you keep money. Add the same one twice if you have two.</string>
-    <string name="other_bank">Other bank or wallet</string>
+    <string name="other_bank">Other</string>
     <string name="remove_named">Remove %1$s</string>
-    <string name="balance_unknown_help">Leave it empty if you do not know. That is not the same as zero.</string>
-    <string name="err_amount_invalid_zero">Enter an amount such as 8000. Only a bank account can be below zero.</string>
-    <string name="balance_on">This was the balance on: %1$s</string>
+    <string name="balance_unknown_help">Optional</string>
+    <string name="err_amount_invalid_zero">Enter a valid amount</string>
+    <string name="balance_on">As of %1$s</string>
     <string name="combined_balance">Combined balance</string>
-    <plurals name="balances_unknown"><item quantity="one">%1$d balance is not known yet and is not counted.</item><item quantity="other">%1$d balances are not known yet and are not counted.</item></plurals>
-    <plurals name="accounts_ready"><item quantity="one">%1$d account is already saved.</item><item quantity="other">%1$d accounts are already saved.</item></plurals>
-    <plurals name="save_accounts"><item quantity="one">Save %1$d account</item><item quantity="other">Save %1$d accounts</item></plurals>
-    <string name="auto_capture">Catch payments automatically</string>
-    <string name="auto_capture_on">When your bank or wallet sends an alert, the app can prepare the entry for you. Choose which apps and which SMS senders it may read. Everything else is ignored.</string>
-    <string name="auto_capture_share">This version cannot read notifications. Share or paste a bank message or email, and the app prepares the entry for you.</string>
-    <string name="auto_capture_promise">Messages are read on this phone and not kept. Nothing is recorded until you confirm it.</string>
-    <string name="try_example">Try it with an invented alert</string>
-    <string name="example_alert">Rs. 350 paid at Campus Cafe from wallet **1234. Never share your OTP.</string>
-    <string name="example_note">A real one would wait in your Review inbox like this. This example was not saved.</string>
-    <string name="finish_setup">Open my hisaab</string>
+    <plurals name="balances_unknown"><item quantity="one">%1$d balance excluded</item><item quantity="other">%1$d balances excluded</item></plurals>
+    <plurals name="accounts_ready"><item quantity="one">%1$d account added</item><item quantity="other">%1$d accounts added</item></plurals>
+    <string name="auto_capture">Automatic capture</string>
+    <string name="auto_capture_share">Share a bank message or email to Hisaab Kitaab to detect a transaction.</string>
+    <string name="auto_capture_promise">Processed on this device. You confirm every entry.</string>
+    <string name="try_example">Try demo</string>
+    <string name="example_alert">PKR 1,250 debited from a/c **1234 at Campus Cafe</string>
+    <string name="finish_setup">Get started</string>
 
     <!-- Home and the combined balance -->
     <string name="combined_today">Combined balance today</string>
-    <string name="balance_if_saved">Combined balance if you save this</string>
-    <string name="see_accounts">See the accounts</string>
+    <string name="balance_if_saved">Balance after saving</string>
+    <string name="see_accounts">Account breakdown</string>
     <string name="scale_hidden">Scale. Amounts are hidden.</string>
-    <plurals name="balances_to_check"><item quantity="one">%1$d account needs checking</item><item quantity="other">%1$d accounts need checking</item></plurals>
-    <string name="recorded_not_live">From what you recorded up to today. It is not a live bank balance.</string>
-    <string name="balance_not_set">Balance not set</string>
-    <string name="not_known">Not known</string>
+    <plurals name="balances_to_check"><item quantity="one">%1$d balance to check</item><item quantity="other">%1$d balances to check</item></plurals>
+    <string name="recorded_not_live">Recorded balance, not a live bank feed</string>
+    <string name="balance_not_set">Balance not added</string>
+    <string name="not_known">Add balance</string>
     <string name="inside_total">Part of this total</string>
     <string name="outside_total">Not in this total</string>
     <string name="saved_for">Set aside for %1$s</string>
@@ -767,29 +758,39 @@
 
     <!-- Faster entry -->
     <string name="description">Description</string>
-    <string name="description_hint">What was it for?</string>
+    <string name="description_hint">Description</string>
     <string name="other_kinds">Other kinds of entry</string>
     <string name="all_categories">Search or create a category</string>
-    <string name="search_or_create">Search or create…</string>
+    <string name="search_or_create">Search or create</string>
     <string name="choose_category">Choose a category</string>
     <string name="search_categories">Search categories</string>
     <string name="create_category">Create category</string>
     <string name="create_named">Create “%1$s”</string>
     <string name="chosen">Chosen</string>
-    <string name="archive_category_help">Archiving hides it from new entries. Past entries keep it, and you can bring it back in Settings, Categories.</string>
+    <string name="archive_category_help">Archived categories stay on past entries.</string>
     <string name="save_and_another">Save and add another</string>
     <string name="done">Done</string>
     <string name="not_saved">Not saved</string>
     <string name="bring_back">Bring back</string>
 
     <!-- Review -->
-    <string name="why_disagree">Another alert with the same reference gives a different amount. Check before you record it.</string>
-    <string name="why_ignored_before">You ignored what looks like the same payment from another alert.</string>
+    <string name="why_disagree">Another alert with this reference shows a different amount</string>
+    <string name="why_ignored_before">You ignored a matching alert</string>
     <string name="change">Change</string>
     <string name="record_it">Record it</string>
     <string name="card_paid">Payment of %1$s, not spending</string>
     <string name="add_by_hand">Add by hand</string>
-    <string name="ignored_otp">That is a login or payment code. It was not read or kept.</string>
-    <string name="ignored_failed">That payment did not go through, so there is nothing to record.</string>
-    <string name="ignored_waiting">That is a request or a payment still waiting. Nothing has moved yet.</string>
+    <string name="ignored_otp">Security code. Not read or stored.</string>
+    <string name="ignored_failed">Payment failed. Nothing to record.</string>
+    <string name="ignored_waiting">Payment not completed yet</string>
+
+    <!-- Setup and details -->
+    <string name="add_balance">Add balance</string>
+    <string name="details_label">Details</string>
+    <string name="demo_alert">Bank notification</string>
+    <string name="demo_found">Detected transaction</string>
+    <string name="demo_ready">Ready for review</string>
+    <string name="replay_demo">Replay demo</string>
+    <string name="needs_check">Needs checking</string>
+    <string name="cash_flow">Cash flow</string>
 </resources>

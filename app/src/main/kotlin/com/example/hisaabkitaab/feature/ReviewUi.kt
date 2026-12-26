@@ -75,7 +75,6 @@ fun ReviewScreen(vm: LedgerViewModel, drafts: List<CaptureDraftEntity>, accounts
         items(reported, key = { "b" + it.draft.id }) { r -> ReportedCard(vm, r, accounts, act.balance) }
         item { OutlinedButton(act.paste, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.paste_alert)) } }
         item { TextButton(act.manual, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.add_by_hand)) } }
-        item { Text(stringResource(R.string.paste_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -175,7 +174,7 @@ fun CaptureSection(settings: CaptureSettings) {
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); onPauseOrDispose { } }
     val notify = rememberLauncherForActivityResult(RequestPermission()) { }
     fun openAccess() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    val status = when { !enabled -> R.string.capture_off; !access -> R.string.capture_no_access; packages.isEmpty() && senders.isEmpty() -> R.string.capture_no_apps; else -> R.string.capture_on }
+    val status = when { !enabled -> null; !access -> R.string.capture_no_access; packages.isEmpty() && senders.isEmpty() -> R.string.capture_no_apps; else -> R.string.capture_on }
     SettingRow(R.string.capture, status, trailing = { Switch(enabled, null) }) { if (enabled) settings.setEnabled(false) else disclose = true }
     if (enabled) {
         if (!access) SettingRow(R.string.capture_access, R.string.capture_access_help) { openAccess() }
