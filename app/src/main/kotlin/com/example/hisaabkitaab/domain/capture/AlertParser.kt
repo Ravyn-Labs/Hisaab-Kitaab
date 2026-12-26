@@ -37,7 +37,7 @@ sealed interface ParseResult {
  * every result carries UNVERIFIED_FORMAT and needs review. Patterns are linear and input is bounded.
  */
 object AlertParser {
-    const val VERSION = 3
+    const val VERSION = 4
     const val MAX = 4000
     private val I = RegexOption.IGNORE_CASE
 
@@ -65,11 +65,22 @@ object AlertParser {
     private val FEE = Regex("""\b(fee|fees|charges?|tax|fed|wht|gst|excise|commission)\b[^\d]{0,12}$""", I)
     private val FEE_AFTER = Regex("""^ ?(?:as |of |in )?(?:service |bank |transaction |atm )?(fee|fees|charges|tax|fed|wht)\b""", I)
     private val HINT = Regex("""(?:[*xX•]{2,} ?|\bending (?:in |with )?|\ba/?c(?: no\.?)?[ :#-]{1,3}(?:[*xX•]+ ?)?)(\d{3,4})(?!\d)""", I)
+    /** The account the message is about, which stands after "from", "to" or "in". The other party's account stands in brackets or after a name. */
+    private val OWN_ACCOUNT = Regex("""\b(?:from|to|in|into)\b( (?:your|ur|my)\b(?: \p{L}{2,12})?)? (?:a/?c|acc(?:oun)?t|card|wallet)\b[ :#.-]{0,3}(?:no\.?[ :]{0,2})?(?:\d{0,6}[*xX•]{2,}[ -]?|\d{4,20}?)?(\d{3,4})(?![\d*xX])""", I)
+    /** A price, a plan or an offer rather than something that happened. */
+    private val OFFER = Regex("""(?:/|\bper )(?:day|week|month|min|minute|sec|sms|call|transaction)\b|\+ ?tax\b|\*\d{2,4}(?:\*\d+)*#|\bdial\b|\bunsolicited\b|\bsubscri(?:be|ption)\b|\bapply\b|\bchance to win\b|\bloans?\b|\bmaximum\b|\bonly on\b|\breply with\b|\bcharges? (?:rs|pkr)\b|\bdownload\b""", I)
     private val REFERENCE = Regex("""\b(?:ref|reference|txn|trx|tid|stan|rrn|transaction)\b[ .:#-]{0,3}(?:(?:no|id|number)\b[ .:#-]{0,3})?([A-Z0-9-]{4,30})""", I)
-    private val MERCHANT = Regex("""\b(?:at|@) (\p{Lu}[\p{L}\p{N}&'. -]{1,40}?)(?= on | via | from | using | with | dated | [Rr]ef| [Aa]t |[.](?: |$)|[,;*(]| [*(]|$)""")
-    private val PARTY = Regex("""\b(?:sent|paid|transferred|transfer|received|credited)\b[^.;]{0,50}?\b(?:to|from|by) (?!your|ur|a/?c|account|wallet|card|bank)(\p{Lu}[\p{L}.' -]{1,40}?)(?= on | via | in | into | from | to | through | using | with | dated | [Rr]ef|[.](?: |$)|[,;*(]| [*(\d]|$)""")
+    private val MERCHANT = Regex("""\b(?:at|@) (\p{Lu}[\p{L}\p{N}&'./>_ -]{1,40}?)(?= on | via | from | using | with | dated | for card | internet purchase| [Rr]ef| [Aa]t |[.](?: |$)|[,;*(]| [*(]|$)""")
+    /** Where cash was taken out, or what a debit was for: "withdrawn from Example Branch from A/C", "debited for EXAMPLE BILL from your A/C". */
+    private val PLACE = Regex("""\b(?:withdrawn (?:from|at)|(?:debited|credited|charged) (?:for|as|towards|at)) (?!your|ur|a/?c|account|wallet|card)([\p{L}\p{N}][\p{L}\p{N}&'./ -]{1,50}?)(?= from (?:your |a/?c)| (?:in|to|into) (?:your |a/?c)| for card | internet purchase| via | using | with | on | at \d|[,;*(]|[.](?: |$)|$)""", I)
+    private val CASH_IN = Regex("""\bcash deposit(?:ed)?\b""", I)
+    private val PUT_BACK = Regex("""\brevers(?:ed|al)\b[^.;]{0,30}?\b(?:in|into|to) (?:your|ur|a/?c|account)\b""", I)
+    private val FOR_A_FEE = Regex("""\b(?:debited|charged|deducted)\b(?: (?:for|as|towards|against))?[^.;(]{0,50}\b(?:fee|fees|charges|fed|tax|duty|wht|gst)\b[^.;(]{0,20} from\b""", I)
+    private val PARTY = Regex("""\b(?:sent|paid|transferred|transfer|received|credited)\b[^.;]{0,50}?\b(?:to|from|by) (?!your|ur|a/?c|account|wallet|card|bank)(\p{Lu}[\p{L}.' -]{1,40}?)(?= on | via | in | into | from | to | through | using | with | as | dated | [Rr]ef| A/?C\b| \p{L}{0,4}\d| \p{L}+-[\p{L}\d]*\d|[.](?: |$)|[,;*(]| [*(\d]|$)""")
     private val DATE = Regex("""(?<![\d/.-])(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)|(?<![\d/.-])(\d{1,2})([/.-])(\d{1,2})\5(\d{4}|\d{2})(?!\d)|(?<![\d/.-])(\d{1,2})[ -]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,'-]{0,2}(\d{4}|\d{2})?(?!\d)|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2}),? (\d{4})\b""", I)
     private val TIME = Regex("""(?<![\d:.,])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?: ?([ap])\.?m\b\.?)?(?![\d:])""", I)
+    private val TAIL = Regex("""(?: -)?(?: \p{L}+-[\p{L}\d]*\d[\p{L}\d]*| [\d-]{5,}| a/?c)+$""", I)
+    private val TRACE = Regex("""\b(?:tid|txn|trx|ref|reference|rrn|stan)\b""", I)
     private val LOCAL = setOf("PKR", "RS", "RS.", "₨")
     private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
@@ -123,7 +134,7 @@ object AlertParser {
         }
         // Two different figures of the same kind mean the wrong one could be picked, so neither is offered.
         val balance = balances.filter { it.second != null }.minByOrNull { it.first.ordinal }?.takeIf { b -> balances.filter { it.first == b.first }.map { it.second }.distinct().size == 1 }
-        val hint = HINT.findAll(text).map { it.groupValues[1] }.distinct().singleOrNull()
+        val hint = account(text)
         val base = buildSet { add(ReviewReason.UNVERIFIED_FORMAT); if (unclearDate) add(ReviewReason.UNCLEAR_DATE) }
         if (main.isEmpty() && !foreign && !unreadable) {
             // A fee on its own is a payment to the bank.
@@ -139,8 +150,11 @@ object AlertParser {
             when { verb == "debited" || verb == "charged" -> Direction.DEBIT; verb == "credited" || verb == "received" -> Direction.CREDIT; way == "from" -> Direction.DEBIT; else -> Direction.CREDIT }
         }.toSet()
         val debit = DEBIT.containsMatchIn(words); val credit = CREDIT.containsMatchIn(words)
-        val direction = own.singleOrNull() ?: when { own.size > 1 -> null; debit && !credit -> Direction.DEBIT; credit && !debit -> Direction.CREDIT; else -> null }
+        val direction = if (PUT_BACK.containsMatchIn(text) || CASH_IN.containsMatchIn(text) && !debit) Direction.CREDIT else own.singleOrNull() ?: when { own.size > 1 -> null; debit && !credit -> Direction.DEBIT; credit && !debit -> Direction.CREDIT; else -> null }
         if (direction == null && !refund && MARKETING.containsMatchIn(text)) return ParseResult.Ignored(IgnoreReason.MARKETING)
+        // Something that happened names an account, a reference or what is left. An offer names a price. Without either sign there is nothing to record.
+        val traced = hint != null || balance != null || TRACE.containsMatchIn(text) && reference(text) != null
+        if (!traced && !refund && (OFFER.containsMatchIn(text) || !DEBIT.containsMatchIn(text) && !CREDIT.containsMatchIn(text) && !foreign)) return ParseResult.Ignored(IgnoreReason.MARKETING)
 
         val reasons = LinkedHashSet(base)
         if (main.size > 1) reasons += ReviewReason.SEVERAL_AMOUNTS
@@ -151,20 +165,30 @@ object AlertParser {
         return ParseResult.Candidate(Observation(
             // Any doubt about the amount leaves it blank for the user rather than guessing.
             amountMinor = main.singleOrNull()?.takeIf { !foreign && !unreadable }, direction = direction, accountHint = hint, reference = reference(text),
-            merchant = (MERCHANT.find(text) ?: PARTY.find(text))?.groupValues?.get(1)?.trim(' ', '.', '-'), feeMinor = fee, reasons = reasons, kind = kind(text, direction, refund),
+            merchant = (PLACE.find(text) ?: MERCHANT.find(text) ?: PARTY.find(text))?.groupValues?.get(1)?.let(::tidy), feeMinor = fee, reasons = reasons, kind = kind(text, direction, refund),
             balanceMinor = balance?.second, balanceType = balance?.first, date = date, time = time,
         ))
     }
 
+    /** The last digits of the user's own account. A message that names two and does not say whose they are gives none. */
+    private fun account(text: String): String? {
+        val found = OWN_ACCOUNT.findAll(text).toList(); val mine = found.filter { it.groupValues[1].isNotEmpty() }.map { it.groupValues[2] }.distinct()
+        return if (mine.isNotEmpty()) mine.singleOrNull() else found.map { it.groupValues[2] }.distinct().let { if (it.isEmpty()) HINT.findAll(text).map { h -> h.groupValues[1] }.distinct().singleOrNull() else it.singleOrNull() }
+    }
+
     private fun reference(text: String) = REFERENCE.findAll(text).map { it.groupValues[1].trim('-').uppercase() }.firstOrNull { r -> r.length >= 4 && r.any(Char::isDigit) }
+
+    /** A name often drags the other bank and a piece of its account number behind it. Those are not part of the name and are not kept. */
+    private fun tidy(name: String): String? = name.substringBefore(" for card").replace(TAIL, "").trim(' ', '.', '-', '/').take(40).ifEmpty { null }
 
     private fun kind(text: String, direction: Direction?, refund: Boolean) = when {
         refund -> AlertKind.REFUND
-        Regex("""\b(atm|cash withdrawal|cash withdrawn)\b""", I).containsMatchIn(text) && direction != Direction.CREDIT -> AlertKind.ATM
+        Regex("""\b(atm|cash withdrawal|cash withdrawn)\b""", I).containsMatchIn(text) && direction != Direction.CREDIT || CASH_IN.containsMatchIn(text) && direction == Direction.CREDIT -> AlertKind.ATM
+        FOR_A_FEE.containsMatchIn(text) -> AlertKind.FEE
         Regex("""\b(salary|payroll)\b""", I).containsMatchIn(text) && direction == Direction.CREDIT -> AlertKind.SALARY
-        Regex("""\b(brokerage|broker|securities|cdc|trading account|ncc?pl)\b""", I).containsMatchIn(text) -> AlertKind.BROKER
+        Regex("""\b(brokerage|broker|securities|finqalab|cdc|trading account|ncc?pl)\b""", I).containsMatchIn(text) -> AlertKind.BROKER
         Regex("""\bcredit card (?:bill |payment)|\bpayment (?:received )?(?:for|towards|on) (?:your )?credit card\b""", I).containsMatchIn(text) -> AlertKind.CARD_BILL
-        Regex("""\b(raast|ibft|transfer(?:red)?|sent)\b""", I).containsMatchIn(text) -> AlertKind.TRANSFER
+        Regex("""\b(raast|ibft|transfer(?:red)?|sent)\b|\breceived from\b""", I).containsMatchIn(text) -> AlertKind.TRANSFER
         else -> AlertKind.PAYMENT
     }
 

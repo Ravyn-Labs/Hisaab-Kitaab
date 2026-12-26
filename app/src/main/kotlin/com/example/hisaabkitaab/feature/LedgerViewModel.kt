@@ -135,6 +135,7 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     private val anyChange = dao.balances() // Emits whenever an account or posting changes.
     val matches: StateFlow<Map<String, DraftMatch>> = combine(services.capture.pending, anyChange) { d, _ -> d }.mapLatest { services.capture.matches(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     fun linkDraft(id: String, entryId: String, done: (Boolean) -> Unit) = viewModelScope.launch { done(services.capture.link(id, entryId)) }
+    fun cancelOut(a: String, b: String, done: (Boolean) -> Unit) = viewModelScope.launch { done(services.capture.cancelOut(a, b)) }
     fun mergeDraft(id: String, into: String, done: (Boolean) -> Unit) = viewModelScope.launch { done(services.capture.merge(id, into)) }
     fun unlinkDraft(id: String) = viewModelScope.launch { services.capture.unlink(id) }
     suspend fun linkedAlerts(event: String) = services.capture.linkedTo(event)

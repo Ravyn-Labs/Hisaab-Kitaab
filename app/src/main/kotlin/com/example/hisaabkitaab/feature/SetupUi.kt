@@ -121,7 +121,7 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
     val existing = overview?.accounts.orEmpty()
     val today = LocalDate.now().toEpochDay()
     val list = rememberSaveable(saver = AccountsSaver) { mutableStateListOf() }
-    val key = rememberSaveable { UUID.randomUUID().toString() }
+    var key by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var open by rememberSaveable { mutableIntStateOf(-1) } // One at a time, so the list stays a list.
     var details by rememberSaveable { mutableStateOf(false) }
     var using by remember { mutableStateOf<ReportedBalance?>(null) }
@@ -160,7 +160,7 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
         val unknown = list.count { it.balance.isBlank() } + existing.count { !it.known }
         if (unknown > 0) Text(pluralStringResource(R.plurals.balances_unknown, unknown, unknown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button({ if (list.isEmpty()) next() else { saving = true; error = null
-            vm.createAccounts(list.map { NewAccount(it.name.trim(), it.kind, minor(it), LocalDate.ofEpochDay(if (it.balance.isBlank()) today else it.day)) }, key) { r -> saving = false; if (r is CommandResult.Success) { list.clear(); next() } else error = failure(r) } } },
+            vm.createAccounts(list.map { NewAccount(it.name.trim(), it.kind, minor(it), LocalDate.ofEpochDay(if (it.balance.isBlank()) today else it.day)) }, key) { r -> saving = false; if (r is CommandResult.Success) { list.clear(); key = UUID.randomUUID().toString(); next() } else error = failure(r) } } },
             Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp), enabled = !saving && list.indices.all { list[it].name.isNotBlank() && !taken(it) && !wrong(list[it]) } && (list.isNotEmpty() || existing.isNotEmpty())) { Text(stringResource(R.string.continue_label)) }
     }
     using?.let { r -> ReportedBalanceDialog(vm, r, existing, drafts.orEmpty(), { _, _ -> }) { using = null } }

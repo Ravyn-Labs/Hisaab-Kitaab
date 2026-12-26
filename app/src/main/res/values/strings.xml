@@ -806,4 +806,9 @@
     <string name="more_than_range">%1$s more than %2$s</string>
     <string name="less_than_range">%1$s less than %2$s</string>
     <string name="spending_plan">Spending plan</string>
+    <string name="taken_back">Reversed: %1$s. Clear both</string>
+    <string name="refund_that">Refund the payment it reverses</string>
+    <string name="cleared_both">Payment and reversal cleared</string>
+    <string name="cash_paid_in">Paid in from my cash</string>
+    <string name="alert_cash_in">Cash deposit</string>
 </resources>

@@ -73,24 +73,38 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 
 | Area | Works now |
 |---|---|
-| Home | Scale, spending by category, account or shop, activity by day |
-| Number pad | Shows the effect on month, budget and daily figure before saving. Calculator, date, add another, favourites |
-| Alerts | Reads amount, direction, fee, balance, date and kind. Ignores codes, requests and failed payments. Emails can be shared in |
-| Matching | Same payment from two channels, already typed in, own transfers, cash from an ATM, refunds. Always offered, never automatic |
+| Home | One combined balance with the accounts behind it, the scale, spending by category, account or shop, activity by day. No plan figures here |
+| First launch | Welcome, accounts, automatic capture with a demo. Can be left and resumed; the step is kept in `UiPrefs` |
+| Number pad | Opens from + at once. Expense, Income and Transfer on top, description, search or create a category, the balance after saving, calculator, date, add another, favourites |
+| Alerts | Reads amount, direction, fee, balance, date and kind. Ignores codes, requests and failed payments. Emails can be shared in. A clear one is recorded in one tap |
+| Matching | Same payment from two channels, already typed in, own transfers, cash from an ATM, refunds. Also after one of them was recorded. A cut-off alert is completed by the full one with the same reference. Always offered, never automatic |
 | Balances | Start an account from a reported balance, or compare one with the records at that time |
 | Statements | CSV with money in and out, checked against its own running balance. Undo works |
 | Brokers | Money on its way, arrived, dividends, charges, values, monthly target, free to invest |
 | Loans | Each loan by itself, due dates, installments, write-off, statement and reminder |
-| Insights | Savings rate, month estimate, unusual amounts, yearly cost of bills, month played back on the scale |
+| Insights | Income and spending against the same days of the month before, ranked categories, one change worth mentioning, filter by account and dates. Under Reports: months, budgets, events, regular costs, estimate, cash flow, replay, spending plan, monthly review |
 | Safety | Receipt photos, backups opened again after saving, backup reminder |
+
+## What moved or went away
+
+| Before | Now |
+|---|---|
+| Available to spend, Per day, days left, See calculation on Home | Insights, Reports, Spending plan |
+| "Ahead", "overspent" and "this leaves you" lines | Removed |
+| Difference from last month on the two Home cards | Insights, compared with the same days |
+| Budgets, people and bills due on Home | Insights, Wallets, and Settings, Regular bills |
+| + opened a menu | + opens the number pad; the menu is behind the three dots |
+| Budgets, months, events and the rest stacked in Insights | Insights, Reports, one line each |
+| Daily budget widget | The same widget shows the combined balance and what was spent this month |
 
 ## Tests
 
-- 124 unit tests pass.
-- 126 device tests. In the last full run 124 passed. The other two looked for "December 2026" where Home now shows "December". Those tests were corrected and passed when their group of 13 was run again. The whole set has not been run again since.
+- 127 unit tests pass.
+- TESTLINE
+- `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.
 - `PeopleTest.backupKeepsPeopleAndRejectsOverpaid` failed once in an earlier full run and passed by itself. It expects a fixed order for entries saved in the same instant.
 
-Not checked: a real phone, a screen reader, very large text on the newest screens, and any real bank's messages. Every alert and statement format was tested with invented examples only.
+Not checked: a real phone, a screen reader, and any real bank's messages. Every alert and statement format was tested with invented examples only.
 
 ## What is left
 

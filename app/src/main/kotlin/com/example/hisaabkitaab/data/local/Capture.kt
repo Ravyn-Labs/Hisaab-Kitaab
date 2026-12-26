@@ -67,6 +67,18 @@ interface CaptureDao {
             AND e.sourceDraftId IS NULL AND e.type != 'OPENING' AND e.reversesId IS NULL
             AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id))""")
     suspend fun looksDuplicate(amount: Long, r: String?, at: Long, day: Long, direction: Direction?, source: String, hint: String?): Boolean
+    /**
+     * The same payment told by another source: amount, direction, account ending and the minute stated in both messages agree.
+     * Each source can tell about one payment once, so two real payments in one minute still end as two.
+     */
+    @Query("""SELECT * FROM capture_draft c WHERE c.amountMinor = :amount AND c.direction = :d AND c.accountHint = :hint AND c.source != :source AND c.kind != 'BALANCE' AND ABS(c.occurredAt - :moment) <= 60000
+          AND (c.referenceHash IS NULL OR :r IS NULL) AND (c.linkedTo IS NULL OR c.linkedTo NOT LIKE 'draft:%')
+          AND NOT EXISTS (SELECT 1 FROM capture_draft l WHERE l.source = :source AND (l.linkedTo = 'draft:' || c.id OR l.linkedTo = c.linkedTo OR l.linkedTo = (SELECT e.logicalEventId FROM entry e WHERE e.sourceDraftId = c.id LIMIT 1)))
+        ORDER BY ABS(c.occurredAt - :moment), c.receivedAt LIMIT 1""")
+    suspend fun sameMoment(source: String, amount: Long, d: Direction, hint: String, moment: Long, r: String?): CaptureDraftEntity?
+    /** The payment a reversal undoes carries the same reference. */
+    @Query("SELECT * FROM capture_draft WHERE referenceHash = :r AND amountMinor = :amount AND direction = 'DEBIT' AND id != :id AND status IN ('PENDING','CONFIRMED','LINKED') ORDER BY receivedAt DESC LIMIT 1") suspend fun undone(id: String, r: String, amount: Long): CaptureDraftEntity?
+
     /** Another source says a different amount for the same reference. */
     @Query("SELECT EXISTS(SELECT 1 FROM capture_draft WHERE referenceHash = :r AND direction = :d AND amountMinor != :amount AND status != 'IGNORED')") suspend fun disagrees(r: String, amount: Long, d: Direction): Boolean
     /** The user already said no to what looks like this payment, told by another source. */
@@ -80,8 +92,8 @@ interface CaptureDao {
     @Query("SELECT * FROM capture_draft WHERE referenceHash = :r AND amountMinor = :amount AND direction = :d LIMIT 1") suspend fun byReference(r: String, amount: Long, d: Direction): CaptureDraftEntity?
     /** Fills in what an alert from another channel adds. Nothing already known is replaced. */
     @Query("""UPDATE capture_draft SET merchant = COALESCE(merchant, :merchant), accountHint = COALESCE(accountHint, :hint), feeMinor = COALESCE(feeMinor, :fee),
-          balanceType = CASE WHEN balanceMinor IS NULL THEN :type ELSE balanceType END, balanceMinor = COALESCE(balanceMinor, :balance), occurredAt = COALESCE(occurredAt, :at) WHERE id = :id AND status = 'PENDING'""")
-    suspend fun enrich(id: String, merchant: String?, hint: String?, fee: Long?, balance: Long?, type: BalanceType?, at: Long?)
+          balanceType = CASE WHEN balanceMinor IS NULL THEN :type ELSE balanceType END, balanceMinor = COALESCE(balanceMinor, :balance), occurredAt = COALESCE(occurredAt, :at), referenceHash = COALESCE(referenceHash, :ref) WHERE id = :id AND status = 'PENDING'""")
+    suspend fun enrich(id: String, merchant: String?, hint: String?, fee: Long?, balance: Long?, type: BalanceType?, at: Long?, ref: String? = null)
 
     /**
      * Already recorded within two days for the same amount and direction. An entry made from an alert counts only when that alert came
@@ -101,6 +113,7 @@ interface CaptureDao {
     @Query("UPDATE capture_draft SET status = :to, linkedTo = :link WHERE id = :id AND status = 'PENDING'") suspend fun link(id: String, link: String, to: DraftStatus = DraftStatus.LINKED): Int
     @Query("UPDATE capture_draft SET status = 'PENDING', linkedTo = NULL WHERE id = :id AND status = 'LINKED'") suspend fun unlink(id: String): Int
     @Query("SELECT logicalEventId FROM entry WHERE sourceDraftId = :id AND reversesId IS NULL ORDER BY createdAt DESC LIMIT 1") suspend fun eventOf(id: String): String?
+    @Query("SELECT id FROM entry e WHERE (e.sourceDraftId = :id OR e.logicalEventId = :event) AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id) ORDER BY e.createdAt DESC LIMIT 1") suspend fun entryOf(id: String, event: String?): String?
     @Query("SELECT * FROM capture_draft WHERE status = 'LINKED' AND linkedTo = :event") suspend fun linkedTo(event: String): List<CaptureDraftEntity>
     @Query("UPDATE capture_draft SET balanceDone = 1 WHERE id = :id") suspend fun balanceDone(id: String)
     /** Older figures for the same account say nothing once a newer one has been dealt with. */

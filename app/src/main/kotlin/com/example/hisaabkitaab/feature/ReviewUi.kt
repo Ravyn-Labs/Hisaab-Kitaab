@@ -63,7 +63,7 @@ private fun reasonText(r: ReviewReason) = when (r) {
 /** What can be done with an alert. */
 class ReviewActions(
     val review: (CaptureDraftEntity) -> Unit, val ignore: (CaptureDraftEntity) -> Unit, val settle: (CaptureDraftEntity, PersonBalance) -> Unit, val due: (CaptureDraftEntity, DueItem) -> Unit,
-    val link: (CaptureDraftEntity, SameEntry) -> Unit, val merge: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val pair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val refund: (CaptureDraftEntity) -> Unit,
+    val link: (CaptureDraftEntity, SameEntry) -> Unit, val merge: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val pair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, /** The entry it undoes, when that is known. */ val refund: (CaptureDraftEntity, String?) -> Unit, val cancelOut: (CaptureDraftEntity, CaptureDraftEntity) -> Unit,
     val cash: (CaptureDraftEntity) -> Unit, /** Records a clear alert as shown. */ val record: (CaptureDraftEntity, String, String) -> Unit, val card: (CaptureDraftEntity, String) -> Unit, val manual: () -> Unit, val balance: (ReportedBalance) -> Unit, val paste: () -> Unit,
 )
 
@@ -87,7 +87,7 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-            val what = stringResource(when (d.kind) { AlertKind.ATM -> R.string.alert_atm; AlertKind.SALARY -> R.string.alert_salary; AlertKind.REFUND -> R.string.alert_refund; AlertKind.FEE -> R.string.alert_fee; AlertKind.CARD_BILL -> R.string.alert_card_bill; AlertKind.BROKER -> R.string.alert_broker
+            val what = stringResource(when (d.kind) { AlertKind.ATM -> if (d.direction == Direction.CREDIT) R.string.alert_cash_in else R.string.alert_atm; AlertKind.SALARY -> R.string.alert_salary; AlertKind.REFUND -> R.string.alert_refund; AlertKind.FEE -> R.string.alert_fee; AlertKind.CARD_BILL -> R.string.alert_card_bill; AlertKind.BROKER -> R.string.alert_broker
                 else -> when (d.direction) { Direction.DEBIT -> R.string.debit_detected; Direction.CREDIT -> R.string.credit_detected; null -> R.string.movement_detected } })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val a = com.example.hisaabkitaab.core.ui.LocalAccents.current
@@ -110,7 +110,7 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
 
             val reasons = d.reasons.split(',')
             // Everything is known and nothing else could be meant, so one tap is enough. It is still the user who taps.
-            val clear = account != null && category != null && d.amountMinor != null && d.direction != null && d.feeMinor == null && m.twin == null && m.entries.isEmpty() && m.pair == null && reasons.all { it == ReviewReason.UNVERIFIED_FORMAT.name || it.isEmpty() }
+            val clear = m.undoes == null && account != null && category != null && d.amountMinor != null && d.direction != null && d.feeMinor == null && m.twin == null && m.entries.isEmpty() && m.pair == null && reasons.all { it == ReviewReason.UNVERIFIED_FORMAT.name || it.isEmpty() }
                 && d.kind in setOf(AlertKind.PAYMENT, AlertKind.SALARY, AlertKind.FEE, AlertKind.TRANSFER) && (d.direction == Direction.DEBIT || account.kind.isLiquid)
 
             // Each of these is only offered. An equal amount is a hint, and the user says whether it is the same payment.
@@ -118,9 +118,11 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
             m.twin?.let { t -> offer(stringResource(R.string.same_alert, stringResource(channelName(t.channel)), alertTime(t))) { act.merge(d, t) } }
             m.entries.take(2).forEach { e -> offer(stringResource(R.string.alert_recorded, e.title.ifBlank { e.accountName }, dayLabel(e.epochDay))) { act.link(d, e) } }
             m.pair?.let { p -> if (d.direction == Direction.DEBIT || m.twin == null) offer(stringResource(R.string.own_transfer, alertTime(p)), Icons.Outlined.SwapHoriz) { if (d.direction == Direction.DEBIT) act.pair(d, p) else act.pair(p, d) } }
-            if (d.kind == AlertKind.ATM && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.atm_to_cash), Icons.Outlined.LocalAtm) { act.cash(d) }
+            if (d.kind == AlertKind.ATM && d.direction == Direction.CREDIT && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.cash_paid_in), Icons.Outlined.LocalAtm) { act.cash(d) }
+            if (d.kind == AlertKind.ATM && d.direction != Direction.CREDIT && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.atm_to_cash), Icons.Outlined.LocalAtm) { act.cash(d) }
             if (d.kind == AlertKind.CARD_BILL) accounts.filter { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CREDIT_CARD }.take(2).forEach { c -> offer(stringResource(R.string.card_paid, c.name), Icons.Outlined.CreditCard) { act.card(d, c.id) } }
-            if (d.kind == AlertKind.REFUND && d.direction != Direction.DEBIT) offer(stringResource(R.string.find_purchase), Icons.Outlined.Search) { act.refund(d) }
+            m.undoes?.let { p -> offer(stringResource(R.string.taken_back, p.merchant ?: money(p.amountMinor!!)), Icons.Outlined.DoneAll) { act.cancelOut(d, p) } }
+            if (d.kind == AlertKind.REFUND && d.direction != Direction.DEBIT && m.undoes == null) offer(stringResource(if (m.undoesEntry != null) R.string.refund_that else R.string.find_purchase), Icons.Outlined.Search) { act.refund(d, m.undoesEntry) }
             people.filter { d.amountMinor != null && (if (d.direction == Direction.CREDIT) it.owesMe else if (d.direction == Direction.DEBIT) it.iOwe else 0L) == d.amountMinor }.take(2).forEach { p ->
                 offer(stringResource(if (d.direction == Direction.CREDIT) R.string.maybe_from else R.string.maybe_to, p.name)) { act.settle(d, p) } }
             due.filter { x -> x.item.amountMinor == d.amountMinor && Math.abs(x.dueDay - d.epochDay) <= 10 && d.direction == (if (x.item.income) Direction.CREDIT else Direction.DEBIT) }.take(2).forEach { x ->

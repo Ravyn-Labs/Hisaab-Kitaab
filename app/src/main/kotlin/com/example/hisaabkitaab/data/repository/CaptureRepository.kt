@@ -15,7 +15,8 @@ sealed interface CaptureResult {
 }
 
 /** [entries] are already recorded, [twin] is another alert for the same payment, [pair] is the other half of a transfer. */
-data class DraftMatch(val entries: List<SameEntry> = emptyList(), val twin: CaptureDraftEntity? = null, val pair: CaptureDraftEntity? = null, val usualAccount: String? = null, val usualCategory: String? = null)
+data class DraftMatch(val entries: List<SameEntry> = emptyList(), val twin: CaptureDraftEntity? = null, val pair: CaptureDraftEntity? = null, val usualAccount: String? = null, val usualCategory: String? = null,
+    /** For a reversal: the payment it undoes, still waiting, or the entry it was recorded as. */ val undoes: CaptureDraftEntity? = null, val undoesEntry: String? = null)
 private const val HOUR = 3_600_000L
 
 class CaptureRepository(private val db: AppDatabase, private val zone: () -> ZoneId = ZoneId::systemDefault) {
@@ -54,6 +55,14 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
                     return@withTransaction CaptureResult.AlreadySeen
                 }
             }
+            if (o.time != null && occurred != null && amount != null && o.direction != null && o.accountHint != null) dao.sameMoment(source, amount, o.direction, o.accountHint, occurred, reference)?.let { same ->
+                when (same.status) {
+                    DraftStatus.PENDING -> { dao.enrich(same.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, occurred, reference); dao.insert(draft(o.reasons, DraftStatus.LINKED, "draft:${same.id}").copy(balanceDone = true)) }
+                    DraftStatus.IGNORED, DraftStatus.COVERED -> dao.insert(draft(o.reasons, same.status))
+                    else -> dao.insert(draft(o.reasons, DraftStatus.LINKED, same.linkedTo ?: dao.eventOf(same.id) ?: return@let))
+                }
+                return@withTransaction CaptureResult.AlreadySeen
+            }
             val reasons = LinkedHashSet(o.reasons)
             if (amount != null) {
                 if (dao.looksDuplicate(amount, reference, at, day, o.direction, source, o.accountHint)) reasons += ReviewReason.POSSIBLE_DUPLICATE
@@ -77,8 +86,9 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
             && (it.referenceHash == null || d.referenceHash == null || it.referenceHash == d.referenceHash) && Math.abs(it.receivedAt - d.receivedAt) < (if (it.source != d.source) 36 * HOUR else HOUR / 6) && (it.receivedAt to it.id).let { (t, i) -> t < d.receivedAt || t == d.receivedAt && i < d.id } }.minByOrNull { Math.abs(it.receivedAt - d.receivedAt) }
         val pair = others.filter { it.direction != d.direction && Math.abs(it.receivedAt - d.receivedAt) < 48 * HOUR && !(it.accountHint != null && it.accountHint == d.accountHint && it.source == d.source) && d.kind != AlertKind.REFUND && it.kind != AlertKind.REFUND
             && (it.amountMinor == d.amountMinor || (if (d.direction == Direction.DEBIT) d else it).let { out -> val into = if (out === d) it else d; out.amountMinor == into.amountMinor!! + (out.feeMinor ?: -1) }) }.minByOrNull { Math.abs(it.receivedAt - d.receivedAt) }
+        val undone = if (d.kind == AlertKind.REFUND && d.referenceHash != null && d.amountMinor != null) dao.undone(d.id, d.referenceHash, d.amountMinor) else null
         d.id to DraftMatch(if (effect == null) emptyList() else (recorded(effect) + (d.feeMinor?.let { f -> recorded(effect - f) }.orEmpty())).distinctBy { it.id }.filter { usual == null || it.accountId == usual }, twin, pair, usual,
-            if (d.merchant != null && d.direction != null) dao.usualCategory(d.merchant, d.direction) else null)
+            if (d.merchant != null && d.direction != null) dao.usualCategory(d.merchant, d.direction) else null, undone?.takeIf { it.status == DraftStatus.PENDING }, undone?.takeIf { it.status != DraftStatus.PENDING }?.let { dao.entryOf(it.id, it.linkedTo) })
     }
 
     /** The payment is already in the records, so the alert only points at it. */
@@ -90,6 +100,8 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
         val kept = dao.draft(into)!!; if (kept.amountMinor == null && d.amountMinor != null && d.direction != null) dao.complete(into, d.amountMinor, d.direction, d.reasons)
         dao.enrich(into, d.merchant, d.accountHint, d.feeMinor, d.balanceMinor, d.balanceType, d.occurredAt); dao.balanceDone(draftId); true
     }
+    /** A payment that was taken back before it was recorded: nothing moved in the end, so neither is. */
+    suspend fun cancelOut(a: String, b: String): Boolean = db.withTransaction { dao.resolve(a, DraftStatus.IGNORED) + dao.resolve(b, DraftStatus.IGNORED) == 2 }
     suspend fun unlink(draftId: String): Boolean = dao.unlink(draftId) == 1
     suspend fun linkedTo(event: String) = dao.linkedTo(event)
     suspend fun setBalanceAside(d: CaptureDraftEntity) = db.withTransaction { dao.olderBalancesDone(d.source, d.accountHint, d.receivedAt); dao.balanceDone(d.id); if (d.kind == AlertKind.BALANCE) dao.resolve(d.id, DraftStatus.IGNORED) }

@@ -8,3 +8,12 @@
 | SMS notifications | Builds made from source only. Reads messages from senders the user adds; the default SMS app cannot be selected as a whole. Generic parser, always reviewed. On Android 15 and later, the system hides a whole conversation from the app while its notification contains a one-time code, so alerts after a code can be missed until it is cleared. |
 
 Tests use fictional messages only. A format becomes "verified" after testing redacted, consented samples on a real device.
+
+## By channel
+
+| Channel | Automatic? | Build |
+|---|---|---|
+| App notification | Yes, from apps the user picks | Made from source (debug) only |
+| Bank SMS | Yes, from its notification and from senders the user adds | Made from source (debug) only |
+| Email | No. A mail notification shows only the start, so the email is shared or pasted | Every build |
+| CSV statement | No. The user opens the file | Every build |
