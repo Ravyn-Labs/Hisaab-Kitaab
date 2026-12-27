@@ -33,13 +33,26 @@ data class ActivityFilter(
     val extraCount get() = listOf(accountId, categoryId, from ?: to, min ?: max).count { it != null }
 }
 
+/** What Insights is narrowed to. Without dates it follows the month. */
+data class InsightQuery(val accountId: String? = null, val from: Long? = null, val to: Long? = null)
+data class Insight(val window: com.example.hisaabkitaab.domain.insight.Window, val now: List<EntryWeight>, val before: List<EntryWeight>) {
+    val income = now.sumOf { it.income }; val spending = now.sumOf { it.spending }
+    val categories = now.filter { it.categoryId != null && it.spending != 0L }.groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.spending } }
+    val categoriesBefore = before.filter { it.categoryId != null && it.spending != 0L }.groupBy { it.categoryId!! }.mapValues { (_, l) -> l.sumOf { it.spending } }
+}
+
 data class Overview(
     val period: Period, val accounts: List<AccountBalance>, val totals: PeriodTotals,
     val categories: List<CategoryTotal>, val recent: List<ActivityRow>,
 ) {
-    val liquid = accounts.filter { it.kind.isLiquid }.sumOf { it.balanceMinor }
-    val owed = accounts.filter { it.kind == AccountKind.CREDIT_CARD }.sumOf { -it.balanceMinor }
+    private val held = accounts.map { Holding(it.kind, it.balanceMinor) }
+    /** The combined balance; see [Figures]. */
+    val liquid = Figures.combined(held)
+    val owed = Figures.cardDebt(held)
 }
+
+/** [accountId] is the account it seems to be about; [sure] when a recorded payment says so. */
+data class ReportedBalance(val draft: CaptureDraftEntity, val accountId: String?, val sure: Boolean)
 
 data class AddForm(
     val type: AddType, val amountMinor: Long, val accountId: String, val toAccountId: String?,
@@ -64,6 +77,8 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     // A month whose last transaction was removed is no longer there to look at.
     init { viewModelScope.launch { months.collect { if (period.value !in it) period.value = Period.monthly(today.value, prefs.startDay.value) } } }
 
+    fun showToday() { period.value = Period.monthly(LocalDate.now(), prefs.startDay.value) }
+
     /** Called when the app comes back, so one left open overnight does not stay in last month. */
     fun refreshToday(now: LocalDate = LocalDate.now()) {
         if (now == today.value) return
@@ -71,17 +86,36 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
         if (period.value == was) period.value = Period.monthly(now, prefs.startDay.value)
     }
 
-    val overview: StateFlow<Overview?> = period.flatMapLatest { p ->
-        val s = p.start.toEpochDay(); val e = p.endExclusive.toEpochDay()
-        combine(dao.balances(), dao.periodTotals(s, e), dao.spendingByCategory(s, e), if (LocalDate.now() in p) dao.activity("", 6) else dao.activity("", 6, from = s, to = e - 1)) { a, t, c, r -> Overview(p, a, t, c, r) }
+    /** Follows the calendar, so an entry dated tomorrow joins the balance tomorrow. */
+    private val accountsToday = today.flatMapLatest { dao.balances(it.toEpochDay()) }
+
+    /** The day after the last one that counts. A month that is still running stops at today, so a planned payment weighs nothing yet. */
+    private fun until(p: Period, now: LocalDate = LocalDate.now()) = if (now in p) now.toEpochDay() + 1 else p.endExclusive.toEpochDay()
+
+    val overview: StateFlow<Overview?> = combine(period, today) { p, _ -> p }.flatMapLatest { p ->
+        val s = p.start.toEpochDay(); val e = until(p)
+        combine(accountsToday, dao.periodTotals(s, e), dao.spendingByCategory(s, e), if (LocalDate.now() in p) dao.activity("", 6, to = e - 1) else dao.activity("", 6, from = s, to = e - 1)) { a, t, c, r -> Overview(p, a, t, c, r) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What stands on the scale: every entry that counts towards the month on screen, with the month it belongs to. */
+    val weights: StateFlow<Pair<Period, List<EntryWeight>>?> = combine(period, today) { p, _ -> p }.flatMapLatest { p -> dao.weights(p.start.toEpochDay(), until(p)).map { p to it } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The six months before the one on screen, to say what is usual. */
+    val earlier: StateFlow<List<EntryWeight>> = period.flatMapLatest { p -> dao.weights(p.start.minusMonths(6).toEpochDay(), p.start.toEpochDay()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val paidRegular: StateFlow<List<PaidRegular>> = services.db.recurring().paid().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The month before the one on screen, for comparison. Null when nothing was recorded in it. */
+    val before: StateFlow<Pair<Period, PeriodTotals>?> = combine(period, months, prefs.startDay) { p, all, first -> Period.monthly(p.start.minusDays(1), first).takeIf { b -> all.any { it.start == b.start } } }
+        .flatMapLatest { b -> if (b == null) flowOf(null) else dao.periodTotals(b.start.toEpochDay(), b.endExclusive.toEpochDay()).map { b to it } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The entries that can add to one side of [p]. Transfers are included because their fees are spending. */
+    fun sideActivity(p: Period) = dao.activity("", 2_000, from = p.start.toEpochDay(), to = until(p) - 1)
 
     /** Up to six months, starting no earlier than the first record: up to now when that includes the month on screen, otherwise up to that month. */
     val trend: StateFlow<List<MonthBar>> = combine(period, prefs.startDay, months) { p, first, all -> Triple(p, first, all) }.flatMapLatest { (p, first, all) ->
         val now = Period.monthly(LocalDate.now(), first)
         val last = if (p.start <= now.start && p.start > now.start.minusMonths(6)) now else p
         val months = (5L downTo 0L).map { Period.monthly(last.start.minusMonths(it), first) }.filter { it.start >= minOf(all.first().start, last.start) }
-        combine(months.map { m -> dao.periodTotals(m.start.toEpochDay(), m.endExclusive.toEpochDay()) }) { t -> months.zip(t.toList()) { m, x -> MonthBar(m, x.income, x.spending) } }
+        combine(months.map { m -> dao.periodTotals(m.start.toEpochDay(), until(m)) }) { t -> months.zip(t.toList()) { m, x -> MonthBar(m, x.income, x.spending) } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val activity: StateFlow<List<ActivityRow>?> = filter.debounce { if (it.query.isEmpty()) 0L else 200L }
@@ -90,14 +124,44 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     val categories: StateFlow<List<CategoryEntity>> =
         dao.categories().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val budgets: StateFlow<List<BudgetProgress>> = period.flatMapLatest { services.db.data().budgets(it.start.toEpochDay(), it.endExclusive.toEpochDay()) }
+    val budgets: StateFlow<List<BudgetProgress>> = period.flatMapLatest { services.db.data().budgets(it.start.toEpochDay(), until(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val drafts: StateFlow<List<CaptureDraftEntity>?> = services.capture.pending.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun ignoreDraft(id: String) = viewModelScope.launch { services.capture.ignore(id) }
     fun readAlert(text: String, done: (CaptureResult) -> Unit) = viewModelScope.launch {
-        done(services.capture.ingest("paste", "", text, System.currentTimeMillis()))
+        done(services.capture.ingest("paste", "", com.example.hisaabkitaab.domain.capture.SharedText.read(text, null).orEmpty(), System.currentTimeMillis(), Channel.SHARED))
     }
+    private val anyChange = dao.balances() // Emits whenever an account or posting changes.
+    val matches: StateFlow<Map<String, DraftMatch>> = combine(services.capture.pending, anyChange) { d, _ -> d }.mapLatest { services.capture.matches(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    fun linkDraft(id: String, entryId: String, done: (Boolean) -> Unit) = viewModelScope.launch { done(services.capture.link(id, entryId)) }
+    fun cancelOut(a: String, b: String, done: (Boolean) -> Unit) = viewModelScope.launch { done(services.capture.cancelOut(a, b)) }
+    fun mergeDraft(id: String, into: String, done: (Boolean) -> Unit) = viewModelScope.launch { done(services.capture.merge(id, into)) }
+    fun unlinkDraft(id: String) = viewModelScope.launch { services.capture.unlink(id) }
+    suspend fun linkedAlerts(event: String) = services.capture.linkedTo(event)
+    fun confirmTransfer(outId: String, inId: String, from: String, to: String, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        done(guard { repo.confirmTransfer(outId, inId, repo.account(from) ?: return@guard CommandResult.NotFound, repo.account(to) ?: return@guard CommandResult.NotFound, "fees") }) }
+
+    /** Balances the bank reported, one per account, once any payment in the same alert has been dealt with. */
+    val reported: StateFlow<List<ReportedBalance>> = combine(services.capture.balances, anyChange, services.db.manage().latest()) { d, _, _ -> d }.mapLatest { all ->
+        all.filter { it.balanceType != com.example.hisaabkitaab.domain.capture.BalanceType.AVAILABLE_CREDIT }.distinctBy { it.source to it.accountHint }
+            .filter { it.status != DraftStatus.PENDING || it.kind == com.example.hisaabkitaab.domain.capture.AlertKind.BALANCE }.map { d ->
+                val own = services.db.capture().accountOf(d.id, d.linkedTo); ReportedBalance(d, own ?: d.accountHint?.let { services.db.capture().usualAccount(d.source, it) }, own != null) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Every reported balance that belongs to no account yet, so a new account can start from it. */
+    val detected: StateFlow<List<ReportedBalance>> = combine(services.capture.balances, anyChange) { d, _ -> d }.mapLatest { all ->
+        all.filter { it.balanceType != com.example.hisaabkitaab.domain.capture.BalanceType.AVAILABLE_CREDIT }.distinctBy { it.source to it.accountHint }
+            .filter { d -> services.db.capture().accountOf(d.id, d.linkedTo) == null && d.accountHint?.let { services.db.capture().usualAccount(d.source, it) } == null }.map { ReportedBalance(it, null, false) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    suspend fun recordedAt(account: String, d: CaptureDraftEntity) = services.db.capture().balanceAt(account, d.epochDay, d.occurredAt ?: Long.MAX_VALUE)
+    suspend fun couldExplain(account: String, signed: Long, day: Long) = services.db.capture().couldExplain(account, signed, day)
+    suspend fun lastCheck(account: String) = services.db.manage().lastCheck(account)
+    fun checks(account: String) = services.db.manage().checks(account)
+    suspend fun alsoCovered(d: CaptureDraftEntity) = services.db.capture().alsoCovered(d.source, d.accountHint, d.receivedAt, d.id)
+    fun checkReported(account: String, d: CaptureDraftEntity, signed: Long, reason: String?, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        done(guard { repo.account(account)?.let { repo.checkReported(it, LocalDate.ofEpochDay(d.epochDay), d.occurredAt ?: Long.MAX_VALUE, signed, reason, d.id, key) } ?: CommandResult.NotFound }) }
+    fun openFromBalance(name: String, kind: AccountKind, d: CaptureDraftEntity, covered: Boolean, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.openFromBalance(name, kind, d.id, covered) }) }
+    fun setBalanceAside(d: CaptureDraftEntity) = viewModelScope.launch { services.capture.setBalanceAside(d) }
 
     fun setBudget(scope: String, minor: Long) = viewModelScope.launch { services.db.data().setBudget(BudgetEntity(scope, minor, System.currentTimeMillis())) }
     fun removeBudget(scope: String) = viewModelScope.launch { services.db.data().removeBudget(scope) }
@@ -105,6 +169,17 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
 
     val reconciliations: StateFlow<Map<String, ReconciliationState>> = services.db.manage().latest().map { l -> l.associateBy { it.accountId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val insightQuery = MutableStateFlow(InsightQuery())
+    val insight: StateFlow<Insight?> = combine(period, today, insightQuery) { p, now, q ->
+        val custom = q.from != null && q.to != null
+        q to com.example.hisaabkitaab.domain.insight.InsightMath.window(if (custom) LocalDate.ofEpochDay(q.from!!) else p.start, if (custom) LocalDate.ofEpochDay(q.to!! + 1) else p.endExclusive, now, custom)
+    }.flatMapLatest { (q, w) ->
+        fun List<EntryWeight>.mine() = if (q.accountId == null) this else filter { it.accountId == q.accountId }
+        combine(dao.weights(w.start.toEpochDay(), w.endExclusive.toEpochDay()), dao.weights(w.beforeStart.toEpochDay(), w.beforeEnd.toEpochDay())) { a, b -> Insight(w, a.mine(), b.mine()) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val lastPaidFrom: StateFlow<String?> = dao.lastAccount(EntryType.EXPENSE).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val lastPaidInto: StateFlow<String?> = dao.lastAccount(EntryType.INCOME).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val categoryUse: StateFlow<Map<String, Long>> = dao.categoryUse().map { l -> l.associate { it.id to it.at } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val allCategories: StateFlow<List<CategoryEntity>> = services.db.manage().allCategories().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun accountActivity(id: String) = dao.activity("", 200, accountId = id)
     suspend fun editable(id: String) = repo.editable(id)
@@ -176,7 +251,7 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
         val s = p.start.toEpochDay(); val e = p.endExclusive.toEpochDay()
         val before = Period.monthly(p.start.minusDays(1), prefs.startDay.value)
         val figures = combine(dao.periodTotals(s, e), dao.periodTotals(before.start.toEpochDay(), before.endExclusive.toEpochDay()), services.db.events().entryCount(before.start.toEpochDay(), before.endExclusive.toEpochDay())) { a, b, n -> Triple(a, b, n > 0) }
-        val open = combine(dao.balances(), services.db.manage().latest(), services.capture.pending, schedule, services.db.events().accountsUsedBefore(e)) { accounts, checks, drafts, (items, done), used ->
+        val open = combine(accountsToday, services.db.manage().latest(), services.capture.pending, schedule, services.db.events().accountsUsedBefore(e)) { accounts, checks, drafts, (items, done), used ->
             val fine = checks.filter { !it.stale && it.epochDay >= e - 1 }.map { it.accountId }.toSet()
             Triple(accounts.filter { !it.archived && it.id in used && it.id !in fine }, drafts.count { it.epochDay in s until e }, dueItems(items, done, p.endExclusive.minusDays(1)).count { it.dueDay >= s })
         }
@@ -216,15 +291,33 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
 
     val plan: StateFlow<PlanView?> = planFlow(services.db, prefs.startDay).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val brokers: StateFlow<List<BrokerAccount>> = prefs.startDay.flatMapLatest { first -> val p = Period.monthly(LocalDate.now(), first); services.db.extras().brokers(p.start.toEpochDay(), p.endExclusive.toEpochDay()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val brokerValues: StateFlow<List<BrokerValueEntity>> = services.db.extras().values().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun inTransit(id: String) = services.db.extras().inTransit(id)
+    fun setTarget(id: String, minor: Long) = viewModelScope.launch { services.db.extras().setBrokerPlan(BrokerPlanEntity(id, minor)) }
+    fun setValue(id: String, day: Long, value: Long, cash: Long, includes: Boolean) = viewModelScope.launch { services.db.extras().setValue(BrokerValueEntity(UUID.randomUUID().toString(), id, day, value, cash, includes, System.currentTimeMillis())) }
+    fun removeValue(id: String) = viewModelScope.launch { services.db.extras().removeValue(id) }
+    fun brokerArrived(id: String, event: String, amount: Long, day: LocalDate, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.account(id)?.let { repo.arriveAtBroker(it, event, amount, day, key) } ?: CommandResult.NotFound }) }
+    fun brokerMove(id: String, act: BrokerAct, other: String?, amount: Long, day: LocalDate, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard {
+        val b = repo.account(id) ?: return@guard CommandResult.NotFound; val o = other?.let { repo.account(it) }
+        when (act) {
+            BrokerAct.SEND -> repo.sendToBroker(o ?: return@guard CommandResult.NotFound, b, amount, day, key); BrokerAct.TAKE -> repo.post(EntryCommand.Transfer(b, o ?: return@guard CommandResult.NotFound, amount), EntryDetails(day), key)
+            BrokerAct.DIVIDEND -> repo.post(EntryCommand.Income(b, amount, "income.dividend"), EntryDetails(day), key); BrokerAct.CHARGE -> repo.post(EntryCommand.Expense(b, amount, "fees"), EntryDetails(day), key); else -> CommandResult.NotFound }
+    }) }
+
+    fun debtRows(person: String) = services.db.extras().debts(person)
+    val debtTerms: StateFlow<List<DebtTermsEntity>> = services.db.extras().terms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val debtPayments: StateFlow<List<DebtPaymentEntity>> = services.db.extras().payments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun setTerms(event: String, due: Long?, installment: Long?, every: Int) = viewModelScope.launch { services.db.extras().setTerms(DebtTermsEntity(event, due, installment, every)) }
+    fun writeOff(p: PersonBalance, mine: Boolean, l: com.example.hisaabkitaab.domain.people.Loan, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        done(guard { repo.account(if (mine) p.receivableId else p.payableId)?.let { repo.writeOff(it, l.id, l.left, LocalDate.now(), key) } ?: CommandResult.NotFound }) }
+
+    suspend fun receipt(event: String) = services.db.extras().receipt(event)
+    fun setReceipt(event: String, image: ByteArray?, done: () -> Unit) = viewModelScope.launch { services.db.extras().run { if (image == null) removeReceipt(event) else setReceipt(ReceiptEntity(event, image, System.currentTimeMillis())) }; done() }
+
     fun renamePerson(id: String, name: String) = viewModelScope.launch { services.db.people().rename(id, name.trim()) }
     fun setPersonArchived(id: String, archived: Boolean) = viewModelScope.launch { services.db.people().setArchived(id, archived) }
     fun refundable() = dao.activity("", 100, listOf(EntryType.EXPENSE, EntryType.SHARED_EXPENSE))
-    /** The account last used for [type] and its categories, most used first. By name, which no two accounts share. */
-    suspend fun usual(type: AddType): Pair<String?, List<String>> {
-        if (type == AddType.TRANSFER) return null to emptyList()
-        val rows = dao.activity("", 60, listOf(if (type == AddType.INCOME) EntryType.INCOME else EntryType.EXPENSE)).first()
-        return rows.firstOrNull()?.accountNames to rows.mapNotNull { it.categoryName }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    }
     suspend fun refundTarget(entryId: String) = services.db.people().refundTarget(entryId)
 
     fun saveMore(f: MoreForm, done: (CommandResult) -> Unit) = viewModelScope.launch {
@@ -246,20 +339,30 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
                 MoreKind.PAID_FOR_ME -> EntryCommand.PaidForUser(pay(), a, f.categoryId.orEmpty())
             }
             val details = EntryDetails(f.date, f.title, f.notes, refundOfEvent = f.refundOfEvent, fundId = f.fundId, eventLink = f.eventId?.let(::EventLink))
-            if (f.draftId != null) repo.confirmDraft(f.draftId, command, details) else repo.post(command, details, f.key)
+            val r = if (f.draftId != null) repo.confirmDraft(f.draftId, command, details) else repo.post(command, details, f.key)
+            if (r is CommandResult.Success && f.loanId != null) dao.entry(r.entryId)?.let { services.db.extras().setPayment(DebtPaymentEntity(it.logicalEventId, f.loanId)) }
+            r
         })
     }
 
     fun renameAccount(id: String, name: String) = viewModelScope.launch { services.db.manage().renameAccount(id, name.trim()) }
     fun setArchived(id: String, archived: Boolean) = viewModelScope.launch { repo.setArchived(id, archived) }
-    fun addCategory(name: String, direction: CategoryDirection, parentId: String?) = viewModelScope.launch {
-        services.db.manage().insertCategory(CategoryEntity(UUID.randomUUID().toString(), name.trim(), direction, parentId, displayOrder = 1000)) }
+    fun addCategory(name: String, direction: CategoryDirection, parentId: String?, done: (String) -> Unit = {}) = viewModelScope.launch {
+        val id = UUID.randomUUID().toString(); services.db.manage().insertCategory(CategoryEntity(id, name.trim(), direction, parentId, displayOrder = 1000)); done(id) }
     fun renameCategory(id: String, name: String) = viewModelScope.launch { services.db.manage().renameCategory(id, name.trim()) }
     fun archiveCategory(id: String, archived: Boolean) = viewModelScope.launch { services.db.manage().archiveCategory(id, archived) }
 
-    fun createAccount(name: String, kind: AccountKind, openingMinor: Long, done: (CommandResult) -> Unit) = viewModelScope.launch {
-        val signed = if (kind == AccountKind.CREDIT_CARD) -openingMinor else openingMinor
-        done(guard { repo.createAccount(name, kind, signed, LocalDate.now()) })
+    /** Saves the accounts of the first launch: new ones are created, ones saved a moment ago are put right, removed ones are emptied and archived. */
+    fun saveSetup(fresh: List<NewAccount>, changed: List<Pair<String, NewAccount>>, removed: List<Pair<String, String>>, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard {
+        for ((id, a) in changed) { if (a.balanceMinor == null) { services.db.manage().renameAccount(id, a.name); continue }
+            val r = repo.correctOpening(id, a.name, a.balanceMinor, a.day); if (r !is CommandResult.Success) return@guard r }
+        for ((id, name) in removed) { val r = repo.correctOpening(id, name, 0, LocalDate.now()); if (r !is CommandResult.Success) return@guard r; repo.setArchived(id, true) }
+        if (fresh.isEmpty()) CommandResult.Success("") else repo.createAccounts(fresh, key)
+    }) }
+    fun createAccounts(list: List<NewAccount>, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.createAccounts(list, key) }) }
+    fun createAccount(name: String, kind: AccountKind, openingMinor: Long?, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        val signed = openingMinor?.let { if (kind == AccountKind.CREDIT_CARD) -it else it }
+        done(guard { repo.createAccounts(listOf(NewAccount(name.trim(), kind, signed, LocalDate.now())), UUID.randomUUID().toString()) })
     }
 
     fun save(f: AddForm, done: (CommandResult) -> Unit) = viewModelScope.launch {
@@ -282,6 +385,13 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
                 else -> repo.post(command, details, f.key)
             }.also { if (it is CommandResult.Success) f.learn.forEach { r -> learn(r) } }
         })
+    }
+
+    /** Changes only the amount. Everything else about the entry is carried over as it is. */
+    fun changeAmount(id: String, minor: Long, key: String, funds: List<FundBalance>, links: Map<String, String>, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        val e = repo.editable(id) ?: return@launch done(CommandResult.NotFound)
+        save(AddForm(e.type, minor, e.accountId, e.toAccountId, e.categoryId, e.title, LocalDate.ofEpochDay(e.epochDay), key, notes = e.notes, feeMinor = e.feeMinor, feeCategoryId = e.feeCategoryId, editingId = e.id,
+            fund = funds.find { it.id == e.fundId }, eventLink = EventLink(links[e.logicalEventId]).takeIf { e.type == AddType.EXPENSE }), done)
     }
 
     fun reverse(entryId: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.reverse(entryId) }) }

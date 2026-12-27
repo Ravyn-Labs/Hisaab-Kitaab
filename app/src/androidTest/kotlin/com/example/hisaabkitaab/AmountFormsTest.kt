@@ -21,7 +21,7 @@ import java.time.LocalDate
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AmountFormsTest : ScreenTest() {
-    private val negative = "without a minus sign"; private val invalid = "valid amount above zero"; private val large = "too large"; private val precise = "two decimal places"
+    private val negative = "without a minus sign"; private val invalid = "amount above zero"; private val large = "too large"; private val precise = "two decimals"
     private val bad = linkedMapOf("" to "Enter an amount", "-500" to negative, "−1,000.50" to negative, "-0" to negative, "0" to invalid, "0.00" to invalid, "abc" to invalid, "1e5" to invalid,
         "--5" to invalid, "5-" to invalid, "+5" to invalid, "1.2.3" to invalid, "1,23" to invalid, "Rs 5" to invalid, "=1+1" to invalid, "NaN" to invalid, "1.005" to precise,
         "0.001" to precise, "10000000000.01" to large, "99999999999999999999" to large)
@@ -39,8 +39,8 @@ class AmountFormsTest : ScreenTest() {
     }
     @Test fun expenseIncomeAndTransferRefuseBadAmounts() {
         openAdd("Expense"); pick("Paid from", "Bank"); pick("Category", "Groceries"); refuses("Amount") { save() }
-        ui.onNode(hasText("Income") and isSelectable()).performScrollTo().press(); pick("Category", "Salary"); refuses("Amount") { save() }
-        ui.onNode(hasText("Transfer") and isSelectable()).performScrollTo().press(); pick("To", "Cash"); refuses("Amount") { save() }
+        ui.onNode(hasText("Income") and isSelectable()).press(); pick("Category", "Salary"); refuses("Amount") { save() }
+        ui.onNode(hasText("Transfer") and isSelectable()).press(); pick("To", "Cash"); refuses("Amount") { save() }
         field("Amount").performTextReplacement("100")
         val before = entries()
         listOf("-5" to negative, "abc" to invalid, "1.005" to precise, "99999999999" to large).forEach { (t, m) -> ui.onNode(hasText("Fee", substring = true) and hasSetTextAction()).performScrollTo().performTextReplacement(t); save(); wait(m) }
@@ -59,7 +59,7 @@ class AmountFormsTest : ScreenTest() {
         val good = linkedMapOf("0.01" to 1L, ".5" to 50L, "5." to 500L, "007" to 700L, "1,234.56" to 123_456L, "12,34,567" to 123_456_700L, " 42 " to 4_200L, "9999999999.99" to 999_999_999_999L, "10000000000" to 1_000_000_000_000L)
         for (type in listOf("Income", "Expense")) good.forEach { (text, minor) ->
             openAdd(type); field("Amount").performTextReplacement(text); pick(if (type == "Income") "Received in" else "Paid from", "Bank"); pick("Category", if (type == "Income") "Salary" else "Groceries"); save()
-            ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000)
+            ui.waitUntilDoesNotExist(hasText("Description"), 10_000)
             val row = runBlocking { services.db.ledger().activity("", 1).first().single() }
             assertEquals("$type $text", minor, row.amountMinor)
         }
@@ -71,26 +71,26 @@ class AmountFormsTest : ScreenTest() {
             assertEquals(10_000_000L, services.db.ledger().balances().first().single { it.name == "Bank" }.balanceMinor)
         }
         // Totals of billions still draw on every tab.
-        tap("Insights"); wait("Month by month"); tap("Wallets"); wait("Rs. 100,000"); tap("Activity"); wait("10,000,000,000")
+        tap("Insights"); wait("Personal spending"); tap("Wallets"); wait("Rs. 100,000"); tap("Activity"); wait("10,000,000,000")
     }
 
     @Test fun openingBalancesFollowTheAccountType() {
         fun add(kind: String, name: String, balance: String) {
             tap("Wallets"); ui.onNodeWithText("Add account").performScrollTo().performClick(); wait("Type")
             if (kind != "Cash") pick("Type", kind); field("Name").performTextReplacement(name)
-            ui.onNode(hasSetTextAction() and (hasText("Balance now") or hasText("Amount owed now"))).performTextReplacement(balance)
+            ui.onNode(hasSetTextAction() and (hasText("Current balance") or hasText("Current amount owed"))).performTextReplacement(balance)
             ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().performClick()
         }
         add("Cash", "Purse", "-100"); wait(negative)
-        ui.onNode(hasSetTextAction() and hasText("Balance now")).performTextReplacement("0"); ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().performClick()
-        ui.waitUntilDoesNotExist(hasText("Balance now"), 10_000)
-        add("Bank", "Overdrawn", "-250.75"); ui.waitUntilDoesNotExist(hasText("Balance now"), 10_000)
-        add("Credit card", "Card", "3,000"); ui.waitUntilDoesNotExist(hasText("Amount owed now"), 10_000)
+        ui.onNode(hasSetTextAction() and hasText("Current balance")).performTextReplacement("0"); ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().performClick()
+        ui.waitUntilDoesNotExist(hasText("Current balance"), 10_000)
+        add("Bank", "Overdrawn", "-250.75"); ui.waitUntilDoesNotExist(hasText("Current balance"), 10_000)
+        add("Credit card", "Card", "3,000"); ui.waitUntilDoesNotExist(hasText("Current amount owed"), 10_000)
         assertEquals(mapOf("Purse" to 0L, "Overdrawn" to -25_075L, "Card" to -300_000L), runBlocking { services.db.ledger().balances().first() }.associate { it.name to it.balanceMinor }.filterKeys { it !in setOf("Bank", "Cash") })
     }
 
     @Test fun budgetsAndFundsRefuseBadAmounts() {
-        tap("Insights"); wait("Set a budget"); revealRow("Set a budget"); tap("Set a budget"); wait("Monthly limit")
+        tap("Insights"); reveal("Set a budget"); ui.onNodeWithText("Set a budget").performScrollTo().performClick(); wait("Monthly limit")
         refuses("Monthly limit", sample) { save() }; tap("Cancel")
         assertTrue(runBlocking { services.db.data().allBudgets().isEmpty() })
         runBlocking { services.funds.create("Trip", com.example.hisaabkitaab.data.local.FundKind.PERSONAL, null) }

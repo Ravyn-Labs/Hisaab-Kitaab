@@ -46,8 +46,6 @@ abstract class ScreenTest {
     protected fun messageGone() { wait("Undo"); ui.mainClock.advanceTimeBy(11_000); gone("Undo") }
     /** Scrolls the list on screen until [t] is there. */
     protected fun reveal(t: String) { ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t, substring = true)) }
-    /** Scrolls to a row that can be tapped, not to a sentence that mentions it. */
-    protected fun revealRow(t: String) { ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(t) and hasClickAction()); ui.waitForIdle() }
     protected fun field(label: String) = ui.onNode(hasText(label) and hasSetTextAction())
     protected fun type(label: String, text: String) { ui.waitUntilAtLeastOneExists(hasText(label) and hasSetTextAction(), 10_000)
         runCatching { field(label).performScrollTo() }; field(label).performTextReplacement(text) }
@@ -59,19 +57,26 @@ abstract class ScreenTest {
     /** Pressed directly, because the keyboard sliding in moves these while a tap by position is on its way. */
     protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()
-    /** Home adds from its own buttons, the other tabs from Add. */
-    protected fun startAdd() { startPanel(); tap("Details") }
-    /** Stops at the compact panel. */
-    protected fun startPanel() { val add = hasContentDescription("Add") and hasClickAction(); val home = hasText("Expense") and hasClickAction()
-        ui.waitUntil(15_000) { ui.onAllNodes(add or home).fetchSemanticsNodes().isNotEmpty() }; ui.onAllNodes(add or home).onFirst().performClick(); ui.waitForIdle() }
-    protected fun openAdd(type: String) { startAdd(); wait("Title (optional)"); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
-    protected fun openMore(kind: String) { startAdd(); wait("Title (optional)"); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }
+    /** The full form, where every kind of entry can be chosen. Transfer opens it directly. */
+    protected fun openForm() {
+        val add = hasContentDescription("Add") and hasClickAction()
+        ui.waitUntilAtLeastOneExists(add, 15_000)
+        ui.onNode(add).press()
+        val transfer = hasText("Transfer") and hasClickAction()
+        ui.waitUntilAtLeastOneExists(transfer, 15_000)
+        ui.onNode(transfer).press()
+        wait("Save and add another")
+        ui.onNode(hasText("More details") and hasClickAction()).performScrollTo().press()
+        ui.waitForIdle()
+    }
+    protected fun openAdd(type: String) { openForm(); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
+    protected fun openMore(kind: String) { openForm(); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }
     protected fun saved() {
         save()
-        try { ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000) } catch (e: ComposeTimeoutException) { throw AssertionError("The form stayed open showing: " + shown(), e) }
+        try { ui.waitUntilDoesNotExist(hasText("Save") and hasClickAction(), 10_000) } catch (e: ComposeTimeoutException) { throw AssertionError("The form stayed open showing: " + shown(), e) }
     }
     protected fun shown() = ui.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes().flatMap { n ->
         n.config.getOrNull(SemanticsProperties.EditableText)?.text?.let { listOf("[$it]") } ?: n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-    protected fun expense(amount: String, title: String, category: String = "Groceries") { openAdd("Expense"); type("Amount", amount); pick("Paid from", "Bank"); pick("Category", category); type("Title (optional)", title); saved() }
+    protected fun expense(amount: String, title: String, category: String = "Groceries") { openAdd("Expense"); type("Amount", amount); pick("Paid from", "Bank"); pick("Category", category); type("Description", title); saved() }
     protected fun balance(name: String) = runBlocking { services.db.ledger().balances().first().single { it.name == name }.balanceMinor }
 }

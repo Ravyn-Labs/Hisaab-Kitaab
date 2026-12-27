@@ -1,11 +1,5 @@
 package com.example.hisaabkitaab.feature
 
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontWeight
-import com.example.hisaabkitaab.core.ui.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +34,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
 
+/** "Today" and "Yesterday" where they apply, otherwise the date. */
+@Composable fun dayLabel(epochDay: Long): String = when (LocalDate.now().toEpochDay() - epochDay) {
+    0L -> stringResource(R.string.today); 1L -> stringResource(R.string.yesterday); else -> shortDate(epochDay) }
+
 fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
 /** A dated button. Only days between [min] and [max] can be chosen; a day already set stays available. */
@@ -46,24 +45,18 @@ fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(Da
 @Composable
 fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onPick: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).clickableRow { open = true }.heightIn(min = 56.dp).padding(end = 16.dp), Arrangement.spacedBy(10.dp), androidx.compose.ui.Alignment.CenterVertically) {
-        FieldStone(LocalIsland.current.blue, Icons.Outlined.Event); Text(text, Modifier.weight(1f).padding(start = 2.dp), style = MaterialTheme.typography.bodyLarge)
+    TextButton({ open = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.CalendarToday, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(text) }
+    if (open) {
+        val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
+        val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year
+        val state = rememberDatePickerState((epochDay ?: LocalDate.now().toEpochDay()).coerceIn(first, last) * 86_400_000L, yearRange = years, selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = Math.floorDiv(utcTimeMillis, 86_400_000L) in first..last
+            override fun isSelectableYear(year: Int) = year in years
+        })
+        DatePickerDialog({ open = false }, {
+            TextButton({ state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()) }; open = false }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.ok)) }
+        }) { DatePicker(state) }
     }
-    if (open) DateDialog(epochDay, max, min, { open = false }, onPick)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun DateDialog(epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onClose: () -> Unit, onPick: (Long) -> Unit) {
-    val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
-    val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year
-    val state = rememberDatePickerState((epochDay ?: LocalDate.now().toEpochDay()).coerceIn(first, last) * 86_400_000L, yearRange = years, selectableDates = object : SelectableDates {
-        override fun isSelectableDate(utcTimeMillis: Long) = Math.floorDiv(utcTimeMillis, 86_400_000L) in first..last
-        override fun isSelectableYear(year: Int) = year in years
-    })
-    DatePickerDialog(onClose, {
-        TextButton({ state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()) }; onClose() }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.ok)) }
-    }) { DatePicker(state) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,8 +64,8 @@ internal fun DateDialog(epochDay: Long?, max: Long = DayLimits.entryMax(), min: 
 internal fun SubScreen(title: String, back: () -> Unit, snack: SnackbarHostState? = null, content: @Composable (PaddingValues) -> Unit) {
     BackHandler(onBack = back)
     // Keeps the box being typed in above the keyboard.
-    Scaffold(Modifier.imePadding(), topBar = { TopAppBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
-        IconButton(back, Modifier.padding(start = 8.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { snack?.let { SnackbarHost(it) } }, content = content)
+    Scaffold(Modifier.imePadding(), topBar = { ShopBar({ Text(title, Modifier.semantics { heading() }) }, navigationIcon = {
+        IconButton(back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { snack?.let { SnackbarHost(it) } }, content = content)
 }
 
 @Composable
@@ -95,21 +88,27 @@ fun reconciliationText(r: ReconciliationState?): String = when {
 fun AccountScreen(vm: LedgerViewModel, a: AccountBalance, pendingDrafts: Int, snack: SnackbarHostState, back: () -> Unit, onOpen: (ActivityRow) -> Unit) {
     val rows by remember(a.id) { vm.accountActivity(a.id) }.collectAsStateWithLifecycle(null)
     val checks by vm.reconciliations.collectAsStateWithLifecycle()
+    val history by remember(a.id) { vm.checks(a.id) }.collectAsStateWithLifecycle(emptyList())
     var renaming by remember { mutableStateOf(false) }
     var archiving by remember { mutableStateOf(false) }
     var checking by rememberSaveable { mutableStateOf(false) }
     val card = a.kind == AccountKind.CREDIT_CARD
     SubScreen(a.name, back, snack) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { PageIsland(accountColor(a.kind, LocalIsland.current)) {
-                Text(stringResource(if (card) (if (a.balanceMinor > 0) R.string.prepaid else R.string.owed) else R.string.recorded_balance), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                BigFigure(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor))
-                Text(reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodyMedium)
-                if (a.archived) Text(stringResource(R.string.archived_account), fontWeight = FontWeight.Bold)
-            } }
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                if (!a.archived) MainButton(stringResource(R.string.check_balance)) { checking = true }
-                ActionGrid(listOf(Act(stringResource(R.string.rename)) { renaming = true }, Act(stringResource(if (a.archived) R.string.unarchive else R.string.archive)) { if (a.archived) vm.setArchived(a.id, false) else archiving = true }), Modifier.padding(top = 10.dp))
+                Text(stringResource(if (card) (if (a.balanceMinor > 0) R.string.prepaid else R.string.owed) else R.string.recorded_balance), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(money(if (card) Math.abs(a.balanceMinor) else a.balanceMinor), style = MaterialTheme.typography.headlineMedium.merge(Tabular))
+                Text(reconciliationText(checks[a.id]), style = MaterialTheme.typography.bodyMedium)
+                if (a.archived) Text(stringResource(R.string.archived_account), color = MaterialTheme.colorScheme.error)
+            }
+            item {
+                if (!a.archived) Button({ checking = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.check_balance)) }
+                Row {
+                    TextButton({ renaming = true }) { Text(stringResource(R.string.rename)) }
+                    TextButton({ if (a.archived) vm.setArchived(a.id, false) else archiving = true }) { Text(stringResource(if (a.archived) R.string.unarchive else R.string.archive)) }
+                }
+                if (history.isNotEmpty()) { SectionTitle(stringResource(R.string.balance_history))
+                    history.take(5).forEach { h -> LabelledAmount(shortDate(h.epochDay), money(if (card) -h.balanceMinor else h.balanceMinor), MaterialTheme.typography.bodyMedium) } }
                 SectionTitle(stringResource(R.string.activity))
             }
             if (rows?.isEmpty() == true) item { Empty(stringResource(R.string.no_activity)) }
@@ -175,17 +174,16 @@ fun CategoriesScreen(vm: LedgerViewModel, back: () -> Unit) {
     val list = all.filter { it.direction == direction }
     val ordered = list.filter { it.parentId == null }.flatMap { p -> listOf(p) + list.filter { it.parentId == p.id } }
     SubScreen(stringResource(R.string.categories), back) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(start = PageSide, end = PageSide, bottom = 24.dp)) {
-            item { Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 CategoryDirection.entries.forEach { d -> FilterChip(direction == d, { direction = d }, { Text(stringResource(if (d == CategoryDirection.EXPENSE) R.string.import_expenses else R.string.import_income)) }) } } }
-            item { AddRow(R.string.add_category) { adding = true } }
+            item { TextButton({ adding = true }, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.add_category)) } }
             items(ordered, key = { it.id }) { c ->
                 val parentArchived = c.parentId != null && list.find { it.id == c.parentId }?.archived == true
-                val isle = LocalIsland.current; val child = c.parentId != null
-                Box(Modifier.padding(start = if (child) 30.dp else 0.dp)) {
-                    StoneRow({ NameStone(c.name, if (c.archived) MaterialTheme.colorScheme.surfaceVariant else if (direction == CategoryDirection.EXPENSE) isle.coral else isle.land, if (child) 36.dp else 46.dp) }, c.name, if (c.archived) stringResource(R.string.archived) else null, { renaming = c }) {
-                        if (!parentArchived) TextButton({ vm.archiveCategory(c.id, !c.archived) }) { Text(stringResource(if (c.archived) R.string.unarchive else R.string.archive)) } }
-                }
+                ListItem({ Text(c.name) }, Modifier.clickableRow { renaming = c }.padding(start = if (c.parentId != null) 24.dp else 0.dp),
+                    leadingContent = { Mark(categoryIcon(c)) }, supportingContent = if (c.archived) ({ Text(stringResource(R.string.archived)) }) else null,
+                    trailingContent = { if (!parentArchived) TextButton({ vm.archiveCategory(c.id, !c.archived) }) { Text(stringResource(if (c.archived) R.string.unarchive else R.string.archive)) } },
+                    colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
             }
         }
     }

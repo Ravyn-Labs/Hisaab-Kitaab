@@ -1,9 +1,5 @@
 package com.example.hisaabkitaab.feature
 
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.Icons
-import com.example.hisaabkitaab.core.ui.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,20 +35,16 @@ fun RulesScreen(vm: LedgerViewModel, accounts: List<AccountBalance>, categories:
     var editing by remember { mutableStateOf<Pair<Boolean, RuleEntity?>>(false to null) }
     var nothing by remember { mutableStateOf(false) }
     SubScreen(stringResource(R.string.rules), back, snack) { inner ->
-        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(horizontal = PageSide, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { PageIsland(LocalIsland.current.lilac) {
-                BigFigure(pluralStringResource(R.plurals.rules_count, rules.size, rules.size)); Text(stringResource(R.string.rules_help), style = MaterialTheme.typography.bodyMedium)
-            } }
-            if (undo.isNotEmpty()) item { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) { Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (undo.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(pluralStringResource(R.plurals.rule_changed, undo.size, undo.size), Modifier.weight(1f)); TextButton({ vm.undoRule() }) { Text(stringResource(R.string.undo)) } } } }
-            item { MainButton(stringResource(R.string.add_rule)) { editing = true to null } }
+            item { Button({ editing = true to null }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_rule)) } }
             if (rules.isEmpty()) item { Empty(stringResource(R.string.no_rules)) }
             items(rules, key = { it.id }) { r ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.clickableRow { editing = true to r }.padding(18.dp), Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Stone(LocalIsland.current.lilac, Icons.Outlined.AutoFixHigh, 46.dp, LocalIsland.current.ink)
-                            Text(ruleName(r), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest), border = CardDefaults.outlinedCardBorder()) {
+                    Column(Modifier.clickableRow { editing = true to r }.padding(16.dp), Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(ruleName(r), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             Switch(r.enabled, { vm.saveRule(r.copy(enabled = it)) })
                         }
                         Text(listOfNotNull(categories.find { it.id == r.categoryId }?.name, accounts.find { it.id == r.accountId }?.name, funds.find { it.id == r.fundId }?.name, r.title).joinToString(" · "))

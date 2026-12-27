@@ -27,28 +27,27 @@ class CoreJourneyTest {
     }
     private fun account(kind: String, name: String, balance: String) {
         pick("Type", kind); field("Name").performTextReplacement(name)
-        ui.onNode(hasSetTextAction() and (hasText("Balance now") or hasText("Amount owed now"))).performTextInput(balance)
+        ui.onNode(hasSetTextAction() and (hasText("Current balance") or hasText("Current amount owed"))).performTextInput(balance)
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press()
     }
     private fun entry(type: String, amount: String, from: String, second: Pair<String, String>, fromLabel: String) {
-        val add = hasContentDescription("Add") and hasClickAction(); ui.waitUntilAtLeastOneExists(add, 15_000); ui.onNode(add).press(); waitText("Details"); ui.onNode(hasText("Details") and hasClickAction()).press(); waitText("Title (optional)")
-        ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).performClick()
+        ui.onNode(hasContentDescription("Add") and hasClickAction()).press(); ui.waitForIdle(); tap("Transfer"); waitText("Save and add another")
+        ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press()
         field("Amount").performTextInput(amount); pick(fromLabel, from); pick(second.first, second.second)
         ui.onNodeWithText("Save").press()
-        ui.waitUntilDoesNotExist(hasText("Title (optional)"), 10_000)
+        ui.waitUntilDoesNotExist(hasText("Save and add another"), 10_000)
     }
 
     @Test fun accountsSpendingTransferAndCardRepayment() {
-        tap("Get started"); account("Bank", "Test Bank", "20000")
+        tap("Start fresh"); waitText("Where do you keep money?"); tap("Other"); waitText("Name"); field("Name").performTextReplacement("Test Bank"); ui.onNode(hasSetTextAction() and hasContentDescription("Current balance", substring = true)).performTextInput("20000"); ui.onNode(hasSetTextAction() and hasContentDescription("Current balance", substring = true)).performImeAction(); waitText("Rs. 20,000"); tap("Continue"); tap("Get started"); waitText("Combined balance")
         tap("Wallets"); tap("Add account"); account("Credit card", "Test Card", ""); waitText("Test Card")
-        tap("Add account"); waitText("Balance now"); field("Name").performTextReplacement("Pocket")
+        tap("Add account"); waitText("Current balance"); field("Name").performTextReplacement("Pocket")
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press(); waitText("Pocket")
         entry("Expense", "1200", "Test Bank", "Category" to "Groceries", "Paid from")
         entry("Transfer", "5000", "Test Bank", "To" to "Pocket", "From")
         entry("Expense", "3000", "Test Card", "Category" to "Shopping", "Paid from")
         entry("Transfer", "3000", "Test Bank", "To" to "Test Card", "From")
-        // Lists leave out "Rs."; screen readers still hear it.
-        for (t in listOf("Rs. 10,800", "Rs. 5,000")) ui.waitUntilAtLeastOneExists(hasContentDescription(t), 15_000)
-        tap("Home"); waitText("Rs. 15,800"); ui.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rs. 4,200")); waitText("Rs. 4,200")
+        tap("Wallets"); waitText("Rs. 10,800"); waitText("Rs. 5,000")
+        tap("Home"); waitText("Rs. 15,800"); waitText("Rs. 4,200")
     }
 }

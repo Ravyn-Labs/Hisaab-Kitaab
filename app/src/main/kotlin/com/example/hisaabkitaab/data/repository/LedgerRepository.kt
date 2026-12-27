@@ -27,6 +27,9 @@ data class EditableEntry(
 /** One category change, with what is needed to put it back. */
 data class Recategorised(val entryId: String, val oldCategoryId: String)
 
+/** [balanceMinor] is signed like the ledger: a card debt is below zero. */
+data class NewAccount(val name: String, val kind: AccountKind, val balanceMinor: Long?, val day: LocalDate)
+
 data class ImportEntry(val stableKey: String, val command: EntryCommand, val details: EntryDetails)
 sealed interface ImportOutcome {
     data class Done(val batchId: String, val added: Int, val alreadyPresent: Int) : ImportOutcome
@@ -56,12 +59,34 @@ class LedgerRepository(
             PostingFactory.incomeAccount(currency), PostingFactory.expenseAccount(currency), PostingFactory.equityAccount(currency),
         ).map { AccountEntity(it.id, it.id, it.kind, it.currency, createdAt = 0) })
         dao.seedCategories(DefaultCategories.all)
+        // Clearer names for two built-in categories, but only where the user never used or renamed them.
+        db.manage().renameUnused("income.allowance", "Allowance", "Pocket money"); db.manage().renameUnused("income.gift", "Gift", "Family gift")
     }
 
     /** Creates the account together with its opening entry, so neither can exist half-done. */
-    suspend fun createAccount(name: String, kind: AccountKind, openingMinor: Long, date: LocalDate, currency: String = "PKR"): CommandResult {
+    /** Several accounts at once: all of them or none. A null balance is not known yet, which is different from zero. */
+    suspend fun createAccounts(list: List<NewAccount>, key: String): CommandResult = try { db.withTransaction {
+        if (dao.account("$key:0") != null) return@withTransaction CommandResult.Success("$key:0", alreadyApplied = true)
+        list.forEachIndexed { i, a ->
+            val r = createAccount(a.name, a.kind, a.balanceMinor ?: 0, a.day, id = "$key:$i"); if (r !is CommandResult.Success) throw Rollback(r)
+            if (a.balanceMinor != null) db.manage().addReconciliation(ReconciliationEntity(accountId = r.entryId, epochDay = a.day.toEpochDay(), balanceMinor = a.balanceMinor, postingCount = db.manage().postingCountAsOf(r.entryId, a.day.toEpochDay()), createdAt = now()))
+        }
+        CommandResult.Success("$key:0")
+    } } catch (r: Rollback) { r.result }
+
+    /** Puts a wrong opening right while the account has nothing else in it. The old one is reversed and stays in the history. */
+    suspend fun correctOpening(id: String, name: String, balanceMinor: Long, day: LocalDate): CommandResult = try { db.withTransaction {
+        val account = account(id) ?: return@withTransaction CommandResult.NotFound
+        if (dao.usedCount(id) > 0) return@withTransaction CommandResult.Conflict
+        dao.openings(id).forEach { val r = reverseInTransaction(it, "reverse:$it"); if (r !is CommandResult.Success) throw Rollback(r) }
+        if (balanceMinor != 0L) { val r = postInTransaction(EntryCommand.Opening(account, balanceMinor), EntryDetails(day), "opening:$id:${newId()}"); if (r !is CommandResult.Success) throw Rollback(r) }
+        db.manage().renameAccount(id, name.trim())
+        db.manage().addReconciliation(ReconciliationEntity(accountId = id, epochDay = day.toEpochDay(), balanceMinor = balanceMinor, postingCount = db.manage().postingCountAsOf(id, day.toEpochDay()), createdAt = now()))
+        CommandResult.Success(id)
+    } } catch (r: Rollback) { r.result }
+
+    suspend fun createAccount(name: String, kind: AccountKind, openingMinor: Long, date: LocalDate, currency: String = "PKR", id: String = newId()): CommandResult {
         require(kind.isUserAccount && name.isNotBlank())
-        val id = newId()
         return try {
             db.withTransaction {
                 dao.insertAccount(AccountEntity(id, name.trim(), kind, currency, createdAt = now()))
@@ -93,6 +118,7 @@ class LedgerRepository(
         if (e.reversesId != null || dao.isReversed(entryId)) return@withTransaction null
         val rows = dao.postings(entryId).map { it to dao.account(it.accountId)!!.kind }
         val own = rows.filter { it.second.isUserAccount }.map { it.first }
+        if (rows.any { it.second == AccountKind.BROKER || it.second == AccountKind.TRANSIT }) return@withTransaction null // The ordinary form has no place for these.
         fun make(type: AddType, amount: Long, account: String, to: String? = null, category: String? = null, fee: PostingEntity? = null) =
             EditableEntry(entryId, type, amount, account, to, category, fee?.signedMinor ?: 0, fee?.categoryId, e.title, e.notes, e.epochDay, e.version, e.fundId, e.logicalEventId)
         when (e.type) {
@@ -123,6 +149,25 @@ class LedgerRepository(
         }
     } catch (r: Rollback) { r.result }
 
+    private suspend fun transit(broker: LedgerAccount): LedgerAccount { val id = "transit:${broker.id}"
+        dao.seedAccounts(listOf(AccountEntity(id, dao.account(broker.id)!!.name, AccountKind.TRANSIT, broker.currency, createdAt = now()))); return account(id)!! }
+    /** The money has left the bank but is not at the broker yet. It is the user's own all the way, so it is never spending. */
+    suspend fun sendToBroker(from: LedgerAccount, broker: LedgerAccount, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction { postInTransaction(EntryCommand.Transfer(from, transit(broker), amount), EntryDetails(date), key) }
+    /** The deposit from [event] arrived. Anything missing was a charge on the way. Confirming again changes nothing. */
+    suspend fun arriveAtBroker(broker: LedgerAccount, event: String, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction {
+        if (db.data().effectiveBySource("broker:$event").isNotEmpty()) return@withTransaction CommandResult.Conflict
+        val sent = db.extras().sentAmount(event) ?: return@withTransaction CommandResult.NotFound
+        if (amount > sent) return@withTransaction CommandResult.Invalid(LedgerError.EXCEEDS_OUTSTANDING)
+        postInTransaction(EntryCommand.Transfer(transit(broker), broker, amount, sent - amount, "fees".takeIf { amount < sent }), EntryDetails(date, source = "broker:$event"), key)
+    }
+
+    /** Gives up what is left of one loan. No cash moves and nothing counts as income or spending. */
+    suspend fun writeOff(account: LedgerAccount, debtEvent: String, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction {
+        val r = postInTransaction(EntryCommand.WriteOff(account, amount, 0), EntryDetails(date), key)
+        if (r is CommandResult.Success) db.extras().setPayment(DebtPaymentEntity(dao.entry(r.entryId)!!.logicalEventId, debtEvent))
+        r
+    }
+
     suspend fun setArchived(id: String, archived: Boolean) = dao.setArchived(id, archived) == 1
 
     suspend fun post(command: EntryCommand, details: EntryDetails, idempotencyKey: String): CommandResult =
@@ -133,10 +178,55 @@ class LedgerRepository(
         dao.entryByKey("draft:$draftId")?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
         val draft = db.capture().draft(draftId) ?: return@withTransaction CommandResult.NotFound
         if (draft.status != DraftStatus.PENDING) return@withTransaction CommandResult.Conflict
-        val r = postInTransaction(command, details.copy(source = "capture", sourceDraftId = draftId, occurredAt = draft.receivedAt), "draft:$draftId")
+        val r = postInTransaction(command, details.copy(source = "capture", sourceDraftId = draftId, occurredAt = draft.occurredAt.takeIf { details.date.toEpochDay() == draft.epochDay }), "draft:$draftId")
         if (r is CommandResult.Success) db.capture().resolve(draftId, DraftStatus.CONFIRMED)
         r
     }
+
+    /** Two alerts that are the two halves of one transfer. What left beyond what arrived is the fee. */
+    suspend fun confirmTransfer(outId: String, inId: String, from: LedgerAccount, to: LedgerAccount, feeCategoryId: String): CommandResult = try { db.withTransaction {
+        dao.entryByKey("draft:$outId")?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
+        val out = db.capture().draft(outId); val into = db.capture().draft(inId)
+        if (out == null || into == null) return@withTransaction CommandResult.NotFound
+        if (out.status != DraftStatus.PENDING || into.status != DraftStatus.PENDING || out.amountMinor == null || into.amountMinor == null) return@withTransaction CommandResult.Conflict
+        val fee = if (out.amountMinor > into.amountMinor) out.amountMinor - into.amountMinor else out.feeMinor ?: 0
+        val r = confirmDraft(outId, EntryCommand.Transfer(from, to, into.amountMinor, fee, feeCategoryId.takeIf { fee > 0 }), EntryDetails(LocalDate.ofEpochDay(out.epochDay)))
+        if (r is CommandResult.Success) { if (db.capture().link(inId, dao.entry(r.entryId)!!.logicalEventId) != 1) throw Rollback(CommandResult.Conflict) }
+        r
+    } } catch (r: Rollback) { r.result }
+
+    /**
+     * Compares [reportedMinor], as the bank gave it at [at] on [day], with the records at that moment. Anything posted later
+     * stays. A difference is refused unless [adjustReason] says why it should be recorded, and a newer check is never replaced.
+     */
+    suspend fun checkReported(account: LedgerAccount, day: LocalDate, at: Long, reportedMinor: Long, adjustReason: String?, draftId: String?, key: String): CommandResult = try { db.withTransaction {
+        dao.entryByKey(key)?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
+        val last = db.manage().lastCheck(account.id)
+        if (last != null && last.epochDay > day.toEpochDay()) return@withTransaction CommandResult.Dependent
+        val later = db.capture().balanceAt(account.id, day.toEpochDay(), at).later
+        val r = reconcile(account, day, Math.addExact(reportedMinor, later), adjustReason, key)
+        if (r !is CommandResult.Success) throw Rollback(r)
+        draftId?.let { id -> db.capture().draft(id)?.let { d -> db.capture().olderBalancesDone(d.source, d.accountHint, d.receivedAt); db.capture().balanceDone(id); if (d.kind == com.example.hisaabkitaab.domain.capture.AlertKind.BALANCE) db.capture().resolve(id, DraftStatus.CONFIRMED) } }
+        r
+    } } catch (r: Rollback) { r.result }
+
+    /**
+     * Opens an account from a reported balance. With [covered] the balance is the starting point and every waiting alert up to then is
+     * already in it. Without it the account starts from before this payment, which then still has to be recorded once.
+     */
+    suspend fun openFromBalance(name: String, kind: AccountKind, draftId: String, covered: Boolean): CommandResult = try { db.withTransaction {
+        val d = db.capture().draft(draftId) ?: return@withTransaction CommandResult.NotFound
+        val reported = d.balanceMinor?.let { if (kind == AccountKind.CREDIT_CARD) -it else it }
+        if (reported == null || d.balanceDone || d.status == DraftStatus.COVERED || d.status == DraftStatus.IGNORED) return@withTransaction CommandResult.Conflict
+        val before = if (covered) reported else Math.subtractExact(reported, d.effectMinor ?: return@withTransaction CommandResult.Conflict)
+        val day = LocalDate.ofEpochDay(d.epochDay)
+        val r = createAccount(name, kind, before, day)
+        if (r !is CommandResult.Success) throw Rollback(r)
+        d.accountHint?.let { db.manage().setMask(r.entryId, it) }
+        if (covered) { db.capture().cover(d.source, d.accountHint, d.receivedAt); db.capture().balanceDone(d.id)
+            db.manage().addReconciliation(ReconciliationEntity(accountId = r.entryId, epochDay = d.epochDay, balanceMinor = reported, postingCount = db.manage().postingCountAsOf(r.entryId, d.epochDay), createdAt = now())) }
+        r
+    } } catch (r: Rollback) { r.result }
 
     /**
      * Moves several entries to new categories, keeping each earlier version. All of them change or none do.
@@ -213,6 +303,7 @@ class LedgerRepository(
         val overpaid = dao.postings(entryId).map { it.accountId }.distinct().any { id ->
             when (dao.account(id)?.kind) {
                 AccountKind.RECEIVABLE -> db.people().balance(id) < 0
+                AccountKind.TRANSIT -> db.people().balance(id) < 0 // It has already arrived, so sending it cannot be undone first.
                 AccountKind.PAYABLE, AccountKind.CUSTODIAL -> db.people().balance(id) > 0
                 else -> false
             }
@@ -225,6 +316,7 @@ class LedgerRepository(
     private suspend fun withCurrentLimits(c: EntryCommand, details: EntryDetails): EntryCommand = when (c) {
         is EntryCommand.RepaidToUser -> c.copy(outstandingMinor = db.people().balance(c.receivable.id))
         is EntryCommand.RepayBorrowed -> c.copy(outstandingMinor = -db.people().balance(c.payable.id))
+        is EntryCommand.WriteOff -> c.copy(outstandingMinor = Math.abs(db.people().balance(c.account.id)))
         is EntryCommand.CustodialSpend -> c.copy(heldMinor = -db.people().balance(c.custodial.id))
         is EntryCommand.Refund -> details.refundOfEvent?.let { c.copy(refundableMinor = db.people().spent(it) - db.people().refunded(it)) } ?: c
         else -> c

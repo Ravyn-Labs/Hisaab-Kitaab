@@ -13,12 +13,19 @@ import com.example.hisaabkitaab.app.MainActivity
 import com.example.hisaabkitaab.app.OpenResult
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.data.repository.AddType
-import com.example.hisaabkitaab.feature.PlanView
-import com.example.hisaabkitaab.feature.planFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+
+/** The same two figures Home leads with. */
+data class WidgetFigures(val combined: Long, val spent: Long)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+fun figuresFlow(db: com.example.hisaabkitaab.data.local.AppDatabase, startDay: kotlinx.coroutines.flow.Flow<Int>): kotlinx.coroutines.flow.Flow<WidgetFigures?> = startDay.flatMapLatest { first ->
+    val today = java.time.LocalDate.now(); val month = com.example.hisaabkitaab.core.time.Period.monthly(today, first)
+    kotlinx.coroutines.flow.combine(db.ledger().balances(), db.ledger().periodTotals(month.start.toEpochDay(), today.toEpochDay() + 1)) { a, t ->
+        if (a.isEmpty()) null else WidgetFigures(com.example.hisaabkitaab.domain.ledger.Figures.combined(a.map { com.example.hisaabkitaab.domain.ledger.Holding(it.kind, it.balanceMinor) }), t.spending) } }
 
 /** Home screen widgets. Each tap opens the app, so the app lock still applies. */
 object Widgets {
@@ -33,25 +40,25 @@ object Widgets {
     }
 
     /** Amounts appear only if the user opted in and is not hiding amounts in the app. */
-    fun summary(context: Context, plan: PlanView?) = RemoteViews(context.packageName, R.layout.widget_summary).apply {
-        val show = plan != null && mayShow(context)
-        setTextViewText(R.id.per_day, if (show) formatPkr(plan!!.plan.daily) else context.getString(R.string.hidden_amount))
-        setTextViewText(R.id.available, if (show) context.getString(R.string.widget_available, formatPkr(plan!!.plan.available)) else context.getString(R.string.widget_open))
+    fun summary(context: Context, figures: WidgetFigures?) = RemoteViews(context.packageName, R.layout.widget_summary).apply {
+        val show = figures != null && mayShow(context)
+        setTextViewText(R.id.per_day, if (show) formatPkr(figures!!.combined) else context.getString(R.string.hidden_amount))
+        setTextViewText(R.id.available, if (show) context.getString(R.string.widget_spent, formatPkr(figures!!.spent)) else context.getString(R.string.widget_open))
         setOnClickPendingIntent(R.id.root, open(context, 14, null)); setOnClickPendingIntent(R.id.add_expense, open(context, 11, MainActivity.ACTION_ADD, AddType.EXPENSE))
     }
 
     private fun mayShow(context: Context) = (context.applicationContext as HisaabApp).ui.run { widgetAmounts.value && !hideAmounts.value }
 
-    fun update(context: Context, plan: PlanView?) {
+    fun update(context: Context, figures: WidgetFigures?) {
         val m = AppWidgetManager.getInstance(context) ?: return
-        m.getAppWidgetIds(ComponentName(context, SummaryWidget::class.java)).takeIf { it.isNotEmpty() }?.let { m.updateAppWidget(it, summary(context, plan)) }
+        m.getAppWidgetIds(ComponentName(context, SummaryWidget::class.java)).takeIf { it.isNotEmpty() }?.let { m.updateAppWidget(it, summary(context, figures)) }
     }
 
     /** For when the process was started by the system. The ledger is not opened unless amounts may be shown. */
     suspend fun refresh(context: Context) {
         val app = context.applicationContext as HisaabApp
-        val plan = if (mayShow(context)) (app.open() as? OpenResult.Ready)?.services?.let { planFlow(it.db, app.ui.startDay).first() } else null
-        update(context, plan)
+        val figures = if (mayShow(context)) (app.open() as? OpenResult.Ready)?.services?.let { figuresFlow(it.db, app.ui.startDay).first() } else null
+        update(context, figures)
     }
 }
 

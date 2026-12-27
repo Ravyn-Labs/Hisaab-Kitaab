@@ -4,7 +4,8 @@ import com.example.hisaabkitaab.core.time.Period
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.budget.PlanInputs
 import com.example.hisaabkitaab.domain.budget.SpendingPlanner
-import com.example.hisaabkitaab.domain.ledger.AccountKind
+import com.example.hisaabkitaab.domain.ledger.Figures
+import com.example.hisaabkitaab.domain.ledger.Holding
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -21,6 +22,7 @@ fun planFlow(db: AppDatabase, startDay: Flow<Int>): Flow<PlanView?> = startDay.f
         db.data().budgets(cycle.start.toEpochDay(), cycle.endExclusive.toEpochDay())) { accounts, (funds, sched), people, saved, budgets ->
         if (accounts.isEmpty()) return@combine null
         val today = LocalDate.now()
+        val held = accounts.map { Holding(it.kind, it.balanceMinor) }
         val setting = saved ?: PlanSettingEntity()
         val chosen = setting.lastDay?.let(LocalDate::ofEpochDay)
         val cycleEnd = maxOf(today, cycle.endExclusive.minusDays(1))
@@ -28,10 +30,10 @@ fun planFlow(db: AppDatabase, startDay: Flow<Int>): Flow<PlanView?> = startDay.f
         val payables = people.sumOf { it.iOwe }
         val overall = budgets.find { it.scope == BudgetEntity.OVERALL }
         val inputs = PlanInputs(
-            liquid = accounts.filter { it.kind.isLiquid }.sumOf { it.balanceMinor },
+            liquid = Figures.combined(held),
             personalFunds = funds.filter { it.kind == FundKind.PERSONAL }.sumOf { it.balanceMinor }, heldForOthers = funds.filter { it.kind == FundKind.HELD }.sumOf { it.balanceMinor },
             // A prepaid card is not spendable cash, so it never adds to what is available.
-            cardOwed = accounts.filter { it.kind == AccountKind.CREDIT_CARD }.sumOf { maxOf(0, -it.balanceMinor) },
+            cardOwed = Figures.cardDebt(held),
             owedToPeople = if (setting.includeOwed) payables else 0, extraReserve = setting.extraReserveMinor,
             // This month's budget says nothing about days after the month ends.
             budgetRemaining = overall?.takeIf { last <= cycleEnd }?.let { it.limitMinor - it.spentMinor },

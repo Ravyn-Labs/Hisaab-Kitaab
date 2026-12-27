@@ -2,6 +2,8 @@ package com.example.hisaabkitaab.data.local
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -11,10 +13,12 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     entities = [AccountEntity::class, CategoryEntity::class, EntryEntity::class, PostingEntity::class, BudgetEntity::class, CaptureDraftEntity::class,
         ReconciliationEntity::class, FundEntity::class, FundAllocationEntity::class, PlanSettingEntity::class,
         RecurringEntity::class, OccurrenceEntity::class, DueReminderEntity::class, RuleEntity::class,
-        EventGroupEntity::class, EventLinkEntity::class, PeriodCloseEntity::class],
-    version = 9, exportSchema = true,
+        EventGroupEntity::class, EventLinkEntity::class, PeriodCloseEntity::class,
+        ReceiptEntity::class, BrokerPlanEntity::class, BrokerValueEntity::class, DebtTermsEntity::class, DebtPaymentEntity::class],
+    version = 21, exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
-        AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
+        AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 21), AutoMigration(from = 20, to = 21, spec = IslandToRoseMigration::class)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun ledger(): LedgerDao
@@ -26,6 +30,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recurring(): RecurringDao
     abstract fun rules(): RuleDao
     abstract fun events(): EventDao
+    abstract fun extras(): ExtrasDao
 
     companion object {
         const val NAME = "ledger.db"
@@ -41,5 +46,20 @@ abstract class AppDatabase : RoomDatabase() {
                 .openHelperFactory(SupportOpenHelperFactory(rawKey))
                 .build()
         }
+    }
+}
+
+/** Translate draft types used by Island while keeping the draft and its original metadata. */
+class IslandToRoseMigration : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            UPDATE capture_draft
+            SET kind = CASE kind
+                WHEN 'TOPUP' THEN 'TRANSFER'
+                WHEN 'DEPOSIT' THEN 'TRANSFER'
+                ELSE 'PAYMENT'
+            END
+            WHERE kind IN ('PURCHASE', 'BILL', 'TOPUP', 'PROFIT', 'DEPOSIT', 'LOAN')
+        """.trimIndent())
     }
 }

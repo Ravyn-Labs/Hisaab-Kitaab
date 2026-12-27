@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.6.0
+
+- Rose is now the default design, with the shopfront Home and the scale for monthly income and spending.
+- Existing Island installations can upgrade in place and retain their records.
+- The downloadable build supports pasted and shared bank alerts. Automatic notification capture remains available in source builds.
+
+- SMS is the main source for automatic capture, and a bank's app fills in what never comes by SMS. The numbers of 23 banks and wallets are built in. Those of your own banks are shown and added when you switch capture on.
+- The scale weighs every transaction by itself again, as it first did. New ones stay on top of the pile.
+- Home has Coming up, where subscriptions and bills are set up, and what people owe you and you owe them.
+- The + opens the menu again. The number pad has no switch on top, closes when you tap outside it, and starts its categories with Custom, which makes a new one.
+- First-time accounts: tap every place you keep money, then type the balances straight down the list. Going back lets you change what was saved.
+- Insights shows every report on the page again.
+- Home is a shopfront: a striped awning, the scale on its counter, and a tag hanging from each pan with its total. The month title is gone, so the balance sits higher; earlier months are beside Recent activity. The weights work as before.
+- The + is a white circle in the middle of the bottom bar. Every screen has the same shop sign on top.
+- Home leads with one combined balance: recorded money today in cash, bank and wallets. Tap it for the accounts that add up to it and for what is left out. Available to spend, Per day, days left and the "ahead" or "overspent" lines are gone from Home. The plan is in Insights, Reports.
+- Entries dated after today no longer change today's balance, or this month's income and spending, before their day.
+- New first launch in three steps that can be left and resumed: start or restore, accounts, automatic capture with a demo. Several accounts can be added at once, and a balance can be left unknown.
+- The + opens the number pad directly, with Expense, Income and Transfer on top and an optional description. Categories can be searched, created, renamed and archived without leaving an entry. The account used last is remembered across months.
+- Alerts: a second source for a payment you already recorded is offered that entry. A cut-off alert is completed by the full one with the same reference. Sources that disagree, and payments you ignored before, are marked. Clear alerts can be recorded in one tap. A card bill is offered as a payment of the card, not as spending.
+- Alerts were measured on real Meezan messages. The account ending, reversals, cash deposits, shop names and charges are now read, and adverts from wallets and telecoms are thrown away. A bank's app and its SMS about one payment become one draft. A payment and its reversal can be cleared together.
+- From Android 15 the phone hides a bank's SMS while a sign-in code is unread. The app now says when that happens.
+- Insights answers three questions first: what came in and went out compared with the same days of the month before, where it went, and what changed. It can be narrowed to an account or dates. Everything else is under Reports.
+- The bottom bar shows where you are with a weight that slides between the four places.
+- Icons for categories, entries, alerts, reports and settings. Empty screens show the scale.
+- Shorter wording in the whole app. Longer explanations are behind an information icon.
+
+- Home: a shop scale weighs this month's income against your spending. It moves when you add, change or reverse something, and a sentence under the balance says how far ahead or overspent you are. Hidden amounts leave it level and empty.
+- Each pan holds one weight per category, account or shop, whichever you choose, with the heaviest at the bottom. A new entry lands on top, then joins its group.
+- Tap Income or Personal spending, or a pan, to see what is on it, heaviest first, with each group's share. A shared bill counts only your share. Tap an entry to change its amount, reverse it or see its details.
+- Both sides show the difference from the month before, and recent activity is grouped by day.
+- The + in the navigation bar opens into a menu. Expense and Income turn it into a number pad, and the scale shows the result while you type. Nothing is recorded until you tap Add, and Undo takes it back. "More details" opens the full form.
+- New rose colours in the whole app, with one colour for income and one for spending, and the Anek Latin typeface, which is bundled so the app still needs no internet.
+- Alerts: a payment is no longer missed because the message ends with "never share your OTP" or "your complaint will be reviewed". Real codes, payment requests, failed and unfinished payments are still thrown away.
+- Alerts now also give the fee, the date and time, what kind of payment it was and the balance your bank reported. Bank emails can be shared to the app; they are read on the phone and not kept.
+- The review inbox offers likely matches: the same payment from another channel, something you already typed in, the other half of a transfer between your own accounts, cash from an ATM, or the purchase a refund belongs to. Nothing is joined or recorded until you say so, and links can be undone.
+- Balances: start an account from a balance your bank reported, or compare one with your records at that moment. A difference shows what could explain it before offering an adjustment, which never counts as income or spending.
+- Bank statements saved as CSV can be imported whole, money in and money out together. The app finds the table, checks that every balance follows from the one before, skips what you already have, and can make the closing balance match without touching income or spending. Importing the same file twice adds nothing, and an import can be undone. PDF statements are not supported.
+- Number pad: see what an amount does to your budget and daily figure before you record it. There is a calculator, a quick date, clear, add another, and favourites (hold a category).
+- Buttons and keys answer with a light touch, if touch vibration is on in your phone's settings.
+- Brokers: send money, confirm that it arrived, record dividends, charges and dated values, and set a monthly target. Money there is kept out of what you can spend. "Free to invest" shows how it is worked out.
+- Loans: each one shows what is left, with a due date or installments, and can be repaid, written off or reminded about by itself. A person's whole statement can be shared.
+- Insights: savings rate, an estimate for the month, unusual amounts, the yearly cost of regular bills with price changes, and the month played back on the scale.
+- Receipt photos on transactions. Backups are checked after saving, and the app reminds you when one is due.
+- Recent transactions say "Today" and "Yesterday".
+- New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
+- SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.
+
 ## 0.4.1
 
 - Adding an entry is quicker: amount, account, date and category sit on one panel with number keys. It suggests the account you used last and puts your most used categories first. "Details" opens the full form with everything kept.

@@ -1,10 +1,5 @@
 package com.example.hisaabkitaab.feature
 
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.outlined.*
-import com.example.hisaabkitaab.core.ui.Stone
-import com.example.hisaabkitaab.core.ui.LocalIsland
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,7 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,38 +42,17 @@ import java.time.ZoneId
 
 @Composable
 fun LockScreen(unlock: () -> Unit) = Surface(Modifier.fillMaxSize()) {
-    val c = LocalIsland.current
-    Column(Modifier.safeDrawingPadding().padding(horizontal = PageSide), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Stone(c.land, Icons.Outlined.Lock, 112.dp, c.ink)
-        Text(stringResource(R.string.locked_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        MainButton(stringResource(R.string.unlock), onClick = unlock)
+    Column(Modifier.safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.locked_title), style = MaterialTheme.typography.titleLarge)
+        Button(unlock) { Text(stringResource(R.string.unlock)) }
         LaunchedEffect(Unit) { unlock() }
     }
 }
 
 @Composable
-internal fun SettingRow(title: Int, help: Int, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
-    val (color, icon) = settingStone(title); val quiet = if (enabled) 1f else .5f
-    Row(Modifier.fillMaxWidth().then(if (enabled) Modifier.clickableRow(onClick) else Modifier).heightIn(min = 64.dp).padding(horizontal = PageSide, vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        Stone(color.copy(alpha = quiet), icon, 46.dp, LocalIsland.current.ink)
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = LocalContentColor.current.copy(alpha = if (enabled) 1f else .7f))
-            Text(stringResource(help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        trailing?.invoke()
-    }
-}
-
-/** Colour follows what a setting is about: privacy, your records, alerts, or files. Deleting stands apart in coral. */
-@Composable
-private fun settingStone(title: Int): Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.vector.ImageVector> { val c = LocalIsland.current; return when (title) {
-    R.string.hide_amounts -> c.blue to Icons.Outlined.VisibilityOff; R.string.widget_amounts -> c.blue to Icons.Outlined.Widgets; R.string.app_lock -> c.blue to Icons.Outlined.Lock
-    R.string.categories -> c.yellow to Icons.Outlined.Category; R.string.regular -> c.yellow to Icons.Outlined.EventRepeat; R.string.rules -> c.yellow to Icons.Outlined.AutoFixHigh
-    R.string.import_csv -> c.white to Icons.Outlined.FileOpen; R.string.export_csv -> c.white to Icons.Outlined.TableView; R.string.backup -> c.white to Icons.Outlined.Backup; R.string.restore -> c.white to Icons.Outlined.SettingsBackupRestore
-    R.string.delete_all -> c.coral to Icons.Outlined.DeleteForever
-    R.string.capture_apps -> c.lilac to Icons.Outlined.Apps; R.string.capture_senders -> c.lilac to Icons.Outlined.Sms; R.string.capture_access -> c.lilac to Icons.Outlined.Key
-    else -> c.lilac to Icons.Outlined.Notifications
-} }
+internal fun SettingRow(title: Int, help: Int?, enabled: Boolean = true, trailing: @Composable (() -> Unit)? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) = ListItem(
+    { Text(stringResource(title)) }, Modifier.then(if (enabled) Modifier.clickableRow(onClick) else Modifier),
+    supportingContent = help?.let { { Text(stringResource(it)) } }, leadingContent = icon?.let { { Icon(it, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,53 +73,57 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
     val openBackup = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openBackup) }
     val openCsv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openCsv) }
     fun protect(action: () -> Unit) = if (locked) lock.authenticate(activity, action) else action()
-    val leave = { if (csv != null) vm.csv.value = null else back() }
+    val statement by vm.statement.collectAsStateWithLifecycle()
+    val leave = { if (csv != null) vm.csv.value = null else if (statement != null) vm.statement.value = null else back() }
     BackHandler(onBack = leave)
     LaunchedEffect(message) { message?.let { m ->
         snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); vm.message.value = null } }
 
-    Scaffold(topBar = { TopAppBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(R.string.settings)) },
-        navigationIcon = { IconButton(leave, Modifier.padding(start = 8.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
+    Scaffold(topBar = { ShopBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(if (statement != null) R.string.import_statement else R.string.settings)) },
+        navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = csv
             if (file != null) { ImportForm(vm, file, accounts, categories, busy); return@Column }
+            statement?.let { StatementForm(vm, it, accounts, busy); return@Column }
             imported?.let { r ->
-                Card(Modifier.fillMaxWidth().padding(horizontal = PageSide, vertical = 12.dp)) { Column(Modifier.padding(16.dp)) {
+                Card(Modifier.fillMaxWidth().padding(16.dp)) { Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.import_done, r.added, r.present, r.invalid))
-                    if (r.added > 0) TextButton({ vm.undoImport(r.batchId) }, enabled = !busy) { Text(stringResource(R.string.import_undo)) }
+                    if (r.added > 0 || r.adjusted) TextButton({ vm.undoImport(r.batchId) }, enabled = !busy) { Text(stringResource(R.string.import_undo)) }
                 } }
             }
-            Column(Modifier.padding(horizontal = PageSide), Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
                 val theme by prefs.theme.collectAsStateWithLifecycle()
                 val startDay by prefs.startDay.collectAsStateWithLifecycle()
                 SectionTitle(stringResource(R.string.preferences))
                 Picker(stringResource(R.string.appearance), ThemeMode.entries, theme, { stringResource(when (it) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark }) }, false) { prefs.setTheme(it) }
-                val style by prefs.darkStyle.collectAsStateWithLifecycle()
-                Picker(stringResource(R.string.dark_colours), com.example.hisaabkitaab.core.ui.DarkStyle.entries, style, { stringResource(it.label) }, false) { prefs.setDarkStyle(it) }
                 Picker(stringResource(R.string.month_starts), (1..28).toList(), startDay, { it.toString() }, false) { prefs.setStartDay(it) }
             }
             val hidden by prefs.hideAmounts.collectAsStateWithLifecycle()
-            SettingRow(R.string.hide_amounts, R.string.hide_amounts_help, trailing = { Switch(hidden, null) }) { prefs.setHideAmounts(!hidden) }
+            SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }, icon = Icons.Outlined.VisibilityOff) { prefs.setHideAmounts(!hidden) }
             val widget by prefs.widgetAmounts.collectAsStateWithLifecycle()
-            SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }) { prefs.setWidgetAmounts(!widget) }
-            SettingRow(R.string.categories, R.string.categories_help, onClick = onCategories)
-            SettingRow(R.string.regular, R.string.regular_help, onClick = onRegular)
-            SettingRow(R.string.rules, R.string.rules_help, onClick = onRules)
-            Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.privacy)) }
+            SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
+            SettingRow(R.string.categories, null, icon = Icons.Outlined.Category, onClick = onCategories)
+            SettingRow(R.string.regular, null, icon = Icons.Outlined.EventRepeat, onClick = onRegular)
+            SettingRow(R.string.rules, null, icon = Icons.Outlined.AutoFixHigh, onClick = onRules)
+            Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.privacy)) }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
-                { Switch(locked, null, enabled = canLock) }) { lock.setEnabled(activity, !locked) }
+                { Switch(locked, null, enabled = canLock) }, Icons.Outlined.Fingerprint) { lock.setEnabled(activity, !locked) }
             if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
-                Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.capture_section)) }
-                CaptureSection(capture)
+                Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.capture_section)) }
+                CaptureSection(capture, accounts.filter { !it.archived }.map { it.name })
             }
-            Box(Modifier.padding(horizontal = PageSide)) { SectionTitle(stringResource(R.string.your_data)) }
-            SettingRow(R.string.import_csv, if (accounts.isEmpty()) R.string.needs_account else R.string.import_help, !busy && accounts.isNotEmpty()) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
-            SettingRow(R.string.export_csv, R.string.export_help, !busy) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
-            SettingRow(R.string.backup, R.string.backup_help, !busy) { protect { passphraseFor = true } }
-            SettingRow(R.string.restore, R.string.restore_help, !busy) { protect { passphraseFor = false } }
-            SettingRow(R.string.delete_all, R.string.delete_help, !busy) { protect { deleting = true } }
+            Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.your_data)) }
+            SettingRow(R.string.import_csv, R.string.import_help, !busy, icon = Icons.Outlined.UploadFile) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
+            SettingRow(R.string.export_csv, R.string.export_help, !busy, icon = Icons.Outlined.FileDownload) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
+            SettingRow(R.string.backup, R.string.backup_help, !busy, icon = Icons.Outlined.EnhancedEncryption) { protect { passphraseFor = true } }
+            val every by prefs.backupEvery.collectAsStateWithLifecycle(); val lastBackup by prefs.lastBackup.collectAsStateWithLifecycle()
+            Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+                Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.last_backup, shortDate(Instant.ofEpochMilli(lastBackup).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.bodyMedium)
+                Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
+            SettingRow(R.string.restore, null, !busy, icon = Icons.Outlined.SettingsBackupRestore) { protect { passphraseFor = false } }
+            SettingRow(R.string.delete_all, null, !busy, icon = Icons.Outlined.DeleteOutline) { protect { deleting = true } }
         }
     }
     passphraseFor?.let { create ->
@@ -153,13 +132,7 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             if (create) backup.launch("hisaab-kitaab-${LocalDate.now()}.hkbk") else openBackup.launch(arrayOf("*/*"))
         }
     }
-    restore?.let { c ->
-        AlertDialog({ vm.pendingRestore.value = null }, { TextButton({ vm.confirmRestore() }, enabled = !busy) { Text(stringResource(R.string.replace)) } },
-            dismissButton = { TextButton({ vm.pendingRestore.value = null }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.restore)) },
-            text = { val reversed = c.entries.mapNotNull { it.reversesId }.toSet()
-                Text(stringResource(R.string.restore_confirm, Instant.ofEpochMilli(c.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString(),
-                    c.accounts.count { it.kind.isUserAccount }, c.entries.count { it.reversesId == null && it.id !in reversed })) })
-    }
+    restore?.let { c -> RestoreDialog(c, busy, { vm.pendingRestore.value = null }) { vm.confirmRestore() } }
     if (deleting) {
         var typed by remember { mutableStateOf("") }
         AlertDialog({ deleting = false }, { TextButton({ deleting = false; onDeleteAll() }, enabled = typed == "DELETE") { Text(stringResource(R.string.delete_all)) } },
@@ -170,7 +143,13 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
 }
 
 @Composable
-private fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArray) -> Unit) {
+internal fun RestoreDialog(c: com.example.hisaabkitaab.data.importexport.BackupContents, busy: Boolean, close: () -> Unit, confirm: () -> Unit) = AlertDialog(close, { TextButton(confirm, enabled = !busy) { Text(stringResource(R.string.replace)) } },
+    dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.restore)) },
+    text = { val reversed = c.entries.mapNotNull { it.reversesId }.toSet()
+        Text(stringResource(R.string.restore_confirm, Instant.ofEpochMilli(c.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString(), c.accounts.count { it.kind.isUserAccount }, c.entries.count { it.reversesId == null && it.id !in reversed })) })
+
+@Composable
+internal fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArray) -> Unit) {
     var a by remember { mutableStateOf("") }
     var b by remember { mutableStateOf("") }
     var tried by remember { mutableStateOf(false) }
@@ -204,7 +183,7 @@ private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountB
     val chosen = remember(file) { mutableStateMapOf<String?, String>() }
     val plan = remember(file, type, style, mapping) { mapping?.let { map -> style?.let { ImportPlanner.plan(file.rows, map, it, type.name) } } }
     val usable = accounts.filter { type != AddType.INCOME || it.kind.isLiquid }
-    Column(Modifier.padding(horizontal = PageSide, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.import_as))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(type == AddType.EXPENSE, { type = AddType.EXPENSE }, { Text(stringResource(R.string.import_expenses)) })
@@ -215,7 +194,6 @@ private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountB
             val none = stringResource(R.string.not_used)
             val columns = file.header.indices.toList()
             val name: @Composable (Int?) -> String = { i -> if (i == null) none else file.header[i].ifBlank { "${i + 1}" } }
-            Text(stringResource(R.string.columns_help), style = MaterialTheme.typography.bodySmall)
             Picker(stringResource(R.string.amount), columns, amountCol, { name(it) }, amountCol == null) { amountCol = it }
             Picker(stringResource(R.string.date), columns, dateCol, { name(it) }, dateCol == null) { dateCol = it }
             Picker(stringResource(R.string.column_title), listOf<Int?>(null) + columns, titleCol, name, false) { titleCol = it }

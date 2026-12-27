@@ -9,13 +9,21 @@ import com.example.hisaabkitaab.domain.ledger.AccountKind
 import com.example.hisaabkitaab.domain.ledger.EntryType
 import kotlinx.coroutines.flow.Flow
 
+data class CategoryUse(val id: String, val at: Long)
+
 data class AccountBalance(
     val id: String, val name: String, val kind: AccountKind, val currency: String,
     val archived: Boolean, val balanceMinor: Long,
     /** The day its starting balance was entered, if it had one. */
     val openedDay: Long? = null,
+    /** Dated after today. Not part of [balanceMinor] until its day comes. */
+    val laterMinor: Long = 0,
+    /** False until a balance was given or anything was recorded, so "not known" is never shown as zero. */
+    val known: Boolean = true,
 )
 data class PeriodTotals(val income: Long, val spending: Long, val inflow: Long, val outflow: Long)
+/** What one entry adds to each side of the month. A refund makes [spending] negative. */
+data class EntryWeight(val id: String, val income: Long, val spending: Long, val createdAt: Long, val accountId: String?, val categoryId: String?, val title: String, val epochDay: Long)
 data class CategoryTotal(val categoryId: String, val name: String, val totalMinor: Long)
 data class ActivityRow(
     val id: String, val logicalEventId: String, val type: EntryType, val epochDay: Long, val title: String,
@@ -41,12 +49,15 @@ interface LedgerDao {
     @Query("SELECT * FROM posting WHERE entryId = :id ORDER BY position") suspend fun postings(id: String): List<PostingEntity>
     @Query("SELECT EXISTS(SELECT 1 FROM entry WHERE reversesId = :id)") suspend fun isReversed(id: String): Boolean
 
-    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(p.signedMinor), 0) AS balanceMinor,
+    /** Money as of [today]. A later entry counts on its own day and not before. */
+    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(CASE WHEN x.epochDay <= :today THEN p.signedMinor ELSE 0 END), 0) AS balanceMinor,
+          COALESCE(SUM(CASE WHEN x.epochDay > :today THEN p.signedMinor ELSE 0 END), 0) AS laterMinor,
+          (COUNT(p.entryId) > 0 OR EXISTS (SELECT 1 FROM reconciliation r WHERE r.accountId = a.id)) AS known,
           (SELECT MIN(e.epochDay) FROM entry e JOIN posting q ON q.entryId = e.id WHERE q.accountId = a.id AND e.type = 'OPENING') AS openedDay
-        FROM account a LEFT JOIN posting p ON p.accountId = a.id
+        FROM account a LEFT JOIN posting p ON p.accountId = a.id LEFT JOIN entry x ON x.id = p.entryId
         WHERE a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
         GROUP BY a.id ORDER BY a.archived, a.createdAt""")
-    fun balances(): Flow<List<AccountBalance>>
+    fun balances(today: Long = java.time.LocalDate.now().toEpochDay()): Flow<List<AccountBalance>>
 
     /** Every day that still has a transaction. */
     @Query("SELECT DISTINCT epochDay FROM entry e WHERE e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id)")
@@ -68,6 +79,30 @@ interface LedgerDao {
         FROM e""")
     fun periodTotals(start: Long, end: Long): Flow<PeriodTotals>
 
+    /** The account the user last paid from, or was paid into, whatever month it was. */
+    @Query("""SELECT p.accountId FROM entry x JOIN posting p ON p.entryId = x.id JOIN account a ON a.id = p.accountId
+        WHERE x.type = :type AND x.reversesId IS NULL AND a.archived = 0 AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') ORDER BY x.createdAt DESC LIMIT 1""")
+    fun lastAccount(type: EntryType): Flow<String?>
+    /** Openings of an account that still count. */
+    @Query("SELECT x.id FROM entry x JOIN posting p ON p.entryId = x.id WHERE p.accountId = :account AND x.type = 'OPENING' AND x.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry y WHERE y.reversesId = x.id)") suspend fun openings(account: String): List<String>
+    @Query("SELECT COUNT(*) FROM entry x JOIN posting p ON p.entryId = x.id WHERE p.accountId = :account AND x.type != 'OPENING'") suspend fun usedCount(account: String): Int
+    /** When each category was last used. */
+    @Query("SELECT p.categoryId AS id, MAX(x.createdAt) AS at FROM posting p JOIN entry x ON x.id = p.entryId WHERE p.categoryId IS NOT NULL AND x.reversesId IS NULL GROUP BY p.categoryId")
+    fun categoryUse(): Flow<List<CategoryUse>>
+
+    /** The entries behind [periodTotals], one row each. Reversed entries and their reversals cancel out, so both are left out. */
+    @Query("""SELECT en.id AS id, en.createdAt AS createdAt, en.title AS title, en.epochDay AS epochDay,
+          SUM(CASE WHEN a.kind = 'INCOME' THEN -p.signedMinor ELSE 0 END) AS income,
+          SUM(CASE WHEN a.kind = 'EXPENSE' THEN p.signedMinor ELSE 0 END) AS spending,
+          (SELECT q.accountId FROM posting q JOIN account b ON b.id = q.accountId JOIN entry y ON y.id = q.entryId WHERE q.entryId = en.id AND b.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
+            ORDER BY CASE WHEN y.type IN ('INCOME','REFUND') THEN -q.signedMinor ELSE q.signedMinor END LIMIT 1) AS accountId,
+          MAX(p.categoryId) AS categoryId
+        FROM entry en JOIN posting p ON p.entryId = en.id JOIN account a ON a.id = p.accountId
+        WHERE en.epochDay >= :start AND en.epochDay < :end
+          AND en.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = en.id)
+        GROUP BY en.id HAVING income != 0 OR spending != 0""")
+    fun weights(start: Long, end: Long): Flow<List<EntryWeight>>
+
     @Query("""SELECT c.id AS categoryId, c.name AS name, SUM(p.signedMinor) AS totalMinor
         FROM posting p JOIN entry en ON en.id = p.entryId JOIN account a ON a.id = p.accountId
         JOIN category c ON c.id = p.categoryId
@@ -85,7 +120,7 @@ interface LedgerDao {
           (SELECT COALESCE(SUM(p.signedMinor), 0) FROM posting p JOIN account a ON a.id = p.accountId
              WHERE p.entryId = en.id AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')) AS ownNet,
           (SELECT GROUP_CONCAT(name, ' → ') FROM (SELECT a.name AS name FROM posting p JOIN account a ON a.id = p.accountId
-             WHERE p.entryId = en.id AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
+             WHERE p.entryId = en.id AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD','BROKER','TRANSIT')
              GROUP BY a.id ORDER BY MIN(p.signedMinor))) AS accountNames,
           (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT DISTINCT a.name AS name FROM posting p JOIN account a ON a.id = p.accountId
              WHERE p.entryId = en.id AND a.kind IN ('RECEIVABLE','PAYABLE','CUSTODIAL') ORDER BY a.name)) AS people,

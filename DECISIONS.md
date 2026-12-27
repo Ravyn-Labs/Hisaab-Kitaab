@@ -55,3 +55,27 @@
 | 50 | Unlikely entries get a warning, never a refusal | A person may really have more cash than they recorded. |
 | 51 | SMS notifications are read only from senders the user types in, matched on the whole name | Bank SMS are useful, but the SMS app also holds personal messages. Matching part of a name would let look-alike senders in. |
 | 52 | From a notification that joins unread SMS, only the newest is read | Read as one text, their amounts mix, and a login code hides the alerts after it. Each message was posted by itself first. |
+| 53 | A sentence that warns about sharing a code is set aside only when it holds no digits | "Never share your OTP" ends many real payment alerts. A sentence with digits could hold the code itself, so the whole message is dropped. |
+| 54 | A matching amount is only offered as the same payment | Two equal purchases in one shop are normal. A wrong merge hides money; a wrong offer costs one tap. |
+| 55 | A reported balance is compared at the time the bank gave it, and later entries are kept | Comparing it with the balance at the end of the day would count the afternoon twice. |
+| 56 | An account number's last digits alone never choose an account | Two cards can end alike. The account is filled in only after a payment from that source was recorded against it. |
+| 57 | A statement import adjusts the start, not the end | The gap belongs to the time before the statement. Undoing the import takes the adjustment back too. |
+| 58 | Money sent to a broker goes through an account of its own until it arrives | It is counted once at every moment and is never spending. What does not arrive is a charge. |
+| 59 | Writing off a debt is posted against equity | No cash moved, so neither income nor spending may change. |
+| 60 | What is left of each loan is worked out, not stored | It always adds up to the person's total, whatever is edited or reversed. |
+| 61 | Replaced by 72 | |
+| 62 | A new database version for every shape that was ever pushed | A build with the older shape would refuse to open its own records. |
+| 63 | The combined balance counts entries dated up to today, in cash, bank and wallet accounts | It answers "what do I have now". A planned payment has not happened yet. Every screen and the widget use `Figures.kt`, so the words always mean the same. |
+| 64 | A balance that was never given is unknown, not zero | A new account with nothing typed in would otherwise make the total look complete. |
+| 65 | An alert may match an entry made from another alert only when it came from another source or is the other side of a transfer | Twice from one source is two purchases. |
+| 66 | Bank names are shown as initials, not logos | The logos belong to the banks and no permission was given. |
+| 67 | An alert needs a sign that something happened: an account, a reference or what is left | Adverts name prices. More than half of the real ones looked like payments to the older rules. |
+| 68 | Two sources are joined without asking only when they state the same minute, account, amount and direction | Equal amounts minutes apart were nearly always two payments. |
+| 69 | A conversation Android has hidden is reported, not worked around | The protection keeps sign-in codes safe. |
+| 70 | The room under the pans is kept for the lowest a pan can go | The tags follow the scale, and nothing below may jump when it tips. |
+| 71 | An amount shrinks as far as it must to fit its tag | With very large text it once disappeared and left only "Rs.". |
+| 72 | The scale draws one weight per transaction, not one per group | The owner prefers the original. Entries too light to see are still drawn as one, so the pile never looks heavier than it is. |
+| 73 | A saved opening balance can be put right only while the account has nothing else in it | After that a difference is an adjustment, with a reason. The old opening is reversed, never changed. |
+| 74 | SMS is the main source and a bank's app fills in | SMS says the most and was measured on real messages. Apps are kept because banks may send app alerts in place of SMS for payments made in their app. |
+| 75 | An app alert is kept at once, but its prompt waits two minutes | Holding the alert itself in memory could lose it. The SMS joins it in that time, so one payment asks once. |
+| 76 | A bank's number is on by default only when the bank itself published it or its alerts were seen; numbers from public lists are offered unticked | A wrong number would read somebody else's messages. |

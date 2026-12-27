@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.example.hisaabkitaab.app.HisaabApp
 import com.example.hisaabkitaab.app.OpenResult
+import com.example.hisaabkitaab.data.local.Channel as AlertChannel
 import com.example.hisaabkitaab.data.repository.CaptureResult
 import com.example.hisaabkitaab.domain.capture.SmsSender
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Reads notifications only from apps and SMS senders the user chose, and only while capture is switched on. */
@@ -54,6 +56,8 @@ class CaptureListenerService : NotificationListenerService() {
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         if (style != null) {
             if (style.isGroupConversation) return
+            // From Android 15 a conversation with a one-time code in it is handed over blank, payments and all. Say so, because they are missing.
+            if (style.messages.singleOrNull()?.text?.toString()?.let { it == hiddenText } == true) return app.capture.noteHidden(true)
             for (m in style.messages) {
                 val sender = m.person?.name?.toString() ?: continue
                 if (!app.capture.allowsSender(sender)) continue
@@ -69,10 +73,18 @@ class CaptureListenerService : NotificationListenerService() {
         offer(sender, "sms|${SmsSender.normalize(sender)}|${n.`when`}", SmsSender.newest(x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT)) ?: return, sbn.postTime)
     }
 
+    /** What Android puts in place of a message it hides. Null on versions that hide nothing. */
+    private val hiddenText by lazy { val r = android.content.res.Resources.getSystem(); r.getIdentifier("redacted_notification_message", "string", "android").takeIf { it != 0 }?.let(r::getString) }
+
     private suspend fun process(a: Alert) {
         if (if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.
         val services = (app.open() as? OpenResult.Ready)?.services ?: return
-        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at)
-        if (r is CaptureResult.Drafted) ReviewNotifier.show(this, r.id)
+        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, if (a.sender != null) AlertChannel.SMS else AlertChannel.NOTIFICATION)
+        if (r !is CaptureResult.Drafted || r.balanceOnly) return
+        if (a.sender != null || app.capture.senders.value.isEmpty()) return ReviewNotifier.show(this, r.id)
+        // SMS comes first. The app's alert is already kept in Review; only the prompt waits, so a payment told twice asks once.
+        scope.launch { delay(SMS_WAIT); if (services.capture.waiting(r.id)) ReviewNotifier.show(this@CaptureListenerService, r.id) }
     }
+
+    private companion object { const val SMS_WAIT = 120_000L }
 }

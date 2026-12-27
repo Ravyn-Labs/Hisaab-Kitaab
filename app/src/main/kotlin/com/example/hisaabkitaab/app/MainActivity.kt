@@ -33,12 +33,13 @@ class MainActivity : FragmentActivity() {
         // getAction() is safe, but reading an extra unmarshals the whole Bundle. A hostile app can plant an
         // unknown class there, so every extra read is guarded; otherwise the app would crash on launch.
         fun str(key: String): String? = try { i?.getStringExtra(key) } catch (e: RuntimeException) { null }
-        fun text(): CharSequence? = try { i?.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT) } catch (e: RuntimeException) { null }
         when (i?.action) {
             ACTION_REVIEW -> external.value = External(null)
             ACTION_ADD -> external.value = External(null, add = com.example.hisaabkitaab.data.repository.AddType.entries.find { it.name == str(EXTRA_TYPE) })
             ACTION_DUE -> external.value = External(null, due = true)
-            android.content.Intent.ACTION_SEND -> text()?.let { external.value = External(it.take(1000).toString()) }
+            // Read on the phone as plain text. Links, pictures and attachments are never opened.
+            android.content.Intent.ACTION_SEND -> { fun chars(k: String) = try { i.getCharSequenceExtra(k)?.toString() } catch (e: RuntimeException) { null }
+                com.example.hisaabkitaab.domain.capture.SharedText.read(chars(android.content.Intent.EXTRA_TEXT), chars(android.content.Intent.EXTRA_HTML_TEXT))?.let { external.value = External(it) } }
         }
     }
     companion object { const val ACTION_REVIEW = "com.example.hisaabkitaab.REVIEW"; const val ACTION_DUE = "com.example.hisaabkitaab.DUE"
@@ -55,18 +56,17 @@ class MainActivity : FragmentActivity() {
         val prefs = getSharedPreferences("ui", MODE_PRIVATE) // Non-sensitive flags only.
         setContent {
             val theme by app.ui.theme.collectAsState()
-            val style by app.ui.darkStyle.collectAsState()
             val hide by app.ui.hideAmounts.collectAsState()
             val dark = when (theme) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
             // System bars must follow the chosen theme, not the phone's. Before Android 10 this also sets the
             // navigation bar background, which would otherwise stay light behind light buttons.
             LaunchedEffect(dark) {
                 enableEdgeToEdge(
-                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    SystemBarStyle.dark(Color.TRANSPARENT), // The shop sign is behind the clock in both themes.
                     SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { dark },
                 )
             }
-            CompositionLocalProvider(LocalHideAmounts provides hide) { HisaabTheme(dark, style) {
+            CompositionLocalProvider(LocalHideAmounts provides hide) { HisaabTheme(dark) {
                 val locked by app.lock.locked.collectAsState()
                 val secure by app.lock.enabled.collectAsState()
                 // Hides balances from screenshots and the recents preview while app lock is on.
@@ -79,7 +79,7 @@ class MainActivity : FragmentActivity() {
                     null -> Surface(Modifier.fillMaxSize()) { Loading() }
                     is OpenResult.Ready -> if (locked) LockScreen { app.lock.prompt(this@MainActivity) } else AppShell(
                         viewModel(factory = viewModelFactory { initializer { LedgerViewModel(r.services, app.ui) { DueReminders.sync(app, r.services.db) } } }),
-                        viewModel(factory = viewModelFactory { initializer { DataViewModel(r.services, contentResolver) } }),
+                        viewModel(factory = viewModelFactory { initializer { DataViewModel(r.services, contentResolver) { app.ui.backedUp() } } }),
                         app.lock, app.capture, external, app.ui, onboarded, { prefs.edit { putBoolean("onboarded", true) }; onboarded = true },
                     ) {
                         lifecycleScope.launch {
@@ -91,7 +91,7 @@ class MainActivity : FragmentActivity() {
                         Column(Modifier.safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(16.dp)) {
                             Text(stringResource(R.string.open_failed_title), style = MaterialTheme.typography.headlineSmall)
                             Text(stringResource(if (r is OpenResult.KeyUnavailable) R.string.key_unavailable else R.string.open_failed_body))
-                            com.example.hisaabkitaab.feature.MainButton(stringResource(R.string.try_again)) { attempt++ }
+                            Button({ attempt++ }) { Text(stringResource(R.string.try_again)) }
                         }
                     }
                 }

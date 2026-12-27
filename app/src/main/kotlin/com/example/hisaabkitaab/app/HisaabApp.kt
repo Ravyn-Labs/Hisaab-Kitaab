@@ -11,7 +11,7 @@ import com.example.hisaabkitaab.data.repository.LedgerRepository
 import com.example.hisaabkitaab.platform.background.DueReminders
 import com.example.hisaabkitaab.platform.notifications.CaptureSettings
 import androidx.core.content.edit
-import com.example.hisaabkitaab.feature.planFlow
+import com.example.hisaabkitaab.platform.widgets.figuresFlow
 import com.example.hisaabkitaab.platform.widgets.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +77,7 @@ class HisaabApp : Application() {
                 opened.ledger.ensureDefaults()
                 services = opened
                 widgetJob = scope.launch {
-                    combine(planFlow(opened.db, ui.startDay), ui.widgetAmounts, ui.hideAmounts) { p, _, _ -> p }.debounce(1_000).collect { Widgets.update(this@HisaabApp, it) }
+                    combine(figuresFlow(opened.db, ui.startDay), ui.widgetAmounts, ui.hideAmounts) { p, _, _ -> p }.debounce(1_000).collect { Widgets.update(this@HisaabApp, it) }
                 }
                 DueReminders.sync(this@HisaabApp, db) // Also covers a restored backup.
                 OpenResult.Ready(opened)

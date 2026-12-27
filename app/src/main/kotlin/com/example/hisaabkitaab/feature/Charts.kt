@@ -1,6 +1,5 @@
 package com.example.hisaabkitaab.feature
 
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -58,13 +57,13 @@ object ChartScale {
     }
 }
 
-/** Green is money in and coral is money spent, in every bar. Checked together for colour blindness and contrast: change neither alone. */
-data class ChartColors(val income: Color, val spending: Color)
-@Composable fun chartColors() = if (MaterialTheme.colorScheme.background.luminance() < .5f) ChartColors(Color(0xFF8FE06A), Color(0xFFFF8063)) else ChartColors(Color(0xFF156030), Color(0xFFE0532F))
+/** The same two colours as the scale, so a side is recognised everywhere. */
+private data class ChartColors(val income: Color, val spending: Color)
+@Composable private fun chartColors() = com.example.hisaabkitaab.core.ui.LocalAccents.current.let { ChartColors(it.income, it.spending) }
 
 @Composable private fun Key(color: Color, label: String) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(12.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp))
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(Modifier.size(10.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp))
+    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Side-by-side bars per month on one shared scale. Tapping a month shows it, so every exact figure is one tap away. */
@@ -77,7 +76,7 @@ fun TrendChart(months: List<MonthBar>, shown: Period, onPick: (Period) -> Unit) 
     val measurer = rememberTextMeasurer()
     val axis = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val labels = if (hide) emptyList() else listOf(top, top / 2, 0L).map { measurer.measure(ChartScale.label(it), axis, maxLines = 1) }
-    val grid = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)
+    val grid = MaterialTheme.colorScheme.outlineVariant
     val density = LocalDensity.current
     val gutter = with(density) { ((labels.maxOfOrNull { it.size.width } ?: 0).toDp()) + if (hide) 0.dp else 8.dp }
     val name = DateTimeFormatter.ofPattern("MMM"); val full = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -87,13 +86,12 @@ fun TrendChart(months: List<MonthBar>, shown: Period, onPick: (Period) -> Unit) 
             months.forEach { m ->
                 val on = m.period == shown
                 val text = stringResource(R.string.trend_month, m.period.start.format(full), money(m.income), money(m.spending))
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = .1f) else Color.Transparent) // Quiet, so the bars stay the loudest thing here.
-                    
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                     .selectable(on, role = Role.Button) { onPick(m.period) }
                     .clearAndSetSemantics { contentDescription = text; selected = on; role = Role.Button; onClick { onPick(m.period); true } }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(168.dp))
-                    Text(m.period.start.format(name), Modifier.padding(vertical = 6.dp), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(m.period.start.format(name), Modifier.padding(vertical = 6.dp), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
+                        color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -105,7 +103,7 @@ fun TrendChart(months: List<MonthBar>, shown: Period, onPick: (Period) -> Unit) 
                 labels.getOrNull(i)?.let { drawText(it, topLeft = Offset(x0 - 8.dp.toPx() - it.size.width, y(v) - it.size.height / 2f)) }
             }
             val slot = (size.width - x0) / months.size
-            val bar = minOf(18.dp.toPx(), slot * .32f); val gap = 3.dp.toPx(); val r = CornerRadius(6.dp.toPx())
+            val bar = minOf(16.dp.toPx(), slot * .3f); val gap = 2.dp.toPx(); val r = CornerRadius(4.dp.toPx())
             months.forEachIndexed { i, m ->
                 val mid = x0 + slot * (i + .5f)
                 listOf(m.income to mid - gap / 2 - bar, m.spending to mid + gap / 2).forEachIndexed { k, (v, x) ->
