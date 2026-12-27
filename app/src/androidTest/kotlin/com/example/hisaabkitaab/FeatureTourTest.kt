@@ -102,7 +102,7 @@ class FeatureTourTest : ScreenTest() {
     }
     @Test fun categoriesThemeAndMonthStart() {
         icon("Settings"); pick("Appearance", "Dark"); pick("Month starts on day", "25"); pick("Appearance", "Light"); ui.onNodeWithText("Categories").performScrollTo().performClick()
-        tap("Add category"); type("Name", "Pets"); save(); reveal("Pets"); wait("Pets"); icon("Back"); icon("Back"); wait("25 "); expense("60", "Cat food", "Pets"); assertEquals(9_994_000, balance("Bank"))
+        tap("Add category"); type("Name", "Pets"); save(); reveal("Pets"); wait("Pets"); icon("Back"); icon("Back"); tab("Insights"); wait("25 "); tab("Home"); expense("60", "Cat food", "Pets"); assertEquals(9_994_000, balance("Bank"))
     }
     @Test fun rotationKeepsWhatWasTyped() {
         openAdd("Expense"); type("Amount", "123.45"); type("Description", "Half done")

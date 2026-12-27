@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SMS is the main source for automatic capture, and a bank's app fills in what never comes by SMS. The numbers of 23 banks and wallets are built in. Those of your own banks are shown and added when you switch capture on.
 - The scale weighs every transaction by itself again, as it first did. New ones stay on top of the pile.
 - Home has Coming up, where subscriptions and bills are set up, and what people owe you and you owe them.
 - The + opens the menu again. The number pad has no switch on top, closes when you tap outside it, and starts its categories with Custom, which makes a new one.

@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Reads notifications only from apps and SMS senders the user chose, and only while capture is switched on. */
@@ -79,6 +80,11 @@ class CaptureListenerService : NotificationListenerService() {
         if (if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.
         val services = (app.open() as? OpenResult.Ready)?.services ?: return
         val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, if (a.sender != null) AlertChannel.SMS else AlertChannel.NOTIFICATION)
-        if (r is CaptureResult.Drafted && !r.balanceOnly) ReviewNotifier.show(this, r.id)
+        if (r !is CaptureResult.Drafted || r.balanceOnly) return
+        if (a.sender != null || app.capture.senders.value.isEmpty()) return ReviewNotifier.show(this, r.id)
+        // SMS comes first. The app's alert is already kept in Review; only the prompt waits, so a payment told twice asks once.
+        scope.launch { delay(SMS_WAIT); if (services.capture.waiting(r.id)) ReviewNotifier.show(this@CaptureListenerService, r.id) }
     }
+
+    private companion object { const val SMS_WAIT = 120_000L }
 }

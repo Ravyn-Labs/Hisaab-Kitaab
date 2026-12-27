@@ -6,7 +6,7 @@
 | Other banks and wallets, including JazzCash, Easypaisa and SadaPay | **Unverified.** A general parser may recognise alerts; every result needs review. |
 | Pasted or shared text | Generic parser, always reviewed. |
 | SMS inbox | Not supported. No SMS permission. |
-| SMS notifications | Builds made from source only. Reads messages from senders the user adds; the default SMS app cannot be selected as a whole. Generic parser, always reviewed. On Android 15 and later, the system hides a whole conversation from the app while its notification contains a one-time code, so alerts after a code can be missed until it is cleared. |
+| SMS notifications | Builds made from source only. The main source. Reads messages from known bank numbers (see `docs/sms-senders.md`) and senders the user adds; the default SMS app cannot be selected as a whole. Generic parser, always reviewed. On Android 15 and later, the system hides a whole conversation from the app while its notification contains a one-time code, so alerts after a code can be missed until it is cleared. |
 
 Tests in this repository use invented messages only. A format becomes "verified" after testing redacted, consented samples on a real device.
 

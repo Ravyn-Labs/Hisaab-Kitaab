@@ -18,6 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +44,9 @@ import com.example.hisaabkitaab.data.local.RuleEntity
 import com.example.hisaabkitaab.data.local.RuleField
 import com.example.hisaabkitaab.data.local.RuleInput
 import com.example.hisaabkitaab.data.local.PersonBalance
+import com.example.hisaabkitaab.domain.capture.BankSender
+import com.example.hisaabkitaab.domain.capture.BankSenders
+import com.example.hisaabkitaab.domain.capture.Proof
 import com.example.hisaabkitaab.domain.capture.Direction
 import com.example.hisaabkitaab.domain.capture.ReviewReason
 import com.example.hisaabkitaab.domain.capture.SmsSender
@@ -178,7 +185,7 @@ fun PasteDialog(initial: String, close: () -> Unit, submit: (String) -> Unit) {
 }
 
 @Composable
-fun CaptureSection(settings: CaptureSettings) {
+fun CaptureSection(settings: CaptureSettings, accounts: List<String>) {
     val context = LocalContext.current
     val enabled by settings.enabled.collectAsStateWithLifecycle()
     val packages by settings.packages.collectAsStateWithLifecycle()
@@ -187,6 +194,7 @@ fun CaptureSection(settings: CaptureSettings) {
     var disclose by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var editingSenders by rememberSaveable { mutableStateOf(false) }
+    val banks = remember(accounts) { BankSenders.among(accounts) }; val ready = banks.filter { it.byDefault }
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); onPauseOrDispose { } }
     val notify = rememberLauncherForActivityResult(RequestPermission()) { }
     fun openAccess() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -194,13 +202,14 @@ fun CaptureSection(settings: CaptureSettings) {
     SettingRow(R.string.capture, status, trailing = { Switch(enabled, null) }, icon = Icons.Outlined.NotificationsActive) { if (enabled) settings.setEnabled(false) else disclose = true }
     if (enabled) {
         if (!access) SettingRow(R.string.capture_access, R.string.capture_access_help, icon = Icons.Outlined.Key) { openAccess() }
+        // SMS leads: it is the most complete. Apps fill in what never comes by SMS.
+        SettingRow(R.string.capture_senders, if (banks.any { b -> b.byDefault && b.senders.none { SmsSender.matches(it, senders) } }) R.string.capture_senders_missing else R.string.capture_senders_help, icon = Icons.Outlined.Sms) { editingSenders = true }
         SettingRow(R.string.capture_apps, R.string.capture_apps_help, icon = Icons.Outlined.Apps) { choosing = true }
-        SettingRow(R.string.capture_senders, R.string.capture_senders_help, icon = Icons.Outlined.Sms) { editingSenders = true }
         if (Build.VERSION.SDK_INT >= 33) SettingRow(R.string.capture_prompts, R.string.capture_prompts_help, icon = Icons.Outlined.MarkChatUnread) { notify.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
-    if (disclose) AlertDialog({ disclose = false }, { TextButton({ disclose = false; settings.setEnabled(true); if (!access) openAccess() }) { Text(stringResource(R.string.enable_settings)) } },
-        dismissButton = { TextButton({ disclose = false }) { Text(stringResource(R.string.not_now)) } }, title = { Text(stringResource(R.string.capture)) }, text = { Text(stringResource(R.string.capture_disclosure)) })
-    if (editingSenders) SendersDialog(senders.sortedBy { it.lowercase() }, settings::addSender, settings::removeSender) { editingSenders = false }
+    if (disclose) AlertDialog({ disclose = false }, { TextButton({ disclose = false; ready.forEach { settings.setBank(it, true) }; settings.setEnabled(true); if (!access) openAccess() }) { Text(stringResource(R.string.enable_settings)) } },
+        dismissButton = { TextButton({ disclose = false }) { Text(stringResource(R.string.not_now)) } }, title = { Text(stringResource(R.string.capture)) }, text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.capture_disclosure)); if (ready.isNotEmpty()) Text(stringResource(R.string.capture_reads_from, ready.joinToString("\n") { "${it.name}: ${it.senders.joinToString()}" })) } })
+    if (editingSenders) SendersDialog(senders, banks, settings::setBank, settings::addSender, settings::removeSender) { editingSenders = false }
     if (choosing) {
         val apps by produceState<List<SourceApp>?>(null) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
         AlertDialog({ choosing = false }, { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
@@ -212,9 +221,9 @@ fun CaptureSection(settings: CaptureSettings) {
 }
 
 @Composable
-private fun SendersDialog(senders: List<String>, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
+private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (BankSender, Boolean) -> Unit, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders.toSet())
+    val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders)
     val submit = { if (add(name)) name = "" }
     // Closing with a sender still typed would lose it unnoticed, so the button adds it first.
     AlertDialog({ if (!usable || known) close() }, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
@@ -223,9 +232,15 @@ private fun SendersDialog(senders: List<String>, add: (String) -> Boolean, remov
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known,
                 supportingText = if (known) { { Text(stringResource(R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
-            items(senders, key = { "s$it" }) { s ->
+            items(senders.filter { BankSenders.ofSender(it) == null }.sortedBy { it.lowercase() }, key = { "s$it" }) { s ->
                 ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
             item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }
+            fun banks(title: Int, list: List<BankSender>) { if (list.isEmpty()) return
+                item("t$title") { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall) }
+                items(list, key = { it.name }) { b -> val on = b.senders.any { SmsSender.matches(it, senders) }
+                    val note = when (b.proof) { Proof.ALERTS -> null; Proof.OWN_NUMBER -> stringResource(R.string.sender_own); Proof.LISTED -> stringResource(R.string.sender_listed) }
+                    ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { set(b, it) }, supportingContent = { Text(listOfNotNull(b.senders.joinToString(), note).joinToString("\n")) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+            banks(R.string.sender_yours, yours); banks(R.string.sender_banks, BankSenders.all - yours.toSet())
         }
     })
 }

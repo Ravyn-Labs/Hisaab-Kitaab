@@ -76,3 +76,6 @@
 | 71 | An amount shrinks as far as it must to fit its tag | With very large text it once disappeared and left only "Rs.". |
 | 72 | The scale draws one weight per transaction, not one per group | The owner prefers the original. Entries too light to see are still drawn as one, so the pile never looks heavier than it is. |
 | 73 | A saved opening balance can be put right only while the account has nothing else in it | After that a difference is an adjustment, with a reason. The old opening is reversed, never changed. |
+| 74 | SMS is the main source and a bank's app fills in | SMS says the most and was measured on real messages. Apps are kept because banks may send app alerts in place of SMS for payments made in their app. |
+| 75 | An app alert is kept at once, but its prompt waits two minutes | Holding the alert itself in memory could lose it. The SMS joins it in that time, so one payment asks once. |
+| 76 | A bank's number is on by default only when the bank itself published it or its alerts were seen; numbers from public lists are offered unticked | A wrong number would read somebody else's messages. |

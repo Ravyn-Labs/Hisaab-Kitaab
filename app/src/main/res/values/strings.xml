@@ -200,9 +200,15 @@
     <string name="capture_access">Allow notification access</string>
     <string name="capture_access_help">Android settings</string>
     <string name="capture_apps">Choose apps</string>
-    <string name="capture_apps_help">Most reliable. Only selected apps are read</string>
+    <string name="capture_apps_help">Backup for payments with no SMS</string>
     <string name="capture_senders">Bank SMS senders</string>
-    <string name="capture_senders_help">Only selected senders are read</string>
+    <string name="capture_senders_help">Main source. Only selected senders are read</string>
+    <string name="capture_senders_missing">A number for your bank can be added</string>
+    <string name="capture_reads_from">SMS will be read from:\n%1$s</string>
+    <string name="sender_yours">Your banks</string>
+    <string name="sender_banks">Banks and wallets</string>
+    <string name="sender_own">The bank\'s number. Alerts may come from another.</string>
+    <string name="sender_listed">Not confirmed by the bank</string>
     <string name="capture_senders_explain">Enter the sender exactly as shown in your SMS app, such as 8001.\n\nAndroid may hide bank alerts while a one-time code from the same sender is in your notifications.</string>
     <string name="capture_sender">Sender</string>
     <string name="capture_sender_known">This sender is already added.</string>

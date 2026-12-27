@@ -28,6 +28,9 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
     val balances = dao.balances()
 
     /** [text] is parsed in memory and then dropped; it is neither stored nor logged. */
+    /** Still waiting for the user, so neither joined to another alert nor dealt with. */
+    suspend fun waiting(id: String) = db.capture().draft(id)?.status == DraftStatus.PENDING
+
     suspend fun ingest(source: String, eventKey: String, text: String, at: Long, channel: Channel = Channel.NOTIFICATION): CaptureResult {
         val o = when (val r = AlertParser.parse(text, at, zone())) {
             is ParseResult.Ignored -> return CaptureResult.Ignored(r.reason)
@@ -53,7 +56,7 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
                 val old = dao.byReference(reference, amount, o.direction) ?: dao.cutOff(reference, o.direction)?.also { c ->
                     dao.complete(c.id, amount, o.direction, c.reasons.split(',').filter { it != ReviewReason.UNREADABLE_AMOUNT.name && it != ReviewReason.SEVERAL_AMOUNTS.name && it != ReviewReason.UNCLEAR_DIRECTION.name }.joinToString(",")) }
                 if (old != null) {
-                    if (old.status == DraftStatus.PENDING) dao.enrich(old.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, o.time?.let { occurred })
+                    if (old.status == DraftStatus.PENDING) dao.enrich(old.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, o.time?.let { occurred }, lead = channel == Channel.SMS)
                     // Already recorded: this is kept beside the entry as evidence, with any balance it reports. Nothing is posted.
                     else if (old.status == DraftStatus.CONFIRMED || old.status == DraftStatus.LINKED) (old.linkedTo?.takeIf { !it.startsWith("draft:") } ?: dao.eventOf(old.id))?.let { dao.insert(draft(o.reasons, DraftStatus.LINKED, it)) }
                     return@withTransaction CaptureResult.AlreadySeen
@@ -61,7 +64,7 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
             }
             if (o.time != null && occurred != null && amount != null && o.direction != null && o.accountHint != null) dao.sameMoment(source, amount, o.direction, o.accountHint, occurred, reference)?.let { same ->
                 when (same.status) {
-                    DraftStatus.PENDING -> { dao.enrich(same.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, occurred, reference); dao.insert(draft(o.reasons, DraftStatus.LINKED, "draft:${same.id}").copy(balanceDone = true)) }
+                    DraftStatus.PENDING -> { dao.enrich(same.id, o.merchant, o.accountHint, o.feeMinor, o.balanceMinor, o.balanceType, occurred, reference, channel == Channel.SMS); dao.insert(draft(o.reasons, DraftStatus.LINKED, "draft:${same.id}").copy(balanceDone = true)) }
                     DraftStatus.IGNORED, DraftStatus.COVERED -> dao.insert(draft(o.reasons, same.status))
                     else -> dao.insert(draft(o.reasons, DraftStatus.LINKED, same.linkedTo ?: dao.eventOf(same.id) ?: return@let))
                 }

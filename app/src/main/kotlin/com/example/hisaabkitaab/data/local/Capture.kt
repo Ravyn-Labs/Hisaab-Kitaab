@@ -90,10 +90,10 @@ interface CaptureDao {
     @Query("UPDATE capture_draft SET amountMinor = :amount, direction = :d, reasons = :reasons WHERE id = :id AND status = 'PENDING' AND amountMinor IS NULL") suspend fun complete(id: String, amount: Long, d: Direction, reasons: String): Int
 
     @Query("SELECT * FROM capture_draft WHERE referenceHash = :r AND amountMinor = :amount AND direction = :d LIMIT 1") suspend fun byReference(r: String, amount: Long, d: Direction): CaptureDraftEntity?
-    /** Fills in what an alert from another channel adds. Nothing already known is replaced. */
-    @Query("""UPDATE capture_draft SET merchant = COALESCE(merchant, :merchant), accountHint = COALESCE(accountHint, :hint), feeMinor = COALESCE(feeMinor, :fee),
+    /** Fills in what an alert from another channel adds. Nothing already known is replaced, except that an SMS ([lead]) names the shop better than an app does. */
+    @Query("""UPDATE capture_draft SET merchant = CASE WHEN :lead AND :merchant IS NOT NULL THEN :merchant ELSE COALESCE(merchant, :merchant) END, accountHint = COALESCE(accountHint, :hint), feeMinor = COALESCE(feeMinor, :fee),
           balanceType = CASE WHEN balanceMinor IS NULL THEN :type ELSE balanceType END, balanceMinor = COALESCE(balanceMinor, :balance), occurredAt = COALESCE(occurredAt, :at), referenceHash = COALESCE(referenceHash, :ref) WHERE id = :id AND status = 'PENDING'""")
-    suspend fun enrich(id: String, merchant: String?, hint: String?, fee: Long?, balance: Long?, type: BalanceType?, at: Long?, ref: String? = null)
+    suspend fun enrich(id: String, merchant: String?, hint: String?, fee: Long?, balance: Long?, type: BalanceType?, at: Long?, ref: String? = null, lead: Boolean = false)
 
     /**
      * Already recorded within two days for the same amount and direction. An entry made from an alert counts only when that alert came
@@ -127,8 +127,8 @@ interface CaptureDao {
     @Query("""SELECT p.accountId FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId WHERE (e.sourceDraftId = :id OR e.logicalEventId = :event)
           AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND e.reversesId IS NULL ORDER BY p.position LIMIT 1""")
     suspend fun accountOf(id: String, event: String?): String?
-    /** The account that alerts with this source and ending were last recorded against. */
-    @Query("""SELECT p.accountId FROM capture_draft d JOIN entry e ON e.sourceDraftId = d.id JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
+    /** The account that alerts with this source and ending were last recorded against. An alert joined to the one that was recorded counts too. */
+    @Query("""SELECT p.accountId FROM capture_draft d JOIN entry e ON e.sourceDraftId = d.id OR (d.linkedTo LIKE 'draft:%' AND e.sourceDraftId = substr(d.linkedTo, 7)) JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
         WHERE d.source = :source AND d.accountHint = :hint AND a.archived = 0 AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND p.signedMinor = (CASE d.direction WHEN 'DEBIT' THEN -1 ELSE 1 END) * d.amountMinor
         ORDER BY d.receivedAt DESC LIMIT 1""")
     suspend fun usualAccount(source: String, hint: String): String?

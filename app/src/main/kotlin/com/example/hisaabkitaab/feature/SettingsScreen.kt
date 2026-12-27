@@ -112,7 +112,7 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
                 { Switch(locked, null, enabled = canLock) }, Icons.Outlined.Fingerprint) { lock.setEnabled(activity, !locked) }
             if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
                 Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.capture_section)) }
-                CaptureSection(capture)
+                CaptureSection(capture, accounts.filter { !it.archived }.map { it.name })
             }
             Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.your_data)) }
             SettingRow(R.string.import_csv, R.string.import_help, !busy, icon = Icons.Outlined.UploadFile) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }

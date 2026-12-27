@@ -130,6 +130,17 @@ class CaptureTest {
             assertEquals(id, pending().single().id); assertEquals("EXAMPLE MART", pending().single().merchant); assertNotNull(pending().single().referenceHash); assertTrue(capture.ignore(id))
         }
     }
+    @Test fun theSmsLeadsWhicheverComesFirst() = runBlocking {
+        fun named(shop: String, tid: String?) = shop(3, tid).replace("EXAMPLE MART", shop)
+        val id = (capture.ingest("app", "1", named("EXAMPLE STORE", null), at, Channel.NOTIFICATION) as CaptureResult.Drafted).id; assertTrue(capture.waiting(id))
+        assertEquals(CaptureResult.AlreadySeen, capture.ingest("sms", "2", named("EXAMPLE MART", "51001"), at + 5_000, Channel.SMS))
+        assertEquals("example mart", pending().single().merchant!!.lowercase()); assertEquals(id, pending().single().id)
+        // An app that speaks second changes nothing.
+        assertEquals(CaptureResult.AlreadySeen, capture.ingest("app2", "3", named("EXAMPLE KIOSK", null), at + 9_000, Channel.NOTIFICATION)); assertEquals("example mart", pending().single().merchant!!.lowercase())
+        // The account learned from the pair is known for the next SMS, though the entry was made from the app's alert.
+        val bank = account("Bank", AccountKind.BANK, 1_000_000); ledger.confirmDraft(id, EntryCommand.Expense(bank, 125_000, "food"), EntryDetails(day)); assertFalse(capture.waiting(id))
+        assertEquals(bank.id, match(drafted("sms", "4", "PKR 450 debited from a/c **1234 at EXAMPLE CAFE", at + 90 * minute)).usualAccount)
+    }
     @Test fun ignoredOnceIsIgnoredForBoth() = runBlocking { assertTrue(capture.ignore(drafted("sms", "1", shop(1, "61001")))); assertEquals(CaptureResult.AlreadySeen, capture.ingest("app", "2", shop(1, null), at + minute)); assertEquals(0, pending().size) }
     @Test fun appArrivingAfterTheSmsWasRecordedBecomesEvidence() = runBlocking {
         val bank = account("Bank", AccountKind.BANK, 1_000_000); val sms = drafted("sms", "1", shop(1, "22201"))

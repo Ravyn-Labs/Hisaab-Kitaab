@@ -94,7 +94,7 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
             else when (step) {
                 0 -> Welcome({ prefs.setSetupStep(1) }) { passphrase = true }
                 1 -> Accounts(vm, { csv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }) { prefs.setSetupStep(2) }
-                else -> CaptureStep(capture, done)
+                else -> CaptureStep(capture, overview?.accounts?.filter { !it.archived }?.map { it.name }.orEmpty(), done)
             }
         }
     }
@@ -210,11 +210,11 @@ private fun PlaceTile(name: String, kind: AccountKind?, on: Boolean, modifier: M
 }
 
 @Composable
-private fun ColumnScope.CaptureStep(capture: CaptureSettings, done: () -> Unit) {
+private fun ColumnScope.CaptureStep(capture: CaptureSettings, accounts: List<String>, done: () -> Unit) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.auto_capture), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         CaptureDemo()
-        if (BuildConfig.CAPTURE) CaptureSection(capture) else Text(stringResource(R.string.auto_capture_share), Modifier.padding(horizontal = 20.dp))
+        if (BuildConfig.CAPTURE) CaptureSection(capture, accounts) else Text(stringResource(R.string.auto_capture_share), Modifier.padding(horizontal = 20.dp))
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant); Text(stringResource(R.string.auto_capture_promise), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }

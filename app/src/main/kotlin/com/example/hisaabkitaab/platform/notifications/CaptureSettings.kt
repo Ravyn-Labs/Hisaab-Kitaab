@@ -5,6 +5,7 @@ import android.content.Context
 import android.provider.Telephony
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import com.example.hisaabkitaab.domain.capture.BankSender
 import com.example.hisaabkitaab.domain.capture.SmsSender
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -41,6 +42,7 @@ class CaptureSettings(private val context: Context) {
         return true
     }
     fun removeSender(name: String) = saveSenders(senders.value - name)
+    fun setBank(bank: BankSender, on: Boolean) = if (on) bank.senders.forEach(::addSender) else saveSenders(senders.value.filterNot { SmsSender.matches(it, bank.senders.toSet()) }.toSet())
     private fun saveSenders(next: Set<String>) { prefs.edit { putStringSet("senders", next) }; senders.value = next }
 
     fun allows(name: String) = enabled.value && name in packages.value && name != messagingApp()
