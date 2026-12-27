@@ -53,12 +53,14 @@ These must stay true after every change.
 
 - "Gulabi": rose at the top, dark plum for buttons, petrol for income, pomegranate for spending. Everything else is neutral and leans towards rose. All colours are in `core/ui/Theme.kt`.
 - Font: Anek Latin, bundled in `res/font`.
-- Six-sided weights (`WeightShape` in `core/ui/Shapes.kt`) for category icons and the + button.
+- The mark is a book that makes an H, in `res/drawable/ic_launcher_foreground.xml`. The + is a round button that opens the Add sheet, `feature/AddMenu.kt`.
 - The scale is `domain/scale/Tarazu.kt` (rules, tested) and `Scale` in `feature/HomeUi.kt` (drawing). One weight per transaction, new ones on top.
 
 ## Where the code is
 
 All under `app/src/main/kotlin/com/example/hisaabkitaab/`.
+
+Which alerts can be one payment is decided in `data/repository/CaptureRepository.kt`, which account an alert belongs to in `domain/capture/AccountResolver.kt`.
 
 | Folder | What it holds |
 |---|---|
@@ -67,7 +69,7 @@ All under `app/src/main/kotlin/com/example/hisaabkitaab/`.
 | `data/repository/` | The only place that writes to the ledger |
 | `data/importexport/` | CSV, bank statements, backups |
 | `feature/` | Screens. `AppShell.kt` connects them, `HomeUi.kt` is Home, `AddBar.kt` is the bar and number pad |
-| `platform/` | Notifications, widgets, reminders |
+| `platform/` | Notifications, widgets, reminders, PDF reading |
 
 Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledger-invariants.md`. Reasons for choices are in `DECISIONS.md`.
 
@@ -77,11 +79,11 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 |---|---|
 | Home | One combined balance with the accounts behind it, the scale, spending by category, account or shop, activity by day. No plan figures here |
 | First launch | Welcome, accounts, automatic capture with a demo. Can be left and resumed; the step is kept in `UiPrefs` |
-| Number pad | Opens from + at once. Expense, Income and Transfer on top, description, search or create a category, the balance after saving, calculator, date, add another, favourites |
+| Number pad | Opens from Expense or Receive in the Add sheet. It has a description, search or create a category, the balance after saving, calculator, date, add another, favourites |
 | Alerts | Reads amount, direction, fee, balance, date and kind. Ignores codes, requests and failed payments. Emails can be shared in. A clear one is recorded in one tap |
 | Matching | Same payment from two channels, already typed in, own transfers, cash from an ATM, refunds. Also after one of them was recorded. A cut-off alert is completed by the full one with the same reference. Always offered, never automatic |
 | Balances | Start an account from a reported balance, or compare one with the records at that time |
-| Statements | CSV with money in and out, checked against its own running balance. Undo works |
+| Statements | PDF and CSV with money in and out, checked against its own running balance. Undo works |
 | Brokers | Money on its way, arrived, dividends, charges, values, monthly target, free to invest |
 | Loans | Each loan by itself, due dates, installments, write-off, statement and reminder |
 | Insights | Income and spending against the same days of the month before, ranked categories, one change worth mentioning, filter by account and dates. Under Reports: months, budgets, events, regular costs, estimate, cash flow, replay, spending plan, monthly review |
@@ -99,8 +101,8 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 
 ## Tests
 
-- 136 unit tests pass.
-- Every device test (154) has passed on this version, on an Android 16 emulator. `CoreJourneyTest` and one case in `FeatureTourTest` still followed old screens; they were corrected and pass.
+- 155 unit tests pass.
+- Every device test (191) has passed on this version, on an Android 16 emulator. Results and gaps are in `docs/qa-2026-12-28.md`.
 - Turn the on-screen keyboard on first (`settings put secure show_ime_with_hard_keyboard 1`), or the keyboard cases in `PracticalUseTest` fail.
 - SMS delivery was tried with invented messages and a stand-in SMS app: SMS alone, bank app alone, both in either order, and an unknown sender. The bank numbers in `docs/sms-senders.md` were looked up, not tried with each bank.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.
@@ -116,7 +118,7 @@ Suggested order:
 2. Decide what to do about the two designs, this branch and `main`.
 3. Check alert formats against real messages, with names, numbers and references removed first. `docs/alert-formats.md` explains how to add one.
 4. Automatic backups. A backup needs a passphrase, which the app does not store. Someone has to decide whether a key protected by the phone may be kept for this.
-5. PDF statements. They need a new library, or Android 15.
+5. PDF statements on older Android versions. They need a library.
 6. A full Urdu version.
 7. Smaller items under "Not built yet" in `README.md`.
 

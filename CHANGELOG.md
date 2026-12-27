@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Two payments of the same amount from the same person into two different banks stay two. The bank an alert came from, the account it is about and its reference are compared before anything is called a repeat, joined or matched with an entry. A bank's app and its SMS about one payment still become one.
+- The account ending of the person who paid you is no longer taken for your own.
+- Each alert suggests the account at its own bank, on the card and in the form. When that is not certain you are asked. It never falls back to cash or to another bank, and what you pick stays.
+- Review shows the bank, how it was told, the time, the amount and the person. An ignored alert can be brought back with Undo.
+- First launch and Settings show the apps and SMS numbers of your own banks, ticked and ready to change, before you agree to anything. After that nothing is added for you.
+- Capture says whether it is really connected, asks Android again when the connection was dropped, and has short help for Xiaomi, Redmi and POCO phones. A sender shown with a count, such as 8079 (2), is recognised.
+- Bank statements can be imported from PDF, read on the phone in a separate process. Needs Android 15, or an older one with current system modules. Locked files ask for their password. Rows that do not add up are named with their page and row.
+- An imported statement marks an account as checked only when every row was read and every balance follows. Nothing is adjusted unless you tick it.
+- New mark: a book that makes an H. The icon, notifications, launch screen, widgets and themed icon use it.
+- A new install starts in the light theme. Dark and Follow system are in Settings, and existing choices stay.
+- The + opens a sheet with Expense and Receive on top and Transfer, Split bill, Lend or borrow and Refund below.
+- "Received" for money that came in, "Receive" where you choose it. An entry without a name or a telling category is called "Money received" or by its kind, not "Other".
+- Fixed: a form that reached its end jumped up and sprang back.
+- Settings are grouped, with About at the end and deleting everything set apart.
+
 - SMS is the main source for automatic capture, and a bank's app fills in what never comes by SMS. The numbers of 23 banks and wallets are built in. Those of your own banks are shown and added when you switch capture on.
 - The scale weighs every transaction by itself again, as it first did. New ones stay on top of the pile.
 - Home has Coming up, where subscriptions and bills are set up, and what people owe you and you owe them.

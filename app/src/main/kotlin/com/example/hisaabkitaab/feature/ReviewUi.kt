@@ -214,4 +214,3 @@ fun PasteDialog(initial: String, close: () -> Unit, submit: (String) -> Unit) {
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.paste_alert)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.paste_help)); OutlinedTextField(text, { text = it.take(4000) }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8) } })
 }
-

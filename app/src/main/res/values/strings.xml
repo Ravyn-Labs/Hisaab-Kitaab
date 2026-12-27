@@ -779,7 +779,7 @@
     <!-- Setup and details -->
     <string name="add_balance">Add balance</string>
     <string name="details_label">Details</string>
-    <string name="demo_alert">Bank notification</string>
+    <string name="demo_alert">Example bank message</string>
     <string name="demo_found">Detected transaction</string>
     <string name="demo_ready">Ready for review</string>
     <string name="replay_demo">Replay demo</string>

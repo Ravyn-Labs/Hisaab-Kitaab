@@ -18,3 +18,7 @@ Tests in this repository use invented messages only. A format becomes "verified"
 | Bank SMS | Yes, from its notification and from senders the user adds | Made from source (debug) only |
 | Email | No. A mail notification shows only the start, so the email is shared or pasted | Every build |
 | CSV statement | No. The user opens the file | Every build |
+| PDF statement with text | No. The user opens the file. Android 15 and later, or Android 12 to 14 with current system modules | Every build |
+| Scanned PDF, spreadsheet | Not supported. CSV is suggested | |
+
+PDF import was tested with invented statements only. No real bank's layout has been tried.

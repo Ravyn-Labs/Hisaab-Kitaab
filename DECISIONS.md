@@ -79,3 +79,14 @@
 | 74 | SMS is the main source and a bank's app fills in | SMS says the most and was measured on real messages. Apps are kept because banks may send app alerts in place of SMS for payments made in their app. |
 | 75 | An app alert is kept at once, but its prompt waits two minutes | Holding the alert itself in memory could lose it. The SMS joins it in that time, so one payment asks once. |
 | 76 | A bank's number is on by default only when the bank itself published it or its alerts were seen; numbers from public lists are offered unticked | A wrong number would read somebody else's messages. |
+| 77 | Two alerts are compared by bank first. Different known banks, different account endings or different references of one bank can never be one payment | An equal amount, name, minute or even reference happens by chance. Joining two real payments loses money from the records; asking costs a tap. |
+| 78 | The bank of an SMS is kept as a suffix of the draft's existing `template` field | Every bank's SMS arrives through one SMS app, so the source cannot tell them apart. This needs no new database version, and drafts are not in backups. Older drafts have no suffix and count as unknown. |
+| 79 | A bank's app is known only by its exact package, and only four are listed | Checked against their Play listings on 28 December 2026. A label can be copied. Other apps can still be chosen by hand. |
+| 80 | A renamed account no longer names its bank, so the user is asked once and the answer is remembered by ending | Keeping the link through a rename needs a new column. That waits for a decision. |
+| 81 | Capture sources are suggested, ticked, until the user agrees, and never added afterwards | What is read has to be what was agreed to. An update must not start reading something new. |
+| 82 | A prompt that waits for an SMS leaves the draft's id and the time in the capture settings | Otherwise it is lost when Android ends the process in those two minutes. Nothing about the payment is stored there. |
+| 83 | A dropped listener is asked for again four times, further apart, and then when the app is opened | Android documents `requestRebind` for this. Polling or a permanent service would cost battery and need more permissions. |
+| 84 | PDFs are read with Android's own reader, in an isolated process, from memory | No library and no copy on disk. Android 14 and older without the system module cannot do it and are told to use CSV. |
+| 85 | A statement's columns are rebuilt from positions, never from the order of the text | The order in a PDF is arbitrary. What does not fit is shown as a problem row. |
+| 86 | Only a statement that was read completely and adds up can mark an account as checked | A closing balance alone proves nothing when rows are missing. |
+| 87 | The left page of the mark runs one unit under the right one | Two edges that only touch show a hairline at some sizes. |

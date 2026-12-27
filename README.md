@@ -50,7 +50,8 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 - Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
 - Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
 - Home: a shop scale that weighs the month's income against spending, by category, account or shop. A number pad shows what an amount would do to the month, the budget and the daily figure before it is recorded.
-- Bank statements saved as CSV, money in and out together, checked against their own running balance and against what is already recorded. PDF and scanned statements are not supported.
+- Bank statements saved as CSV, money in and out together, checked against their own running balance and against what is already recorded.
+- The same from PDF statements that contain text, on Android 15 and later and on older versions with current system modules. Scans are not supported.
 - Balances your bank reports: start an account from one, or compare it with the records at that moment. Differences are explained before an adjustment is offered.
 - Brokers: money on its way and money that arrived, dividends, charges, dated values and a monthly target, all kept apart from everyday money. "Free to invest" shows every line it takes off. The app never moves money or places orders.
 - Loans one by one: due dates, installments, repayments for one loan, writing off, a statement and a reminder you send yourself.
@@ -63,7 +64,7 @@ To try capture without a bank, paste a fictional alert in the review inbox, for 
 ## Not built yet
 
 - Backups that make themselves. A backup needs a passphrase, and the app does not store it, so this waits for a decision on how to keep it safe.
-- PDF statements. Reading them needs a new library or Android 15.
+- PDF statements on Android versions without a text reader. That needs a library.
 - Per-row editing in the import preview, selective export, custom ranges in Insights, tablet and foldable layouts, notification digest.
 - Editing split bills, loans and refunds in place (reverse and re-add). Funds: target dates, expected allowances, splitting one payment across funds, and marking a split bill as paid from a fund.
 - Regular transfers and quiet hours for reminders. Automatic confirmation by rule (needs a verified alert format), rules by event or source chosen by hand, a reminder to close the month, and a printable monthly summary.
@@ -76,4 +77,4 @@ Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: ph
 ## Docs
 
 [Handoff](HANDOFF.md) · [Decisions](DECISIONS.md) · [Ledger invariants](docs/ledger-invariants.md) · [Files format](docs/import-export-format.md) ·
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md) · [Alert formats](docs/alert-formats.md)
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md) · [Test results](docs/qa-2026-12-28.md) · [Play readiness](docs/play-readiness.md) · [Alert formats](docs/alert-formats.md)
