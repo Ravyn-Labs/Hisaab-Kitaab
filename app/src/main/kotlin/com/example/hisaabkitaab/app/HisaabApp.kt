@@ -48,6 +48,9 @@ class HisaabApp : Application() {
     val ui by lazy { UiPrefs(this) }
     val capture by lazy { CaptureSettings(this) }
 
+    /** The app was opened or came back: what Android was told to stop may have to be started again. */
+    fun checkCapture() { if (com.example.hisaabkitaab.BuildConfig.CAPTURE) com.example.hisaabkitaab.platform.notifications.CaptureLink.reconnect(this) }
+
     /** Explicit user wipe: records, encryption key and settings. Exported files are not affected. */
     suspend fun deleteEverything(): Boolean = mutex.withLock {
         withContext(Dispatchers.IO) {

@@ -42,6 +42,8 @@ object ReviewNotifier {
             .addAction(NotificationCompat.Action.Builder(0, context.getString(R.string.ignore), ignore).setAuthenticationRequired(true).build())
             .build())
     }
+    /** Takes back every prompt. Prompts about bills are left alone. */
+    fun cancelAll(context: Context) { val m = context.getSystemService(android.app.NotificationManager::class.java); try { m.activeNotifications.filter { it.id == 1 && it.tag != null }.forEach { m.cancel(it.tag, it.id) } } catch (_: RuntimeException) { } }
     fun cancel(context: Context, draftId: String) = NotificationManagerCompat.from(context).cancel(draftId, 1)
 }
 

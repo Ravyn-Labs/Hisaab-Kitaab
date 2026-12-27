@@ -48,7 +48,7 @@ class BalanceTest {
     }
     @Test fun aSnapshotCoversEarlierAlertsForThatAccountOnly() = runBlocking {
         alert("PKR 900 debited from a/c **1234 at Example Cafe", h = 9); val other = alert("PKR 700 debited from a/c **9999 at Example Cafe", h = 10); val d = alert(debit); alert("PKR 100 debited from a/c **1234 at Example Cafe", h = 13)
-        assertEquals(1, db.capture().alsoCovered(d.source, d.accountHint, d.receivedAt, d.id)); ledger.openFromBalance("One", AccountKind.BANK, d.id, true)
+        assertEquals(1, db.capture().alsoCovered(d.source, "", d.accountHint, d.receivedAt, d.id)); ledger.openFromBalance("One", AccountKind.BANK, d.id, true)
         assertEquals(setOf(70_000L, 10_000L), pending().map { it.amountMinor }.toSet()); assertTrue(pending().any { it.id == other.id })
     }
     @Test fun aDifferenceOf500IsRefusedUntilExplainedAndStaysOutOfSpending() = runBlocking {

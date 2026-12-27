@@ -144,20 +144,20 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
 
     /** Balances the bank reported, one per account, once any payment in the same alert has been dealt with. */
     val reported: StateFlow<List<ReportedBalance>> = combine(services.capture.balances, anyChange, services.db.manage().latest()) { d, _, _ -> d }.mapLatest { all ->
-        all.filter { it.balanceType != com.example.hisaabkitaab.domain.capture.BalanceType.AVAILABLE_CREDIT }.distinctBy { it.source to it.accountHint }
+        all.filter { it.balanceType != com.example.hisaabkitaab.domain.capture.BalanceType.AVAILABLE_CREDIT }.distinctBy { Triple(it.source, it.senderId, it.accountHint) }
             .filter { it.status != DraftStatus.PENDING || it.kind == com.example.hisaabkitaab.domain.capture.AlertKind.BALANCE }.map { d ->
-                val own = services.db.capture().accountOf(d.id, d.linkedTo); ReportedBalance(d, own ?: d.accountHint?.let { services.db.capture().usualAccount(d.source, it) }, own != null) }
+                val own = services.db.capture().accountOf(d.id, d.linkedTo); ReportedBalance(d, own ?: services.capture.usualAccount(d), own != null) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Every reported balance that belongs to no account yet, so a new account can start from it. */
     val detected: StateFlow<List<ReportedBalance>> = combine(services.capture.balances, anyChange) { d, _ -> d }.mapLatest { all ->
-        all.filter { it.balanceType != com.example.hisaabkitaab.domain.capture.BalanceType.AVAILABLE_CREDIT }.distinctBy { it.source to it.accountHint }
-            .filter { d -> services.db.capture().accountOf(d.id, d.linkedTo) == null && d.accountHint?.let { services.db.capture().usualAccount(d.source, it) } == null }.map { ReportedBalance(it, null, false) }
+        all.filter { it.balanceType != com.example.hisaabkitaab.domain.capture.BalanceType.AVAILABLE_CREDIT }.distinctBy { Triple(it.source, it.senderId, it.accountHint) }
+            .filter { d -> services.db.capture().accountOf(d.id, d.linkedTo) == null && services.capture.usualAccount(d) == null }.map { ReportedBalance(it, null, false) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     suspend fun recordedAt(account: String, d: CaptureDraftEntity) = services.db.capture().balanceAt(account, d.epochDay, d.occurredAt ?: Long.MAX_VALUE)
     suspend fun couldExplain(account: String, signed: Long, day: Long) = services.db.capture().couldExplain(account, signed, day)
     suspend fun lastCheck(account: String) = services.db.manage().lastCheck(account)
     fun checks(account: String) = services.db.manage().checks(account)
-    suspend fun alsoCovered(d: CaptureDraftEntity) = services.db.capture().alsoCovered(d.source, d.accountHint, d.receivedAt, d.id)
+    suspend fun alsoCovered(d: CaptureDraftEntity) = services.db.capture().alsoCovered(d.source, d.senderId, d.accountHint, d.receivedAt, d.id)
     fun checkReported(account: String, d: CaptureDraftEntity, signed: Long, reason: String?, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch {
         done(guard { repo.account(account)?.let { repo.checkReported(it, LocalDate.ofEpochDay(d.epochDay), d.occurredAt ?: Long.MAX_VALUE, signed, reason, d.id, key) } ?: CommandResult.NotFound }) }
     fun openFromBalance(name: String, kind: AccountKind, d: CaptureDraftEntity, covered: Boolean, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.openFromBalance(name, kind, d.id, covered) }) }

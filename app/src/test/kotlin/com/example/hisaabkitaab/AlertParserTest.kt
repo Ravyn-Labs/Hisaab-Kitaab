@@ -121,4 +121,14 @@ class AlertParserTest {
             assertEquals(125_000L, amountMinor); assertEquals(Direction.DEBIT, direction); assertEquals("4321", accountHint); assertEquals(day(12, 5), date); assertEquals(java.time.LocalTime.of(14, 20), time); assertEquals(BalanceType.AVAILABLE_CREDIT, balanceType); assertEquals(9_875_000L, balanceMinor); assertEquals("EXAMPLE STORE", merchant) }
         assertEquals(ParseResult.Ignored(IgnoreReason.OTP), AlertParser.parse("Example Bank: use code 482913 to approve Rs 1,250.00 at EXAMPLE STORE", got, zone))
     }
+
+    /** The other person's account stands beside their name. Only the user's own may be kept. */
+    @Test fun theOtherPersonsAccountIsNeverTakenForMine() {
+        fun o(t: String) = (AlertParser.parse(t) as ParseResult.Candidate).observation
+        o("PKR 100.00 received from AMINA NOOR (MBL AC xxx1111) to your A/C xxx2222 on 03-Oct-2026 at 10:12").run { assertEquals("2222", accountHint); assertEquals("AMINA NOOR", merchant); assertEquals(Direction.CREDIT, direction) }
+        o("Rs 100 received from AMINA NOOR AC ********1111 in your JazzCash Mobile Account:00000003333 via Raast. TID: TEST9001").run { assertEquals("3333", accountHint); assertEquals("AMINA NOOR", merchant); assertEquals("TEST9001", reference) }
+        o("Your JazzCash account ending 3333 has been credited with PKR 100.00 from AMINA NOOR. Ref TEST9001").run { assertEquals("3333", accountHint); assertEquals("AMINA NOOR", merchant); assertEquals("TEST9001", reference); assertEquals(Direction.CREDIT, direction) }
+        o("Rs 250 sent to BILAL KHAN A/C ****5678. TID: TEST9004").run { assertNull(accountHint); assertEquals("BILAL KHAN", merchant); assertEquals(Direction.DEBIT, direction) }
+        o("Rs 250 sent to BILAL KHAN AC ********5678 from your JazzCash Mobile Account:00000003333. TID: TEST9005").run { assertEquals("3333", accountHint); assertEquals("BILAL KHAN", merchant) }
+    }
 }

@@ -8,6 +8,7 @@ import com.example.hisaabkitaab.app.HisaabApp
 import com.example.hisaabkitaab.app.OpenResult
 import com.example.hisaabkitaab.data.local.Channel as AlertChannel
 import com.example.hisaabkitaab.data.repository.CaptureResult
+import com.example.hisaabkitaab.domain.capture.BankSenders
 import com.example.hisaabkitaab.domain.capture.SmsSender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +30,17 @@ class CaptureListenerService : NotificationListenerService() {
         super.onCreate()
         scope.launch { for (a in queue) try { process(a) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* Never log alert content. */ } }
     }
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { CaptureLink.lost(); scope.cancel(); super.onDestroy() }
 
-    override fun onListenerConnected() { try { activeNotifications?.forEach(::accept) } catch (_: RuntimeException) { } }
+    /** Only now may notifications be asked for. What is still showing is read again; anything seen before is recognised and left out. */
+    override fun onListenerConnected() {
+        CaptureLink.connected()
+        try { activeNotifications?.forEach(::accept) } catch (_: RuntimeException) { }
+        // A prompt that was waiting for an SMS when the process ended is still owed.
+        scope.launch { app.capture.owed().forEach { (id, at) -> promptLater(id, at) } }
+    }
+    /** Some phones end the connection to save power. Android then has to be asked for it again. */
+    override fun onListenerDisconnected() { CaptureLink.lost(); CaptureLink.reconnect(app) }
     override fun onNotificationPosted(sbn: StatusBarNotification?) { sbn?.let(::accept) }
 
     private fun accept(sbn: StatusBarNotification) {
@@ -59,7 +68,7 @@ class CaptureListenerService : NotificationListenerService() {
             // From Android 15 a conversation with a one-time code in it is handed over blank, payments and all. Say so, because they are missing.
             if (style.messages.singleOrNull()?.text?.toString()?.let { it == hiddenText } == true) return app.capture.noteHidden(true)
             for (m in style.messages) {
-                val sender = m.person?.name?.toString() ?: continue
+                val sender = app.capture.sender(m.person?.name ?: continue)
                 if (!app.capture.allowsSender(sender)) continue
                 // One notification can hold several messages and is posted again for each, so each message has its own key.
                 offer(sender, "sms|${SmsSender.normalize(sender)}|${m.timestamp}", m.text ?: continue, m.timestamp.takeIf { it > 0 } ?: sbn.postTime)
@@ -67,7 +76,7 @@ class CaptureListenerService : NotificationListenerService() {
             return
         }
         val x = n.extras ?: return
-        val sender = x.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
+        val sender = app.capture.sender(x.getCharSequence(Notification.EXTRA_TITLE) ?: return)
         if (!app.capture.allowsSender(sender)) return
         // Not the notification's own key: some SMS apps post it again under a new one when another person writes.
         offer(sender, "sms|${SmsSender.normalize(sender)}|${n.`when`}", SmsSender.newest(x.getCharSequence(Notification.EXTRA_TEXT), x.getCharSequence(Notification.EXTRA_BIG_TEXT)) ?: return, sbn.postTime)
@@ -79,11 +88,21 @@ class CaptureListenerService : NotificationListenerService() {
     private suspend fun process(a: Alert) {
         if (if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.
         val services = (app.open() as? OpenResult.Ready)?.services ?: return
-        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, if (a.sender != null) AlertChannel.SMS else AlertChannel.NOTIFICATION)
+        val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, if (a.sender != null) AlertChannel.SMS else AlertChannel.NOTIFICATION, a.sender)
         if (r !is CaptureResult.Drafted || r.balanceOnly) return
-        if (a.sender != null || app.capture.senders.value.isEmpty()) return ReviewNotifier.show(this, r.id)
         // SMS comes first. The app's alert is already kept in Review; only the prompt waits, so a payment told twice asks once.
-        scope.launch { delay(SMS_WAIT); if (services.capture.waiting(r.id)) ReviewNotifier.show(this@CaptureListenerService, r.id) }
+        // There is nothing to wait for when this bank's own number is not read: another bank's SMS is about something else.
+        val bank = BankSenders.ofPackage(a.packageName)
+        val expected = a.sender == null && (if (bank == null) app.capture.senders.value.isNotEmpty() else bank.senders.any(app.capture::allowsSender))
+        if (expected) { app.capture.owe(r.id, System.currentTimeMillis() + SMS_WAIT); promptLater(r.id, System.currentTimeMillis() + SMS_WAIT) } else ReviewNotifier.show(this, r.id)
+    }
+
+    /** Asks at [at], unless the alert was dealt with or capture was switched off in the meantime. */
+    private fun promptLater(id: String, at: Long) = scope.launch {
+        delay((at - System.currentTimeMillis()).coerceIn(0, SMS_WAIT))
+        if (!app.capture.settle(id) || !app.capture.enabled.value) return@launch // Another run already asked.
+        val services = (app.open() as? OpenResult.Ready)?.services ?: return@launch
+        if (services.capture.waiting(id)) ReviewNotifier.show(this@CaptureListenerService, id)
     }
 
     private companion object { const val SMS_WAIT = 120_000L }

@@ -23,4 +23,9 @@ class SmsSenderTest {
         assertEquals("a shortened preview gives way to the full message", "$new. Ref 12345", SmsSender.newest("PKR 60,000 credited…", "$new. Ref 12345"))
         assertEquals("one message of several lines stays whole", "Spent\n$new", SmsSender.newest("Spent\n$new", "Spent\n$new"))
     }
+    @Test fun aCountBehindAnApprovedSenderIsLeftOut() {
+        val mine = setOf("8079", "BOP Info")
+        listOf("8079 (2)" to "8079", "8079(12)" to "8079", "BOP Info (3)" to "BOP Info").forEach { (shown, name) -> assertEquals(name, SmsSender.withoutCount(shown, mine).toString()) }
+        listOf("18079 (2)", "2 new messages", "8079 (2 messages)", "8079 (0)", "8079 (123)", "(2)", "Ali (2)", "8558 (2)").forEach { assertEquals(it, SmsSender.withoutCount(it, mine).toString()); assertFalse(SmsSender.matches(SmsSender.withoutCount(it, mine), mine)) }
+    }
 }

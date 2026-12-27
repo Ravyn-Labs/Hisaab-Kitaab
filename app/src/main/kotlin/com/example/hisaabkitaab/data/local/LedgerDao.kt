@@ -20,6 +20,8 @@ data class AccountBalance(
     val laterMinor: Long = 0,
     /** False until a balance was given or anything was recorded, so "not known" is never shown as zero. */
     val known: Boolean = true,
+    /** The last digits of the account's own number, where the user started it from a bank's message. */
+    val masked: String? = null,
 )
 data class PeriodTotals(val income: Long, val spending: Long, val inflow: Long, val outflow: Long)
 /** What one entry adds to each side of the month. A refund makes [spending] negative. */
@@ -50,7 +52,7 @@ interface LedgerDao {
     @Query("SELECT EXISTS(SELECT 1 FROM entry WHERE reversesId = :id)") suspend fun isReversed(id: String): Boolean
 
     /** Money as of [today]. A later entry counts on its own day and not before. */
-    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, COALESCE(SUM(CASE WHEN x.epochDay <= :today THEN p.signedMinor ELSE 0 END), 0) AS balanceMinor,
+    @Query("""SELECT a.id, a.name, a.kind, a.currency, a.archived, a.maskedIdentifier AS masked, COALESCE(SUM(CASE WHEN x.epochDay <= :today THEN p.signedMinor ELSE 0 END), 0) AS balanceMinor,
           COALESCE(SUM(CASE WHEN x.epochDay > :today THEN p.signedMinor ELSE 0 END), 0) AS laterMinor,
           (COUNT(p.entryId) > 0 OR EXISTS (SELECT 1 FROM reconciliation r WHERE r.accountId = a.id)) AS known,
           (SELECT MIN(e.epochDay) FROM entry e JOIN posting q ON q.entryId = e.id WHERE q.accountId = a.id AND e.type = 'OPENING') AS openedDay

@@ -12,6 +12,11 @@ object SmsSender {
         return name.isNotEmpty() && approved.any { normalize(it) == name }
     }
 
+    /** Some phones write the number of unread messages behind the sender: "8079 (2)". Only for a sender already approved, and only a plain count. */
+    fun withoutCount(shown: CharSequence, approved: Set<String>): CharSequence =
+        COUNTED.matchEntire(shown.trim())?.groupValues?.get(1)?.takeIf { matches(it, approved) } ?: shown
+    private val COUNTED = Regex("""(.{1,40}?) ?\(([1-9]\d?)\)""")
+
     /**
      * The newest message in a notification that is not split into messages. Some SMS apps list every unread message in [expanded],
      * oldest first, and only the newest in [short]. Read together, their amounts mix, and one login code hides every alert after it.

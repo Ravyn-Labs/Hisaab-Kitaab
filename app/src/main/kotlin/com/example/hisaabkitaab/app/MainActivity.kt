@@ -45,7 +45,7 @@ class MainActivity : FragmentActivity() {
     companion object { const val ACTION_REVIEW = "com.example.hisaabkitaab.REVIEW"; const val ACTION_DUE = "com.example.hisaabkitaab.DUE"
         const val ACTION_ADD = "com.example.hisaabkitaab.ADD"; const val EXTRA_TYPE = "type" }
 
-    override fun onStart() { super.onStart(); (application as HisaabApp).lock.onForeground() }
+    override fun onStart() { super.onStart(); (application as HisaabApp).run { lock.onForeground(); checkCapture() } }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) (application as HisaabApp).lock.onBackground() }
 
     override fun onCreate(savedInstanceState: Bundle?) {

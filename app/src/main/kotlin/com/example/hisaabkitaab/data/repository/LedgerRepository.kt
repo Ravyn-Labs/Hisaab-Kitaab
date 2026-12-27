@@ -206,7 +206,7 @@ class LedgerRepository(
         val later = db.capture().balanceAt(account.id, day.toEpochDay(), at).later
         val r = reconcile(account, day, Math.addExact(reportedMinor, later), adjustReason, key)
         if (r !is CommandResult.Success) throw Rollback(r)
-        draftId?.let { id -> db.capture().draft(id)?.let { d -> db.capture().olderBalancesDone(d.source, d.accountHint, d.receivedAt); db.capture().balanceDone(id); if (d.kind == com.example.hisaabkitaab.domain.capture.AlertKind.BALANCE) db.capture().resolve(id, DraftStatus.CONFIRMED) } }
+        draftId?.let { id -> db.capture().draft(id)?.let { d -> db.capture().olderBalancesDone(d.source, d.senderId, d.accountHint, d.receivedAt); db.capture().balanceDone(id); if (d.kind == com.example.hisaabkitaab.domain.capture.AlertKind.BALANCE) db.capture().resolve(id, DraftStatus.CONFIRMED) } }
         r
     } } catch (r: Rollback) { r.result }
 
@@ -223,7 +223,7 @@ class LedgerRepository(
         val r = createAccount(name, kind, before, day)
         if (r !is CommandResult.Success) throw Rollback(r)
         d.accountHint?.let { db.manage().setMask(r.entryId, it) }
-        if (covered) { db.capture().cover(d.source, d.accountHint, d.receivedAt); db.capture().balanceDone(d.id)
+        if (covered) { db.capture().cover(d.source, d.senderId, d.accountHint, d.receivedAt); db.capture().balanceDone(d.id)
             db.manage().addReconciliation(ReconciliationEntity(accountId = r.entryId, epochDay = d.epochDay, balanceMinor = reported, postingCount = db.manage().postingCountAsOf(r.entryId, d.epochDay), createdAt = now())) }
         r
     } } catch (r: Rollback) { r.result }
