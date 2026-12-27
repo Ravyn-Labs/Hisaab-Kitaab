@@ -397,11 +397,11 @@ internal fun shortDay(epochDay: Long): String {
 @Composable
 private fun EntryLine(vm: LedgerViewModel, r: ActivityRow, /** What it adds to the side being shown: a share of a split bill, or the fee of a transfer. */ counts: Long?, open: Boolean, bottom: Dp, onToggle: () -> Unit, act: HomeActions, leading: @Composable (() -> Unit)?) {
     val type = typeLabel(r.type)
-    val title = r.title.ifBlank { r.categoryName ?: type }
+    val title = r.title.ifBlank { meaningful(r) ?: plainName(r) }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
     val plainType = r.type == EntryType.EXPENSE || r.type == EntryType.INCOME || type == title
     // In a day's card the day is above it, so the category takes its place; inside a group it is the other way round.
-    val note = listOfNotNull(if (counts != null) shortDay(r.epochDay) else r.categoryName?.takeIf { it != title }, type.takeIf { !plainType }, r.people, r.accountNames).joinToString(", ")
+    val note = listOfNotNull(if (counts != null) shortDay(r.epochDay) else meaningful(r)?.takeIf { it != title }, type.takeIf { !plainType }, r.people, r.accountNames).joinToString(", ")
     Column {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickableRow(onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = if (leading == null) 54.dp else 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             leading?.invoke()
@@ -417,7 +417,7 @@ private val LocalHomeList = staticCompositionLocalOf<LazyListState?> { null }
 
 @Composable
 private fun RowActions(vm: LedgerViewModel, r: ActivityRow, bottom: Dp, act: HomeActions) {
-    val title = r.title.ifBlank { r.categoryName ?: typeLabel(r.type) }
+    val title = r.title.ifBlank { meaningful(r) ?: plainName(r) }
     // Only plain entries have just an amount to change, and one that was checked against a statement opens with its warning instead.
     val edit by produceState<EditableEntry?>(null, r.id) { value = vm.editable(r.id)?.takeIf { (r.type == EntryType.EXPENSE || r.type == EntryType.INCOME) && !vm.touchesReconciled(r.id) } }
     // Near the bottom these would open behind the bar or a message above it, so the list moves up to show them.

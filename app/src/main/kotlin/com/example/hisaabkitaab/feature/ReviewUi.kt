@@ -44,6 +44,16 @@ import com.example.hisaabkitaab.data.local.RuleEntity
 import com.example.hisaabkitaab.data.local.RuleField
 import com.example.hisaabkitaab.data.local.RuleInput
 import com.example.hisaabkitaab.data.local.PersonBalance
+import com.example.hisaabkitaab.data.local.RuleSuggestion
+import com.example.hisaabkitaab.data.local.bank
+import com.example.hisaabkitaab.core.ui.LocalAccents
+import com.example.hisaabkitaab.domain.capture.AccountPick
+import com.example.hisaabkitaab.domain.capture.AccountQuestion
+import com.example.hisaabkitaab.domain.capture.AccountResolver
+import com.example.hisaabkitaab.domain.capture.Place
+import com.example.hisaabkitaab.domain.capture.RuledAccount
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import com.example.hisaabkitaab.domain.capture.BankSender
 import com.example.hisaabkitaab.domain.capture.BankSenders
 import com.example.hisaabkitaab.domain.capture.Proof
@@ -71,7 +81,7 @@ private fun reasonText(r: ReviewReason) = when (r) {
 class ReviewActions(
     val review: (CaptureDraftEntity) -> Unit, val ignore: (CaptureDraftEntity) -> Unit, val settle: (CaptureDraftEntity, PersonBalance) -> Unit, val due: (CaptureDraftEntity, DueItem) -> Unit,
     val link: (CaptureDraftEntity, SameEntry) -> Unit, val merge: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val pair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, /** The entry it undoes, when that is known. */ val refund: (CaptureDraftEntity, String?) -> Unit, val cancelOut: (CaptureDraftEntity, CaptureDraftEntity) -> Unit,
-    val cash: (CaptureDraftEntity) -> Unit, /** Records a clear alert as shown. */ val record: (CaptureDraftEntity, String, String) -> Unit, val card: (CaptureDraftEntity, String) -> Unit, val manual: () -> Unit, val balance: (ReportedBalance) -> Unit, val paste: () -> Unit,
+    val cash: (CaptureDraftEntity) -> Unit, /** Records a clear alert as shown. */ val record: (CaptureDraftEntity, String, String) -> Unit, val card: (CaptureDraftEntity, String) -> Unit, val manual: () -> Unit, val balance: (ReportedBalance) -> Unit, val paste: () -> Unit, /** Opens the form for an account at this bank. */ val addAccount: (String) -> Unit,
 )
 
 @Composable
@@ -83,40 +93,62 @@ fun ReviewScreen(vm: LedgerViewModel, drafts: List<CaptureDraftEntity>, accounts
         if (hidden) item(key = "hidden") { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.VisibilityOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Column { Text(stringResource(R.string.hidden_title), style = MaterialTheme.typography.titleMedium); Text(stringResource(R.string.hidden_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilledTonalButton({ act.paste() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.paste_it)) }; TextButton(onHiddenSeen, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dismiss)) } } } } }
-        if (waiting.isEmpty() && reported.isEmpty() && !hidden) item { Empty(stringResource(R.string.review_empty), balanced = true) }
+        if (waiting.isEmpty() && reported.isEmpty() && !hidden) item(key = "empty") { Empty(stringResource(R.string.review_empty), balanced = true) }
         items(waiting, key = { it.id }) { d -> AlertCard(d, matches[d.id] ?: DraftMatch(), accounts, rules, categories, people, due, act) }
-        if (reported.isNotEmpty()) item { SectionTitle(stringResource(R.string.balances_reported)) }
+        if (reported.isNotEmpty()) item(key = "reported") { SectionTitle(stringResource(R.string.balances_reported)) }
         items(reported, key = { "b" + it.draft.id }) { r -> ReportedCard(vm, r, accounts, act.balance) }
-        item { OutlinedButton(act.paste, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Outlined.ContentPaste, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.paste_alert)) } }
-        item { TextButton(act.manual, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Outlined.Edit, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_by_hand)) } }
+        item(key = "paste") { FilledTonalButton(act.paste, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Outlined.ContentPaste, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.paste_alert)) } }
+        item(key = "manual") { TextButton(act.manual, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Outlined.Edit, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_by_hand)) } }
     }
 }
 
+/** The account and category an alert is suggested for. The card, the form and the one-tap button all use this. */
+class Suggested(val pick: AccountPick, val categoryId: String?, val rule: RuleSuggestion)
+fun suggest(d: CaptureDraftEntity, m: DraftMatch, accounts: List<AccountBalance>, rules: List<RuleEntity>, credit: Boolean? = d.direction?.let { it == Direction.CREDIT }): Suggested {
+    val s = if (d.direction == null) RuleSuggestion() else RuleEngine.suggest(rules, RuleInput(d.merchant, credit == true, d.amountMinor, d.accountHint, d.source))
+    val rule = s[RuleField.ACCOUNT]?.let { id -> RuledAccount(id, s.by[RuleField.ACCOUNT]?.let { it.accountHint != null || it.source != null } == true) }
+    return Suggested(AccountResolver.resolve(d.bank, credit, d.accountHint, accounts.map { Place(it.id, it.name, it.kind, it.archived, it.masked) }, m.usualAccount, rule), s[RuleField.CATEGORY] ?: m.usualCategory, s)
+}
+
+/** A person's name as people write it. Banks send it in capitals. Shops keep theirs, because "PSO" is not "Pso". */
+fun CaptureDraftEntity.party(): String? = merchant?.let { n -> if ((direction == Direction.CREDIT || kind == AlertKind.TRANSFER) && n == n.uppercase()) n.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar(Char::uppercase) } else n }
+
+/** Who is speaking: the bank when it is certain, else the app that posted it, else only that it was a bank message. */
+@Composable
+private fun sourceName(d: CaptureDraftEntity): String { val context = LocalContext.current
+    return d.bank?.name ?: if (d.channel == Channel.NOTIFICATION) produceState<String?>(null, d.source) { value = withContext(Dispatchers.IO) { AppFaces.label(context, d.source) } }.value ?: stringResource(R.string.unknown_source) else stringResource(R.string.unknown_source) }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<AccountBalance>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, due: List<DueItem>, act: ReviewActions) {
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant; val accents = LocalAccents.current
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-            val what = stringResource(when (d.kind) { AlertKind.ATM -> if (d.direction == Direction.CREDIT) R.string.alert_cash_in else R.string.alert_atm; AlertKind.SALARY -> R.string.alert_salary; AlertKind.REFUND -> R.string.alert_refund; AlertKind.FEE -> R.string.alert_fee; AlertKind.CARD_BILL -> R.string.alert_card_bill; AlertKind.BROKER -> R.string.alert_broker
-                else -> when (d.direction) { Direction.DEBIT -> R.string.debit_detected; Direction.CREDIT -> R.string.credit_detected; null -> R.string.movement_detected } })
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            val name = sourceName(d)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val a = com.example.hisaabkitaab.core.ui.LocalAccents.current
-                Mark(alertIcon(d.kind, d.direction), if (d.direction == Direction.CREDIT) a.incomeTint else a.spendingTint)
+                SourceIcon(d.bank, d.source.takeIf { d.channel == Channel.NOTIFICATION })
                 Column(Modifier.weight(1f)) {
-                    Text(d.merchant ?: what, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Text(listOfNotNull(what.takeIf { d.merchant != null }, alertTime(d), d.accountHint?.let { "••$it" }, stringResource(channelName(d.channel))).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = soft)
+                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(if (d.channel != Channel.SHARED && m.also.any { it != Channel.SHARED }) R.string.from_both else channelName(d.channel)), style = MaterialTheme.typography.bodyMedium, color = soft)
                 }
+                Text(alertTime(d), Modifier.widthIn(max = 120.dp), style = MaterialTheme.typography.bodyMedium, color = soft, textAlign = TextAlign.End)
             }
-            Text(d.amountMinor?.let { (if (d.direction == Direction.DEBIT) "−" else if (d.direction == Direction.CREDIT) "+" else "") + money(it) } ?: stringResource(R.string.amount_unknown), style = MaterialTheme.typography.headlineSmall.merge(Tabular), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            val amount = d.amountMinor?.let { money(it) }; val credit = d.direction == Direction.CREDIT
+            val what = when (d.kind) { AlertKind.ATM -> if (credit) R.string.alert_cash_in else R.string.alert_atm; AlertKind.SALARY -> R.string.alert_salary; AlertKind.REFUND -> R.string.alert_refund; AlertKind.FEE -> R.string.alert_fee; AlertKind.CARD_BILL -> R.string.alert_card_bill; AlertKind.BROKER -> R.string.alert_broker; else -> null }
+            Text(if (amount == null) stringResource(R.string.amount_unknown) else if (d.direction == null) amount else stringResource(if (credit) R.string.received_amount else R.string.paid_amount, amount),
+                style = MaterialTheme.typography.titleLarge.merge(Tabular), fontWeight = FontWeight.SemiBold, color = if (d.direction == null) MaterialTheme.colorScheme.onSurface else if (credit) accents.income else accents.spending)
+            val party = d.party()?.let { stringResource(if (credit) R.string.party_from else if (d.kind == AlertKind.TRANSFER) R.string.party_to else R.string.party_at, it) }
+            listOfNotNull(party, what?.let { stringResource(it) } ?: if (d.direction == null) stringResource(R.string.movement_detected) else null).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), style = MaterialTheme.typography.bodyLarge) }
+
+            val s = remember(rules, d, m, accounts) { suggest(d, m, accounts, rules) }; val account = accounts.find { it.id == s.pick.accountId }; val category = categories.find { it.id == s.categoryId }
+            if (account != null) Text(stringResource(if (credit) R.string.goes_into else R.string.comes_from, account.name) + (d.accountHint?.let { " ••$it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = soft)
+            else if (d.direction != null) Text(d.bank?.let { stringResource(if (s.pick.question == AccountQuestion.NONE) R.string.no_bank_account else R.string.which_bank_account, it.name) } ?: stringResource(R.string.which_account), style = MaterialTheme.typography.bodyMedium, color = soft)
+            if (category != null) Text(stringResource(R.string.suggested_category, category.name), style = MaterialTheme.typography.bodyMedium, color = soft)
+            WhySuggested(s.rule, setOf(RuleField.CATEGORY) + if (s.pick.accountId != null && s.pick.accountId == s.rule[RuleField.ACCOUNT]) setOf(RuleField.ACCOUNT) else emptySet())
             d.feeMinor?.let { Text(stringResource(R.string.fee_noted, money(it)), style = MaterialTheme.typography.bodyMedium) }
             d.balanceMinor?.let { b -> Text(stringResource(balanceName(d.balanceType), money(b)), style = MaterialTheme.typography.bodyMedium) }
             d.reasons.split(',').mapNotNull { n -> ReviewReason.entries.find { it.name == n } }.filter { it != ReviewReason.POSSIBLE_DUPLICATE || m.twin == null && m.entries.isEmpty() }.mapNotNull(::reasonText)
                 .forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-            val s = if (d.direction == null) null else remember(rules, d) { RuleEngine.suggest(rules, RuleInput(d.merchant, d.direction == Direction.CREDIT, d.amountMinor, d.accountHint, d.source)) }
-            val account = accounts.find { it.id == (s?.get(RuleField.ACCOUNT) ?: m.usualAccount) }
-            val category = categories.find { it.id == (s?.get(RuleField.CATEGORY) ?: m.usualCategory) }
-            if (account != null || category != null) Text(stringResource(R.string.will_suggest, listOfNotNull(category?.name, account?.name).joinToString(", ")), style = MaterialTheme.typography.bodyMedium)
-            if (s != null) WhySuggested(s, setOf(RuleField.CATEGORY, RuleField.ACCOUNT))
 
             val reasons = d.reasons.split(',')
             // Everything is known and nothing else could be meant, so one tap is enough. It is still the user who taps.
@@ -125,7 +157,7 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
 
             // Each of these is only offered. An equal amount is a hint, and the user says whether it is the same payment.
             @Composable fun offer(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Link, onClick: () -> Unit) = FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text(text, Modifier.weight(1f)) }
-            m.twin?.let { t -> offer(stringResource(R.string.same_alert, stringResource(channelName(t.channel)), alertTime(t))) { act.merge(d, t) } }
+            m.twin?.let { t -> offer(stringResource(R.string.same_alert, t.bank?.name ?: stringResource(channelName(t.channel)), alertTime(t))) { act.merge(d, t) } }
             m.entries.take(2).forEach { e -> offer(stringResource(R.string.alert_recorded, e.title.ifBlank { e.accountName }, dayLabel(e.epochDay))) { act.link(d, e) } }
             m.pair?.let { p -> if (d.direction == Direction.DEBIT || m.twin == null) offer(stringResource(R.string.own_transfer, alertTime(p)), Icons.Outlined.SwapHoriz) { if (d.direction == Direction.DEBIT) act.pair(d, p) else act.pair(p, d) } }
             if (d.kind == AlertKind.ATM && d.direction == Direction.CREDIT && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.cash_paid_in), Icons.Outlined.LocalAtm) { act.cash(d) }
@@ -137,12 +169,11 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
                 offer(stringResource(if (d.direction == Direction.CREDIT) R.string.maybe_from else R.string.maybe_to, p.name)) { act.settle(d, p) } }
             due.filter { x -> x.item.amountMinor == d.amountMinor && Math.abs(x.dueDay - d.epochDay) <= 10 && d.direction == (if (x.item.income) Direction.CREDIT else Direction.DEBIT) }.take(2).forEach { x ->
                 offer(stringResource(R.string.maybe_due, x.item.title)) { act.due(d, x) } }
-            if (d.direction == Direction.CREDIT && d.kind == AlertKind.PAYMENT && !clear && m.pair == null) Text(stringResource(R.string.credit_question), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (s.pick.question == AccountQuestion.NONE) d.bank?.let { b -> offer(stringResource(R.string.add_bank_account, b.name), Icons.Outlined.Add) { act.addAccount(b.name) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review)) }
                 if (clear) { var sent by remember { mutableStateOf(false) }
-                    Button({ sent = true; act.record(d, account!!.id, category!!.id) }, Modifier.heightIn(min = 48.dp), enabled = !sent) { Text(stringResource(R.string.record_it)) }
-                    TextButton({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.change)) }
-                } else Button({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review)) }
+                    FilledTonalButton({ sent = true; act.record(d, account!!.id, category!!.id) }, Modifier.heightIn(min = 48.dp), enabled = !sent) { Text(stringResource(R.string.record_it)) } }
                 TextButton({ act.ignore(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ignore)) }
             }
         }
@@ -153,14 +184,14 @@ internal fun channelName(c: Channel) = when (c) { Channel.NOTIFICATION -> R.stri
 
 /** The moment the message gives, else the day. A shared message says nothing about when it was sent. */
 @Composable
-internal fun alertTime(d: CaptureDraftEntity): String = d.occurredAt?.let { dayLabel(d.epochDay) + " " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) } ?: dayLabel(d.epochDay)
+internal fun alertTime(d: CaptureDraftEntity): String = d.occurredAt?.let { (if (d.epochDay == java.time.LocalDate.now().toEpochDay()) "" else dayLabel(d.epochDay) + ", ") + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) } ?: dayLabel(d.epochDay)
 
 /** Two alerts, one movement between the user's own accounts: neither income nor spending. */
 @Composable
-fun OwnTransferDialog(vm: LedgerViewModel, out: CaptureDraftEntity, into: CaptureDraftEntity, accounts: List<AccountBalance>, close: () -> Unit, saved: (String) -> Unit) {
+fun OwnTransferDialog(vm: LedgerViewModel, out: CaptureDraftEntity, into: CaptureDraftEntity, accounts: List<AccountBalance>, rules: List<RuleEntity>, close: () -> Unit, saved: (String) -> Unit) {
     val m = vm.matches.collectAsStateWithLifecycle().value
-    var from by rememberSaveable { mutableStateOf(m[out.id]?.usualAccount) }
-    var to by rememberSaveable { mutableStateOf(m[into.id]?.usualAccount) }
+    var from by rememberSaveable { mutableStateOf(suggest(out, m[out.id] ?: DraftMatch(), accounts, rules).pick.accountId) }
+    var to by rememberSaveable { mutableStateOf(suggest(into, m[into.id] ?: DraftMatch(), accounts, rules).pick.accountId) }
     var error by remember { mutableStateOf<Int?>(null) }
     var saving by remember { mutableStateOf(false) }
     val fee = (out.amountMinor!! - into.amountMinor!!).takeIf { it > 0 } ?: out.feeMinor ?: 0
@@ -184,63 +215,3 @@ fun PasteDialog(initial: String, close: () -> Unit, submit: (String) -> Unit) {
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.paste_help)); OutlinedTextField(text, { text = it.take(4000) }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8) } })
 }
 
-@Composable
-fun CaptureSection(settings: CaptureSettings, accounts: List<String>) {
-    val context = LocalContext.current
-    val enabled by settings.enabled.collectAsStateWithLifecycle()
-    val packages by settings.packages.collectAsStateWithLifecycle()
-    val senders by settings.senders.collectAsStateWithLifecycle()
-    var access by remember { mutableStateOf(settings.hasAccess()) }
-    var disclose by remember { mutableStateOf(false) }
-    var choosing by remember { mutableStateOf(false) }
-    var editingSenders by rememberSaveable { mutableStateOf(false) }
-    val banks = remember(accounts) { BankSenders.among(accounts) }; val ready = banks.filter { it.byDefault }
-    LifecycleResumeEffect(Unit) { access = settings.hasAccess(); onPauseOrDispose { } }
-    val notify = rememberLauncherForActivityResult(RequestPermission()) { }
-    fun openAccess() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    val status = when { !enabled -> null; !access -> R.string.capture_no_access; packages.isEmpty() && senders.isEmpty() -> R.string.capture_no_apps; else -> R.string.capture_on }
-    SettingRow(R.string.capture, status, trailing = { Switch(enabled, null) }, icon = Icons.Outlined.NotificationsActive) { if (enabled) settings.setEnabled(false) else disclose = true }
-    if (enabled) {
-        if (!access) SettingRow(R.string.capture_access, R.string.capture_access_help, icon = Icons.Outlined.Key) { openAccess() }
-        // SMS leads: it is the most complete. Apps fill in what never comes by SMS.
-        SettingRow(R.string.capture_senders, if (banks.any { b -> b.byDefault && b.senders.none { SmsSender.matches(it, senders) } }) R.string.capture_senders_missing else R.string.capture_senders_help, icon = Icons.Outlined.Sms) { editingSenders = true }
-        SettingRow(R.string.capture_apps, R.string.capture_apps_help, icon = Icons.Outlined.Apps) { choosing = true }
-        if (Build.VERSION.SDK_INT >= 33) SettingRow(R.string.capture_prompts, R.string.capture_prompts_help, icon = Icons.Outlined.MarkChatUnread) { notify.launch(Manifest.permission.POST_NOTIFICATIONS) }
-    }
-    if (disclose) AlertDialog({ disclose = false }, { TextButton({ disclose = false; ready.forEach { settings.setBank(it, true) }; settings.setEnabled(true); if (!access) openAccess() }) { Text(stringResource(R.string.enable_settings)) } },
-        dismissButton = { TextButton({ disclose = false }) { Text(stringResource(R.string.not_now)) } }, title = { Text(stringResource(R.string.capture)) }, text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.capture_disclosure)); if (ready.isNotEmpty()) Text(stringResource(R.string.capture_reads_from, ready.joinToString("\n") { "${it.name}: ${it.senders.joinToString()}" })) } })
-    if (editingSenders) SendersDialog(senders, banks, settings::setBank, settings::addSender, settings::removeSender) { editingSenders = false }
-    if (choosing) {
-        val apps by produceState<List<SourceApp>?>(null) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
-        AlertDialog({ choosing = false }, { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
-            Column { Text(stringResource(R.string.capture_unverified), style = MaterialTheme.typography.bodySmall)
-                LazyColumn(Modifier.heightIn(max = 360.dp)) { items(apps.orEmpty(), key = { it.packageName }) { a ->
-                    ListItem({ Text(a.label) }, Modifier.clickableRow { settings.setPackage(a.packageName, a.packageName !in packages) }, trailingContent = { Checkbox(a.packageName in packages, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
-        })
-    }
-}
-
-@Composable
-private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (BankSender, Boolean) -> Unit, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders)
-    val submit = { if (add(name)) name = "" }
-    // Closing with a sender still typed would lose it unnoticed, so the button adds it first.
-    AlertDialog({ if (!usable || known) close() }, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
-        dismissButton = { if (usable && !known) TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
-        // One list, so everything can be scrolled to when the keyboard leaves little room.
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known,
-                supportingText = if (known) { { Text(stringResource(R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
-            items(senders.filter { BankSenders.ofSender(it) == null }.sortedBy { it.lowercase() }, key = { "s$it" }) { s ->
-                ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
-            item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }
-            fun banks(title: Int, list: List<BankSender>) { if (list.isEmpty()) return
-                item("t$title") { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall) }
-                items(list, key = { it.name }) { b -> val on = b.senders.any { SmsSender.matches(it, senders) }
-                    val note = when (b.proof) { Proof.ALERTS -> null; Proof.OWN_NUMBER -> stringResource(R.string.sender_own); Proof.LISTED -> stringResource(R.string.sender_listed) }
-                    ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { set(b, it) }, supportingContent = { Text(listOfNotNull(b.senders.joinToString(), note).joinToString("\n")) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
-            banks(R.string.sender_yours, yours); banks(R.string.sender_banks, BankSenders.all - yours.toSet())
-        }
-    })
-}

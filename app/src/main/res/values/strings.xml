@@ -15,7 +15,7 @@
     <string name="kind_wallet">Digital wallet</string>
     <string name="kind_card">Credit card</string>
     <string name="expense">Expense</string>
-    <string name="income">Income</string>
+    <string name="income">Received</string>
     <string name="transfer">Transfer</string>
     <string name="type_opening">Opening balance</string>
     <string name="type_card_payment">Card payment</string>
@@ -77,7 +77,7 @@
     <string name="see_all">See all</string>
     <string name="clear_search">Clear search</string>
     <string name="reverse_title">Reverse this transaction?</string>
-    <string name="trend_month">%1$s. Income %2$s. Personal spending %3$s.</string>
+    <string name="trend_month">%1$s. Received %2$s. Personal spending %3$s.</string>
     <string name="amount_share">%1$s · %2$s%%</string>
     <string name="per_day_budget">The daily figure is held down by your overall budget.</string>
     <string name="err_range">The maximum is below the minimum.</string>
@@ -110,16 +110,16 @@
     <string name="budget_left">%1$s left</string>
     <string name="budget_over">%1$s over your chosen budget</string>
     <string name="budget_note">Includes subcategories.</string>
-    <string name="privacy">Privacy</string>
+    <string name="privacy">Privacy and lock</string>
     <string name="app_lock">App lock</string>
     <string name="app_lock_help">Also hides the app from screenshots</string>
     <string name="app_lock_unavailable">Requires a screen lock on this phone</string>
     <string name="locked_title">Hisaab Kitaab is locked</string>
     <string name="unlock">Unlock</string>
     <string name="unlock_reason">Unlock your records</string>
-    <string name="your_data">Your data</string>
-    <string name="import_csv">Import CSV</string>
-    <string name="import_help">Bank statement or spreadsheet</string>
+    <string name="your_data">Data and backup</string>
+    <string name="import_csv">Import bank statement</string>
+    <string name="import_help">PDF or CSV. Read on this phone</string>
     <string name="export_csv">Export CSV</string>
     <string name="export_help">Not encrypted</string>
     <string name="backup">Encrypted backup</string>
@@ -147,7 +147,7 @@
     <string name="import_title">Import %1$d rows</string>
     <string name="import_as">These rows are</string>
     <string name="import_expenses">Expenses</string>
-    <string name="import_income">Income</string>
+    <string name="import_income">Received</string>
     <string name="date_format">Date format</string>
     <string name="date_ambiguous">Dates like %1$s can be read more than one way. Choose the right format.</string>
     <string name="date_none">The dates in this file aren\'t in a supported format.</string>
@@ -176,13 +176,13 @@
     <string name="movement_detected">Possible transaction</string>
     <string name="amount_unknown">Amount needed</string>
     <string name="fee_noted">Fee %1$s, not included</string>
-    <string name="credit_question">Could be income, a transfer, a refund or a repayment.</string>
+    <string name="credit_question">If this is a transfer, refund or repayment, choose that under Review.</string>
     <string name="why_several">More than one amount</string>
     <string name="why_unreadable">Amount unclear</string>
     <string name="why_currency">Foreign currency. Enter the rupee amount.</string>
     <string name="why_direction">Unclear whether money came in or went out</string>
     <string name="why_refund">Refund or reversal. May not be income.</string>
-    <string name="why_duplicate">Possible duplicate</string>
+    <string name="why_duplicate">Looks like a payment you already have</string>
     <string name="paste_alert">Paste bank message</string>
     <string name="paste_help">Read on this device. The text is not kept.</string>
     <string name="read_alert">Read</string>
@@ -191,7 +191,7 @@
     <string name="channel_capture">Transactions to review</string>
     <string name="notify_title">New transaction to review</string>
     <string name="notify_text">Open Hisaab Kitaab to check it.</string>
-    <string name="capture_section">Automatic capture</string>
+    <string name="capture_section">Capture and reminders</string>
     <string name="capture">Notification capture</string>
     <string name="capture_off">Off</string>
     <string name="capture_no_access">Needs notification access</string>
@@ -480,7 +480,7 @@
     <string name="nothing_left">Nothing left to check.</string>
     <string name="check_account">Check the balance of %1$s</string>
     <string name="closed_on">Closed on %1$s</string>
-    <string name="changed_since">Changed since closing. Was: income %1$s, spending %2$s.</string>
+    <string name="changed_since">Changed since closing. Was: received %1$s, spending %2$s.</string>
     <string name="not_ended">You can close this month after %1$s.</string>
     <string name="close_month">Close this month</string>
     <string name="close_again">Close again with the new figures</string>
@@ -489,20 +489,20 @@
     <string name="widget_amounts">Amounts on widgets</string>
     <string name="widget_amounts_help">Visible on your home screen</string>
     <string name="widget_quick">Quick add</string>
-    <string name="widget_quick_help">Add an expense, income or transfer</string>
+    <string name="widget_quick_help">Add an expense, money received or a transfer</string>
     <string name="widget_summary">My money</string>
     <string name="widget_summary_help">Combined balance and monthly spending</string>
     <string name="widget_per_day">Combined balance</string>
     <string name="widget_spent">%1$s spent this month</string>
     <string name="widget_open">Tap to open</string>
     <string name="shortcut_expense">Add expense</string>
-    <string name="shortcut_income">Add income</string>
+    <string name="shortcut_income">Add money received</string>
     <plurals name="event_entries"><item quantity="one">%1$d transaction</item><item quantity="other">%1$d transactions</item></plurals>
     <plurals name="bills_open"><item quantity="one">%1$d bill not recorded</item><item quantity="other">%1$d bills not recorded</item></plurals>
 
     <!-- Home: the scale -->
     <string name="amounts_hidden">Amounts are hidden</string>
-    <string name="scale_says">Scale. Income %1$s, personal spending %2$s.</string>
+    <string name="scale_says">Scale. Received %1$s, personal spending %2$s.</string>
     <string name="group_category">Category</string>
     <string name="group_account">Account</string>
     <string name="group_place">Shop or person</string>
@@ -512,11 +512,11 @@
     <string name="share">%1$d%%</string>
     <string name="share_small">under 1%%</string>
     <string name="owed_on_cards">Owed on cards</string>
-    <string name="income_now">Income this month</string>
-    <string name="income_in">Income in %1$s</string>
+    <string name="income_now">Received this month</string>
+    <string name="income_in">Received in %1$s</string>
     <string name="spending_now">Spending this month</string>
     <string name="spending_in">Spending in %1$s</string>
-    <string name="no_income_yet">No income yet.</string>
+    <string name="no_income_yet">Nothing received yet.</string>
     <string name="no_spending_yet">No spending yet.</string>
     <string name="show_all">Show all</string>
     <plurals name="to_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
@@ -543,11 +543,11 @@
     <string name="alert_fee">Bank charge</string>
     <string name="alert_card_bill">Credit card payment</string>
     <string name="alert_broker">Broker transfer</string>
-    <string name="from_notification">app notification</string>
+    <string name="from_notification">App notification</string>
     <string name="from_sms">SMS</string>
-    <string name="from_shared">shared by you</string>
+    <string name="from_shared">Shared by you</string>
     <string name="will_suggest">Suggested: %1$s</string>
-    <string name="same_alert">Same payment as the %1$s alert, %2$s</string>
+    <string name="same_alert">Could be the same payment as this: %1$s, %2$s</string>
     <string name="alert_recorded">Already recorded: %1$s, %2$s</string>
     <string name="own_transfer">Moved between my accounts, %1$s</string>
     <string name="own_transfer_title">Between your accounts</string>
@@ -584,12 +584,12 @@
     <string name="explains_alert">An alert waiting for review would explain this: %1$s</string>
     <string name="explains_entry">This would be explained if one entry were a mistake: %1$s, %2$s</string>
     <string name="adjust_note">Record as an adjustment. Not income or spending.</string>
-    <string name="import_statement">Import a statement</string>
+    <string name="import_statement">Import bank statement</string>
     <string name="balance_history">Balance checks</string>
     <string name="use_detected">Detected: %1$s</string>
 
     <!-- Bank statements -->
-    <string name="err_not_csv">PDF and spreadsheet files are not supported. Use a CSV file.</string>
+    <string name="err_not_csv">This file type can\'t be read. Use a PDF or CSV statement.</string>
     <string name="statement_account">This statement is for</string>
     <string name="column_out">Money out</string>
     <string name="column_in">Money in</string>
@@ -600,8 +600,8 @@
     <string name="statement_range">%1$d payments, %2$s to %3$s</string>
     <string name="statement_opening">Balance at the start</string>
     <string name="statement_closing">Balance at the end</string>
-    <string name="statement_adds_up">Every balance on the statement adds up.</string>
-    <string name="statement_gap">Balances do not follow on. A line may be missing.</string>
+    <string name="statement_adds_up">Verified. Every balance follows from the one before.</string>
+    <string name="statement_gap">The balances do not add up. Check the rows below before importing.</string>
     <string name="statement_no_balance">No balance column to verify against.</string>
     <string name="statement_all">Add payments</string>
     <string name="statement_balance_only">Only set the balance</string>
@@ -703,9 +703,9 @@
 
     <!-- Insights -->
     <string name="how_it_goes">How it is going</string>
-    <string name="kept_share">You kept %1$d%% of your income.</string>
-    <string name="spent_beyond">You spent %1$d%% more than your income.</string>
-    <string name="no_rate">No income recorded</string>
+    <string name="kept_share">You kept %1$d%% of what you received.</string>
+    <string name="spent_beyond">You spent %1$d%% more than you received.</string>
+    <string name="no_rate">Nothing received yet</string>
     <string name="pace_projected">Estimate: about %1$s spent by %2$s.</string>
     <string name="pace_how">Spent so far plus %1$s a day. One-off payments count once.</string>
     <string name="pace_early">Estimate available after five days</string>
@@ -736,7 +736,7 @@
     <plurals name="balances_unknown"><item quantity="one">%1$d balance excluded</item><item quantity="other">%1$d balances excluded</item></plurals>
     <plurals name="accounts_ready"><item quantity="one">%1$d account added</item><item quantity="other">%1$d accounts added</item></plurals>
     <string name="auto_capture">Automatic capture</string>
-    <string name="auto_capture_share">Share a bank message or email to Hisaab Kitaab to detect a transaction.</string>
+    <string name="auto_capture_share">Share or paste a bank message and it is filled in for you. You can also add everything by hand.</string>
     <string name="auto_capture_promise">Processed on this device. You confirm every entry.</string>
     <string name="try_example">Try demo</string>
     <string name="example_alert">PKR 1,250 debited from a/c **1234 at Campus Cafe</string>
@@ -822,7 +822,7 @@
     <string name="paste_it">Paste message</string>
     <string name="dismiss">Dismiss</string>
     <string name="spending">Spending</string>
-    <string name="month_income">%1$s income</string>
+    <string name="month_income">%1$s received</string>
     <string name="month_spending">%1$s spending</string>
     <string name="manage">Manage</string>
     <string name="set_up_subscriptions">Set up subscriptions and bills</string>
@@ -840,4 +840,102 @@
     <string name="where_money">Where do you keep money?</string>
     <plurals name="in_days"><item quantity="one">In %1$d day</item><item quantity="other">In %1$d days</item></plurals>
     <string name="new_regular">New subscription or bill</string>
+
+    <!-- Receiving money, and the Add sheet -->
+    <string name="receive">Receive</string>
+    <string name="money_received">Money received</string>
+    <string name="received_amount">Received %1$s</string>
+    <string name="paid_amount">Paid %1$s</string>
+    <string name="received_about">Received leaves out transfers between your own accounts, refunds, loans and money you hold for others.</string>
+    <string name="hint_transfer">Move money between accounts</string>
+    <string name="hint_split">Record your share</string>
+    <string name="hint_lend">Track a loan or repayment</string>
+    <string name="hint_refund">Link to an earlier expense</string>
+    <string name="hint_lent">Someone will owe me</string>
+    <string name="hint_borrowed">I will owe someone</string>
+    <string name="hint_got_back">Money I lent has come back</string>
+    <string name="hint_paid_back">I returned money I borrowed</string>
+    <string name="transfer_needs_two">A transfer needs two accounts. Add the other one first.</string>
+    <string name="no_refundable">There is no expense to refund yet. You can still record it below.</string>
+    <string name="nobody_owes">Nobody owes you anything in your records.</string>
+    <string name="you_owe_nobody">You owe nobody anything in your records.</string>
+
+    <!-- Review: who said it, how much, who and where it goes -->
+    <string name="from_both">App notification and SMS</string>
+    <string name="unknown_source">Bank message</string>
+    <string name="party_from">From %1$s</string>
+    <string name="party_to">To %1$s</string>
+    <string name="party_at">At %1$s</string>
+    <string name="goes_into">Received in %1$s</string>
+    <string name="comes_from">Paid from %1$s</string>
+    <string name="which_account">Which account is this for?</string>
+    <string name="which_bank_account">Which of your %1$s accounts is this for?</string>
+    <string name="no_bank_account">You have no %1$s account here yet.</string>
+    <string name="add_bank_account">Add %1$s account</string>
+    <string name="suggested_from">Suggested from %1$s</string>
+    <string name="ignored_done">Alert ignored</string>
+    <string name="suggested_category">Suggested category: %1$s</string>
+
+    <!-- Capture: sources, status and help -->
+    <string name="check_sources">Check your sources</string>
+    <string name="sources_found">We found apps for your accounts.</string>
+    <string name="sources_none">Choose what may be read. Nothing is read until you agree.</string>
+    <string name="more_apps">More apps</string>
+    <string name="app_not_here">App not found on this phone</string>
+    <string name="app_new">Not read yet. Tap to add</string>
+    <string name="senders_count">%1$s</string>
+    <string name="senders_none">None chosen</string>
+    <string name="capture_agree">Android gives access to all notifications. Only the sources ticked here are used. They are read on this phone, also in the background, to suggest entries. The message text is discarded, nothing is recorded until you confirm it, and you can switch this off at any time.</string>
+    <string name="to_access">Continue to notification access</string>
+    <string name="pick_one">Tick at least one source</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connected">On and connected</string>
+    <string name="status_attention">Android is not passing alerts on</string>
+    <string name="status_attention_help">Open the app from time to time, or check the phone settings for it. Pasting a message always works.</string>
+    <string name="check_again">Check again</string>
+    <string name="phone_settings">Phone settings for this app</string>
+    <string name="xiaomi_title">Xiaomi, Redmi and POCO phones</string>
+    <string name="xiaomi_help">These phones may stop apps that work in the background</string>
+    <string name="xiaomi_body">If alerts stop arriving, look for these in the settings of this app. Names differ between models.\n\n1. Background autostart: on.\n2. Battery saver: No restrictions. This may use a little more battery.\n\nHisaab Kitaab cannot see or change these settings.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="reminders_on">On. No amounts are shown</string>
+    <string name="reminders_off">Off. Alerts still wait in Review</string>
+    <string name="no_capture_title">Three quick ways to add</string>
+    <string name="no_capture_paste">Paste a bank message in Review</string>
+    <string name="no_capture_share">Share a bank message to Hisaab Kitaab</string>
+    <string name="no_capture_hand">Tap + and type it in</string>
+
+    <!-- Settings -->
+    <string name="accounts_and_categories">Accounts and categories</string>
+    <string name="help">Help</string>
+    <string name="about_app">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="build_with_capture">This version can read alerts from the sources you choose.</string>
+    <string name="build_without_capture">This version cannot read notifications. Paste, share or add by hand.</string>
+    <string name="about_privacy">No internet access, no account and no ads. Records stay encrypted on this phone.</string>
+
+    <!-- PDF statements -->
+    <string name="pdf_old_android">This phone cannot read PDF statements. Ask your bank for a CSV file, which works on every phone.</string>
+    <string name="pdf_no_text">This PDF has no text, so it is probably a scan. Use a CSV file, or the PDF from your bank\'s app or website.</string>
+    <string name="pdf_no_table">No list of payments was found in this PDF. Try a CSV file.</string>
+    <string name="pdf_bad">This PDF is damaged or can\'t be opened.</string>
+    <string name="pdf_large">This PDF is too large. Use one with fewer months.</string>
+    <string name="pdf_slow">Reading this PDF took too long, so it was stopped. Try a CSV file.</string>
+    <string name="pdf_currency">This statement mixes currencies. Only rupee statements can be imported.</string>
+    <string name="pdf_accounts">This PDF covers more than one account. Use one statement for each account.</string>
+    <string name="reading_pdf">Reading the PDF on this phone</string>
+    <string name="pdf_locked">PDF password</string>
+    <string name="pdf_locked_help">Used once on this phone and not kept.</string>
+    <string name="pdf_wrong_password">That password did not open the file. Try again.</string>
+    <string name="open_file">Open</string>
+    <string name="row_place">Page %1$d, row %2$d</string>
+    <string name="row_number">Row %1$d</string>
+    <string name="row_balance">%1$s: balance is %2$s, expected %3$s</string>
+    <string name="row_unread_amount">%1$s: the amount can\'t be read</string>
+    <string name="row_unread_date">%1$s: the date can\'t be read</string>
+    <string name="statement_in">Money in</string>
+    <string name="statement_out">Money out</string>
+    <plurals name="rows_left_out"><item quantity="one">%1$d row will be left out</item><item quantity="other">%1$d rows will be left out</item></plurals>
+    <string name="not_reconciled">Imported rows are kept, but this account will not be marked as checked.</string>
+    <string name="start_with">Start this account with %1$s, as the statement does</string>
 </resources>

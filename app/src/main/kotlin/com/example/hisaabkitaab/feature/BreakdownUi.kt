@@ -30,7 +30,7 @@ fun BreakdownSheet(vm: LedgerViewModel, o: Overview, onAccount: (String) -> Unit
     val checks by vm.reconciliations.collectAsStateWithLifecycle(); val funds by vm.funds.collectAsStateWithLifecycle(); val people by vm.people.collectAsStateWithLifecycle(); val brokers by vm.brokers.collectAsStateWithLifecycle()
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.staysInside().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Text(stringResource(R.string.combined_balance), Modifier.semantics { heading() }, color = soft)
             Text(money(o.liquid), style = MaterialTheme.typography.headlineMedium.merge(Tabular), fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.recorded_not_live), style = MaterialTheme.typography.bodySmall, color = soft)

@@ -69,6 +69,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var addingAccount by rememberSaveable { mutableStateOf(false) }
+    var accountAt by rememberSaveable { mutableStateOf<String?>(null) } // The bank an account is being added for.
     var settings by rememberSaveable { mutableStateOf(false) }
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     var reviewing by rememberSaveable { mutableStateOf(false) }
@@ -130,7 +131,9 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val people by vm.people.collectAsStateWithLifecycle()
     var more by remember { mutableStateOf<MoreStart?>(null) }
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
-    val openMore = { m: MoreStart -> if (accounts.isEmpty()) addingAccount = true else more = m }
+    /** The account an alert belongs to, worked out the same way everywhere. */
+    fun own(d: com.example.hisaabkitaab.data.local.CaptureDraftEntity) = suggest(d, vm.matches.value[d.id] ?: com.example.hisaabkitaab.data.repository.DraftMatch(), accounts, rules).pick.accountId
+    val openMore = { m: MoreStart -> if (accounts.isEmpty()) addingAccount = true else more = if (m.draft == null) m else m.copy(accountId = own(m.draft)) }
 
     val funds by vm.funds.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
@@ -195,19 +198,21 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                 else Box(Modifier.padding(inner)) {
                     if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
                         review = { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; preset = null; adding = true } },
-                        ignore = { vm.ignoreDraft(it.id); ReviewNotifier.cancel(context, it.id) },
+                        ignore = { d -> vm.ignoreDraft(d.id) { ok -> ReviewNotifier.cancel(context, d.id)
+                            if (ok) scope.launch { if (snack.say(res.getString(R.string.ignored_done), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unignoreDraft(d.id) } } },
+                        addAccount = { accountAt = it; addingAccount = true },
                         settle = { d, p -> openMore(MoreStart(if (d.direction == Direction.CREDIT) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, draft = d)) },
                         due = { d, x -> if (accounts.isEmpty()) addingAccount = true else { draftId = d.id; preset = x.toPreset(); adding = true } },
                         link = { d, e -> vm.linkDraft(d.id, e.id) { ok -> if (ok) { ReviewNotifier.cancel(context, d.id); scope.launch { if (snack.say(res.getString(R.string.linked), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unlinkDraft(d.id) } } } },
                         merge = { d, t -> vm.mergeDraft(d.id, t.id) { ok -> if (ok) { ReviewNotifier.cancel(context, d.id); scope.launch { if (snack.say(res.getString(R.string.merged), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unlinkDraft(d.id) } } } },
                         pair = { a, b -> pairing = a to b }, refund = { d, entry -> scope.launch { val t = entry?.let { vm.refundTarget(it) }; openMore(MoreStart(MoreKind.REFUND, refund = t?.takeIf { it.remaining > 0 }, draft = d)) } },
                         cancelOut = { a, b -> vm.cancelOut(a.id, b.id) { ok -> if (ok) { ReviewNotifier.cancel(context, a.id); ReviewNotifier.cancel(context, b.id); scope.launch { snack.say(res.getString(R.string.cleared_both)) } } } },
-                        cash = { d -> val own = vm.matches.value[d.id]?.usualAccount; val cash = accounts.firstOrNull { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }?.id; val put = d.direction == Direction.CREDIT
+                        cash = { d -> val own = own(d); val cash = accounts.firstOrNull { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }?.id; val put = d.direction == Direction.CREDIT
                             draftId = d.id; preset = AddPreset(AddType.TRANSFER, null, accountId = if (put) cash else own, toAccountId = if (put) own else cash); adding = true },
                         record = { d, account, category -> val income = d.direction == Direction.CREDIT
                             vm.save(AddForm(if (income) AddType.INCOME else AddType.EXPENSE, d.amountMinor!!, account, null, category, d.merchant.orEmpty(), java.time.LocalDate.ofEpochDay(d.epochDay), "draft:${d.id}", d.id)) { r ->
                                 if (r is CommandResult.Success) { feel.done(); ReviewNotifier.cancel(context, d.id); saved(r.entryId) } else { feel.refused(); scope.launch { snack.say(res.getString(failure(r))) } } } },
-                        card = { d, card -> draftId = d.id; preset = AddPreset(AddType.TRANSFER, null, accountId = vm.matches.value[d.id]?.usualAccount, toAccountId = card); adding = true },
+                        card = { d, card -> draftId = d.id; preset = AddPreset(AddType.TRANSFER, null, accountId = own(d), toAccountId = card); adding = true },
                         manual = { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } },
                         balance = { reporting = it }, paste = { paste = "" }))
                     else when (tab) {
@@ -247,14 +252,9 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
             // A stray Back does not lose what was typed.
             val closeBar = { val lost = bar == BarMode.PAD && pad.editing == null && pad.minor > 0; bar = BarMode.NAV
                 if (lost) scope.launch { if (snack.say(res.getString(R.string.not_saved), res.getString(R.string.bring_back), SnackbarDuration.Short) == SnackbarResult.ActionPerformed) openPad() }; Unit }
-            AddBar(bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, { if (accounts.isEmpty()) addingAccount = true else bar = BarMode.MENU }, closeBar, accounts, categories, preview, { prefs.toggleFavourite(it) },
-                onType = { t ->
-                    if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true }
-                    else {
-                        begin(t)
-                    }
-                },
-                onMore = { k -> bar = BarMode.NAV; openMore(MoreStart(k)) },
+            fun chosen(t: AddType) { if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true } else begin(t) }
+            if (bar == BarMode.MENU) AddMenu({ bar = BarMode.NAV }, ::chosen) { k -> bar = BarMode.NAV; openMore(MoreStart(k)) }
+            AddBar(if (bar == BarMode.MENU) BarMode.NAV else bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, { if (accounts.isEmpty()) addingAccount = true else bar = BarMode.MENU }, closeBar, accounts, categories, preview, { prefs.toggleFavourite(it) },
                 onDetails = { preset = AddPreset(pad.type, null, amountMinor = pad.minor.takeIf { it > 0 }, accountId = pad.accountId, categoryId = pad.categoryId, epochDay = pad.epochDay, title = pad.note.takeIf { it.isNotBlank() }, details = true); draftId = null; bar = BarMode.NAV; adding = true },
                 onCategories = { choosingCategory = true },
                 onSave = {
@@ -271,7 +271,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                             else if (r is CommandResult.Success) {
                                 // An entry for another month never reaches this scale, so there is nothing to wait for.
                                 pad.savedId = r.entryId.takeIf { editingId != null || java.time.LocalDate.ofEpochDay(pad.epochDay) in vm.period.value }; pad.saving = false; bar = BarMode.NAV
-                                if (editingId == null) saved(r.entryId, res.getString(R.string.amount_added, what.ifEmpty { name }, amount)) else scope.launch { snack.say(res.getString(R.string.updated)) }
+                                if (editingId == null) saved(r.entryId, if (pad.type == AddType.INCOME) res.getString(R.string.received_amount, amount) else res.getString(R.string.amount_added, what.ifEmpty { name }, amount)) else scope.launch { snack.say(res.getString(R.string.updated)) }
                             } else { pad.saving = false; pad.error = failure(r) }
                         }
                         if (editingId == null) vm.save(AddForm(pad.type, typed.minor, account.orEmpty(), null, category, pad.note, java.time.LocalDate.ofEpochDay(pad.epochDay), pad.key), done)
@@ -280,7 +280,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                 })
         }
     }
-    pairing?.let { (a, b) -> OwnTransferDialog(vm, a, b, accounts, { pairing = null }) { id -> pairing = null; ReviewNotifier.cancel(context, a.id); ReviewNotifier.cancel(context, b.id); saved(id) } }
+    pairing?.let { (a, b) -> OwnTransferDialog(vm, a, b, accounts, rules, { pairing = null }) { id -> pairing = null; ReviewNotifier.cancel(context, a.id); ReviewNotifier.cancel(context, b.id); saved(id) } }
     reporting?.let { x -> ReportedBalanceDialog(vm, x, accounts, drafts.orEmpty(), { d, account -> draftId = d.id; preset = AddPreset(if (d.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE, null, accountId = account); adding = true }) { reporting = null } }
     paste?.let { initial ->
         PasteDialog(initial, { paste = null }) { text ->
@@ -291,7 +291,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
         }
     }
     val draft = draftId?.let { id -> drafts?.find { it.id == id } }
-    if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> more = MoreStart(k, draft = draft); adding = false; draftId = null; preset = null }, { adding = false; draftId = null; preset = null }) { id ->
+    if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> openMore(MoreStart(k, draft = draft)); adding = false; draftId = null; preset = null }, { adding = false; draftId = null; preset = null }, onAccount = { adding = false; draftId = null; preset = null; addingAccount = true }) { id ->
         draftId?.let { ReviewNotifier.cancel(context, it) }
         adding = false; draftId = null; preset = null
         saved(id)
@@ -300,8 +300,8 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     if (addingEvent) EventEditor(vm, null) { addingEvent = false }
     if (addingFund) FundEditor(vm, null) { addingFund = false }
     if (budgetEditor.first) BudgetDialog(vm, categories, budgetEditor.second) { budgetEditor = false to null }
-    if (addingAccount) ModalBottomSheet({ addingAccount = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        AccountForm(vm, { addingAccount = false }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) { addingAccount = false; settings = true }
+    if (addingAccount) ModalBottomSheet({ addingAccount = false; accountAt = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        AccountForm(vm, { addingAccount = false; accountAt = null }, Modifier.staysInside().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), at = accountAt) { addingAccount = false; accountAt = null; settings = true }
     }
     editing?.let { e -> AddSheet(vm, accounts, allCategories.filter { !it.archived || it.id == e.categoryId || it.id == e.feeCategoryId }, null, e, funds, null, emptyList(), events, eventLinks[e.logicalEventId], {}, { editing = null }) {
         editing = null; scope.launch { snack.say(res.getString(R.string.updated)) } } }

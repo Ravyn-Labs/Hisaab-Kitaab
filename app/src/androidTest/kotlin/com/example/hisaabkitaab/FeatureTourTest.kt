@@ -98,7 +98,7 @@ class FeatureTourTest : ScreenTest() {
     @Test fun chartShowsAndSwitchesMonths() {
         val last = LocalDate.now().withDayOfMonth(1).minusMonths(1); post(EntryCommand.Income(account("Cash"), 4_321_000, "income.salary"), "Old pay", last)
         tab("Insights"); reveal("Month by month"); val name = last.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-        ui.onNode(hasContentDescription("$name. Income Rs. 43,210. Personal spending Rs. 0.")).performClick().assertIsSelected(); wait(name); wait("Rs. 43,210")
+        ui.onNode(hasContentDescription("$name. Received Rs. 43,210. Personal spending Rs. 0.")).performClick().assertIsSelected(); wait(name); wait("Rs. 43,210")
     }
     @Test fun categoriesThemeAndMonthStart() {
         icon("Settings"); pick("Appearance", "Dark"); pick("Month starts on day", "25"); pick("Appearance", "Light"); ui.onNodeWithText("Categories").performScrollTo().performClick()

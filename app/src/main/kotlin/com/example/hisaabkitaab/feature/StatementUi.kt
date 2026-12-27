@@ -1,14 +1,17 @@
 package com.example.hisaabkitaab.feature
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.data.importexport.*
 import com.example.hisaabkitaab.data.local.AccountBalance
@@ -26,7 +29,7 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
     val styles = remember(file, columns.date) { ImportPlanner.dateStyles(file.rows.filter { it.getOrNull(columns.date)?.any(Char::isDigit) == true }, columns.date) }
     var style by remember(file, columns.date) { mutableStateOf(styles.singleOrNull()) }
     var balanceOnly by remember(file) { mutableStateOf(false) }
-    var match by remember(file) { mutableStateOf(true) }
+    var match by remember(file, account) { mutableStateOf<Boolean?>(null) }
     val chosen = accounts.find { it.id == account }
     val card = chosen?.kind == AccountKind.CREDIT_CARD
     val plan = remember(file, columns, style, account) { style?.let { StatementPlanner.plan(file, columns, it, account.orEmpty(), card) } }
@@ -52,14 +55,22 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
         val shown = { v: Long -> if (card) -v else v }
         Text(stringResource(R.string.statement_range, p.rows.size, shortDate(p.rows.minOf { it.date }.toEpochDay()), shortDate(p.rows.maxOf { it.date }.toEpochDay())), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         p.opening?.let { LabelledAmount(stringResource(R.string.statement_opening), money(shown(it))) }; p.closing?.let { LabelledAmount(stringResource(R.string.statement_closing), money(shown(it))) }
+        LabelledAmount(stringResource(R.string.statement_in), money(p.rows.sumOf { maxOf(0L, it.signedMinor) })); LabelledAmount(stringResource(R.string.statement_out), money(p.rows.sumOf { maxOf(0L, -it.signedMinor) }))
         when (p.checked) { true -> Text(stringResource(R.string.statement_adds_up), color = MaterialTheme.colorScheme.secondary); false -> Text(stringResource(R.string.statement_gap), color = MaterialTheme.colorScheme.error); null -> Text(stringResource(R.string.statement_no_balance)) }
-        if (p.problems.isNotEmpty()) Text(stringResource(R.string.import_invalid, p.problems.size, p.problems.take(10).joinToString { it.first.toString() } + if (p.problems.size > 10) "…" else ""), color = MaterialTheme.colorScheme.error)
+        // Each row that needs a look, and where to find it. None of them is dropped or put right quietly.
+        p.problems.take(8).forEach { (n, what) -> val at = file.place(n)?.let { stringResource(R.string.row_place, it.page, it.row) } ?: stringResource(R.string.row_number, n)
+            Text(when (what) { StatementProblem.AMOUNT -> stringResource(R.string.row_unread_amount, at); StatementProblem.DATE -> stringResource(R.string.row_unread_date, at)
+                StatementProblem.BALANCE -> p.gaps[n]?.let { (says, due) -> stringResource(R.string.row_balance, at, money(shown(says)), money(shown(due))) } ?: at }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+        val unread = p.problems.count { it.second != StatementProblem.BALANCE }
+        if (unread > 0 || p.problems.size > 8) Text(pluralStringResource(R.plurals.rows_left_out, unread, unread), color = MaterialTheme.colorScheme.error)
+        val sound = p.checked != false && p.problems.isEmpty()
+        if (!sound) Text(stringResource(R.string.not_reconciled))
         val c = check
         if (account == null || c == null) return@Column
         // A payment into a card, or a refund, needs the user to say which it is, so it is left for them to record.
         val fresh = p.rows.filter { it.stableKey !in c.matched && it.stableKey !in c.imported }
         val held = if (card) fresh.filter { it.signedMinor > 0 } else emptyList(); val adding = fresh - held.toSet()
-        if (p.closing != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (p.closing != null && sound) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!balanceOnly, { balanceOnly = false }, { Text(stringResource(R.string.statement_all)) }); FilterChip(balanceOnly, { balanceOnly = true }, { Text(stringResource(R.string.statement_balance_only)) }) }
         val done = c.imported.size + c.matched.size
         if (!balanceOnly) {
@@ -69,13 +80,31 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
             adding.take(5).forEach { Text("${shortDate(it.date.toEpochDay())}  ${it.title}  ${if (it.signedMinor < 0) "−" else "+"}${money(Math.abs(it.signedMinor))}", style = MaterialTheme.typography.bodyMedium) }
         }
         val difference = p.closing?.let { it - c.recordedAtEnd - if (balanceOnly) 0 else adding.sumOf { r -> r.signedMinor } }
-        if (difference != null && difference != 0L) {
-            Row(Modifier.fillMaxWidth().clickableRow { match = !match }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(match || balanceOnly, null, enabled = !balanceOnly); Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.statement_adjust, money(Math.abs(difference)), stringResource(if (difference > 0) R.string.more_word else R.string.less_word))) }
-            Text(stringResource(R.string.statement_adjust_help), style = MaterialTheme.typography.bodySmall)
+        // Never decided for the user, except that a new account has to start from somewhere, and says so. A statement that does not add up adjusts nothing.
+        val adjusting = balanceOnly || sound && (match ?: (account == ""))
+        if (difference != null && difference != 0L) { if (sound || balanceOnly) {
+            Row(Modifier.fillMaxWidth().toggleable(adjusting, !balanceOnly, Role.Checkbox) { match = it }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(adjusting, null, enabled = !balanceOnly); Spacer(Modifier.width(8.dp))
+                Text(if (account == "" && !card) stringResource(R.string.start_with, money(difference)) else stringResource(R.string.statement_adjust, money(Math.abs(difference)), stringResource(if (difference > 0) R.string.more_word else R.string.less_word))) }
+            Text(stringResource(R.string.statement_adjust_help), style = MaterialTheme.typography.bodyMedium) }
         } else if (difference == 0L) Text(stringResource(R.string.balances_match), color = MaterialTheme.colorScheme.secondary)
-        Button({ vm.importStatement(p, if (balanceOnly) emptyList() else adding, account!!, name, difference?.takeIf { it != 0L && (match || balanceOnly) }) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        Button({ vm.importStatement(p, if (balanceOnly) emptyList() else adding, account!!, name, difference?.takeIf { it != 0L && adjusting }) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
             enabled = !busy && (account != "" || name.isNotBlank() && !taken) && (balanceOnly || adding.isNotEmpty() || difference != null)) { Text(stringResource(if (balanceOnly) R.string.set_balance else R.string.import_now)) }
-        TextButton({ vm.asList() }) { Text(stringResource(R.string.statement_as_list)) }
+        if (vm.hasList) TextButton({ vm.asList() }) { Text(stringResource(R.string.statement_as_list)) }
     }
 }
+
+/** Shown wherever a statement can be opened: that a PDF is being read, with a way to stop, and the question for its password. */
+@Composable
+fun PdfDialogs(vm: DataViewModel) {
+    val reading by vm.reading.collectAsStateWithLifecycle(); val locked by vm.locked.collectAsStateWithLifecycle()
+    if (reading) AlertDialog({ }, { TextButton({ vm.stopReading() }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.reading_pdf)) }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) })
+    locked?.let { l ->
+        // Not saved when the screen is rebuilt, and gone with the dialog.
+        var typed by remember(l) { mutableStateOf("") }; val close = { typed = ""; vm.locked.value = null }
+        AlertDialog(close, { TextButton({ val p = typed; typed = ""; vm.unlock(p) }, enabled = typed.isNotEmpty()) { Text(stringResource(R.string.open_file)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(R.string.pdf_locked)) }, text = { OutlinedTextField(typed, { typed = it.take(128) }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), isError = l.again,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false), supportingText = { Text(stringResource(if (l.again) R.string.pdf_wrong_password else R.string.pdf_locked_help)) }) })
+    }
+}
+/** What the file picker offers. Providers often name the type wrongly, so anything can be chosen and the content decides. */
+val StatementTypes = arrayOf("application/pdf", "text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")

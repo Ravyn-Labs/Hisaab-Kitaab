@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import com.example.hisaabkitaab.data.repository.AddType
 import com.example.hisaabkitaab.data.repository.CommandResult
 import com.example.hisaabkitaab.data.repository.EditableEntry
+import com.example.hisaabkitaab.data.local.bank
+import com.example.hisaabkitaab.domain.capture.AccountQuestion
 import com.example.hisaabkitaab.data.repository.EventLink
 import com.example.hisaabkitaab.data.local.EventTotal
 import com.example.hisaabkitaab.domain.ledger.AccountKind
@@ -53,7 +55,7 @@ import java.util.UUID
 fun Modifier.clickableRow(onClick: () -> Unit) = composed { val h = haptics(); clickable(role = Role.Button) { h.tick(); onClick() } }
 
 @Composable fun addTypeLabel(t: AddType) = stringResource(when (t) {
-    AddType.EXPENSE -> R.string.expense; AddType.INCOME -> R.string.income; AddType.TRANSFER -> R.string.transfer })
+    AddType.EXPENSE -> R.string.expense; AddType.INCOME -> R.string.receive; AddType.TRANSFER -> R.string.transfer })
 
 internal fun amountError(r: Money.Reason) = when (r) {
     Money.Reason.EMPTY -> R.string.err_amount_empty; Money.Reason.TOO_PRECISE -> R.string.err_amount_precise
@@ -90,12 +92,12 @@ internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Co
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
+fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onAccount: () -> Unit = {}, onSaved: (String) -> Unit) {
     var type by rememberSaveable { mutableStateOf(edit?.type ?: preset?.type ?: if (draft?.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE) }
     var amount by rememberSaveable { mutableStateOf((edit?.amountMinor ?: draft?.amountMinor ?: preset?.due?.item?.amountMinor ?: preset?.amountMinor)?.let(Money::toInput).orEmpty()) }
     var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title ?: preset?.title) }
     var chosenFrom by rememberSaveable { mutableStateOf(edit?.accountId ?: preset?.due?.item?.accountId ?: preset?.accountId) }
-    var to by rememberSaveable { mutableStateOf(edit?.toAccountId ?: preset?.toAccountId) }
+    var chosenTo by rememberSaveable { mutableStateOf(edit?.toAccountId ?: preset?.toAccountId) }
     var chosenCategory by rememberSaveable { mutableStateOf(edit?.categoryId ?: preset?.due?.item?.categoryId ?: preset?.categoryId) }
     var notes by rememberSaveable { mutableStateOf(edit?.notes.orEmpty()) }
     var event by rememberSaveable { mutableStateOf(currentEvent) }
@@ -115,9 +117,14 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     // What the user chose last time for this name or account ending. A rule they wrote comes first.
     val known by vm.matches.collectAsStateWithLifecycle(); val usual = draft?.let { known[it.id] }
     val category = chosenCategory ?: ruleCategory ?: usual?.usualCategory?.takeIf { id -> active && categories.any { it.id == id && it.direction == direction } }
-    val from = chosenFrom ?: ruleAccount ?: usual?.usualAccount?.takeIf { id -> accounts.any { it.id == id && (type != AddType.INCOME || it.kind.isLiquid) } } ?: accounts.singleOrNull()?.id
+    // An alert goes where its bank says. What the user picks here always wins, and a doubt is a question rather than a guess.
+    val pick = draft?.let { d -> remember(d, usual, accounts, rules, type) { suggest(d, usual ?: com.example.hisaabkitaab.data.repository.DraftMatch(), accounts, rules, if (type == AddType.TRANSFER) d.direction == Direction.CREDIT else type == AddType.INCOME).pick } }
+    // Money that came in is the far end of a transfer, not where it left from.
+    val arrives = type == AddType.TRANSFER && draft?.direction == Direction.CREDIT
+    val from = chosenFrom ?: if (draft != null) pick?.accountId?.takeIf { !arrives } else ruleAccount ?: accounts.singleOrNull()?.id
+    val to = chosenTo ?: pick?.accountId?.takeIf { arrives }
     val fundId = if (fundTouched) chosenFund else chosenFund ?: ruleFund
-    val title = chosenTitle ?: (if (draft != null) rule[RuleField.TITLE] else null) ?: draft?.merchant.orEmpty()
+    val title = chosenTitle ?: (if (draft != null) rule[RuleField.TITLE] else null) ?: draft?.party().orEmpty()
     var rememberCategory by rememberSaveable { mutableStateOf(false) }
     var rememberAccount by rememberSaveable { mutableStateOf(false) }
     val usableFunds = funds.filter { !it.archived && (edit == null || it.kind == FundKind.PERSONAL) }
@@ -138,7 +145,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val parsed = Money.parse(amount)
     val feeMinor = if (type != AddType.TRANSFER || fee.isBlank()) 0L else (Money.parseSigned(fee) as? Money.ParseResult.Ok)?.minor?.takeIf { it >= 0 }
 
-    val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), to.orEmpty(), "$epochDay").joinToString("\u001f")
+    val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), chosenTo.orEmpty(), "$epochDay").joinToString("\u001f")
     val initially = rememberSaveable { filled }
     if (choosing) { val every by vm.allCategories.collectAsStateWithLifecycle(); val use by vm.categoryUse.collectAsStateWithLifecycle(); CategorySheet(vm, every, direction, category, use, { choosing = false }) { chosenCategory = it; choosing = false } }
     FormSheet((if (justSaved != null) amount.isNotBlank() || !chosenTitle.isNullOrBlank() || notes.isNotBlank() else filled != initially) && !saving, onDismiss) {
@@ -164,8 +171,14 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                 supportingText = invalid?.let { { Text(stringResource(amountError(it.reason))) } })
             Picker(stringResource(when (type) { AddType.EXPENSE -> R.string.paid_from; AddType.INCOME -> R.string.received_in; else -> R.string.from_account }),
                 accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }, leading = accounts.find { it.id == from }?.let { a -> { InstitutionIcon(a.name, a.kind) } } ?: { Icon(Icons.Outlined.AccountBalanceWallet, null) }) { chosenFrom = it.id }
+            if (draft != null && pick != null && (if (arrives) chosenTo else chosenFrom) == null) {
+                val says = pick.bank?.let { stringResource(R.string.suggested_from, it.name) } ?: when (pick.question) { null -> null
+                    AccountQuestion.NONE -> draft.bank?.let { stringResource(R.string.no_bank_account, it.name) }; AccountQuestion.WHICH -> draft.bank?.let { stringResource(R.string.which_bank_account, it.name) } ?: stringResource(R.string.which_account) }
+                if (says != null) Text(says, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (type == AddType.TRANSFER && accounts.size < 2) { Text(stringResource(R.string.transfer_needs_two)); FilledTonalButton(onAccount, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.add_account)) } }
             if (type == AddType.TRANSFER)
-                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null, leading = accounts.find { it.id == to }?.let { a -> { InstitutionIcon(a.name, a.kind) } } ?: { Icon(Icons.Outlined.AccountBalanceWallet, null) }) { to = it.id }
+                Picker(stringResource(R.string.to_account), accounts.filter { it.id != from }, accounts.find { it.id == to }, { it.name }, tried && to == null, leading = accounts.find { it.id == to }?.let { a -> { InstitutionIcon(a.name, a.kind) } } ?: { Icon(Icons.Outlined.AccountBalanceWallet, null) }) { chosenTo = it.id }
             else if (!held) {
                 Picker(stringResource(R.string.category), categories.filter { it.direction == direction }, categories.find { it.id == category }, { it.name }, tried && category == null, stringResource(R.string.search_or_create) to { choosing = true }, leading = { Icon(categories.find { it.id == category }?.let { categoryIcon(it) } ?: Icons.Outlined.Category, null) }) { chosenCategory = it.id }
             }
@@ -215,7 +228,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                     val now = System.currentTimeMillis()
                     val learn = buildList {
                         if (rememberCategory && active && !held && category != null && category != ruleCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(name), income = type == AddType.INCOME, categoryId = category,
-                            title = title.trim().takeIf { draft?.merchant != null && it.isNotEmpty() && it != draft.merchant }, createdAt = now))
+                            title = title.trim().takeIf { draft?.merchant != null && it.isNotEmpty() && it != draft.merchant && it != draft.party() }, createdAt = now))
                         if (rememberAccount && active && draft?.accountHint != null && from != ruleAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = draft.accountHint, source = draft.source, accountId = from, createdAt = now))
                     }
                     vm.save(AddForm(type, ok.minor, a, to, category, title, LocalDate.ofEpochDay(epochDay), key, draft?.id, notes, feeMinor, feeCategory, edit?.id, fund, preset?.due, learn, EventLink(event).takeIf { type == AddType.EXPENSE && !held && (edit != null || event != null) })) { r ->
@@ -234,18 +247,19 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
 }
 
 @Composable
-fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier, onImport: (() -> Unit)? = null) {
+fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier, /** A bank to start from. */ at: String? = null, onImport: (() -> Unit)? = null) {
     val detected by vm.detected.collectAsStateWithLifecycle()
     val every by vm.drafts.collectAsStateWithLifecycle()
     var using by remember { mutableStateOf<ReportedBalance?>(null) }
     val cash = stringResource(R.string.kind_cash)
-    var kind by rememberSaveable { mutableStateOf(AccountKind.CASH) }
+    val place = Institutions.find { it.name == at }
+    var kind by rememberSaveable { mutableStateOf(if (at == null) AccountKind.CASH else place?.kind ?: AccountKind.BANK) }
     val overview by vm.overview.collectAsStateWithLifecycle()
     val existing = overview?.accounts.orEmpty().map { it.name }
-    var name by rememberSaveable { mutableStateOf(if (existing.any { it.equals(cash, true) }) "" else cash) }
+    var name by rememberSaveable { mutableStateOf(at ?: if (existing.any { it.equals(cash, true) }) "" else cash) }
     val taken = existing.any { it.equals(name.trim(), true) }
     var opening by rememberSaveable { mutableStateOf("") }
-    var known by rememberSaveable { mutableStateOf(false) }
+    var known by rememberSaveable { mutableStateOf(place != null) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }

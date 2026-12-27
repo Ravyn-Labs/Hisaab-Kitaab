@@ -154,32 +154,29 @@ val BarTabs = listOf(
     BarTab(R.string.wallets, Icons.Outlined.AccountBalanceWallet, Icons.Filled.AccountBalanceWallet), BarTab(R.string.insights, Icons.Outlined.Insights, Icons.Filled.Insights),
 )
 
-/** The navigation bar. Its + grows it into the Add menu, and choosing Expense or Income turns that into a number pad. */
+/** The navigation bar. Its + opens the Add sheet, and choosing Expense or Receive there turns the bar into a number pad. */
 @Composable
 fun AddBar(
     mode: BarMode, pad: Pad, tab: Int?, onTab: (Int) -> Unit, onAdd: () -> Unit, onClose: () -> Unit,
     accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit,
-    onType: (AddType) -> Unit, onMore: (MoreKind) -> Unit, onDetails: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit,
+    onDetails: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit,
 ) {
     val a = LocalAccents.current
     val open = mode != BarMode.NAV
     val grown by animateFloatAsState(if (open) 1f else 0f, tween(180, easing = Swift), label = "bar")
-    val dim by animateFloatAsState(if (mode == BarMode.MENU) .5f else 0f, tween(200, easing = LinearOutSlowInEasing), label = "dim")
     BackHandler(open, onClose)
     CompactText {
         val large = LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // A tap outside closes either. An amount already typed can be brought back from the message that follows.
             if (open) Box(Modifier.fillMaxSize().pointerInput(mode) { detectTapGestures { onClose() } })
-            if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF130C0D).copy(alpha = dim)))
             val room = maxHeight - 96.dp
-            val target = (if (mode == BarMode.PAD) (if (pad.editing == null) 316 + 128 * large + (if (pad.calculating) 48 else 0) else 282 + 90 * large).dp else (110 + 230 * large).dp).coerceAtMost(room)
+            val target = (if (pad.editing == null) 316 + 128 * large + (if (pad.calculating) 48 else 0) else 282 + 90 * large).dp.coerceAtMost(room)
             val height by animateDpAsState(target, tween(180, easing = Swift), label = "height")
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth().height(height)) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
                     Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), 0f, 24.dp.toPx(), grown); clip = true; shadowElevation = 8.dp.toPx(); ambientShadowColor = a.bar; spotShadowColor = a.bar }.background(a.bar)) {
                         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
-                        Layer(mode == BarMode.MENU) { Menu(large, onType, onMore) }
                         Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onDetails, onCategories, onSave) }
                         if (!open) BoxWithConstraints(Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }) {
                             // The place you are in has a light behind it, which slides to the next one. Away from all four there is none. The middle is kept for +.
@@ -224,40 +221,6 @@ private fun NavItem(t: BarTab, on: Boolean, modifier: Modifier, onClick: () -> U
     Column(modifier.fillMaxHeight().clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.Tab) { h.pick(); onClick() }.padding(top = PlateTop), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
         Box(Modifier.height(PlateHeight), Alignment.Center) { Icon(if (on) t.activeIcon else t.icon, null, Modifier.size(24.dp), if (on) Sign else ink) }
         Text(stringResource(t.label), color = ink, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
-    }
-}
-
-@Composable
-private fun Menu(large: Float, onType: (AddType) -> Unit, onMore: (MoreKind) -> Unit) {
-    val a = LocalAccents.current
-    var lending by remember { mutableStateOf(false) }
-    @Composable fun small(icon: ImageVector, label: Int, modifier: Modifier, onClick: () -> Unit) =
-        Column(modifier.height(98.dp * large).clip(RoundedCornerShape(16.dp)).tappable(onClick).padding(top = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            Icon(icon, null, Modifier.size(24.dp)); Text(stringResource(label), fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-        }
-    @Composable fun big(icon: ImageVector, label: Int, fill: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) =
-        Column(modifier.height(132.dp * large).clip(RoundedCornerShape(16.dp)).background(fill).tappable(onClick).padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.SpaceBetween) {
-            Icon(icon, null, Modifier.size(28.dp), ink); Text(stringResource(label), color = ink, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-        }
-    Box(Modifier.fillMaxSize().padding(10.dp)) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 56.dp).verticalScroll(rememberScrollState())) {
-            Row {
-                small(Icons.Outlined.SwapHoriz, R.string.transfer, Modifier.weight(1f)) { onType(AddType.TRANSFER) }
-                small(Icons.Outlined.Group, R.string.split_bill, Modifier.weight(1f)) { onMore(MoreKind.SPLIT) }
-                Box(Modifier.weight(1f)) {
-                    small(Icons.Outlined.Handshake, R.string.lend_or_borrow, Modifier.fillMaxWidth()) { lending = true }
-                    DropdownMenu(lending, { lending = false }) {
-                        listOf(MoreKind.LEND, MoreKind.BORROW, MoreKind.GOT_BACK, MoreKind.PAID_BACK).forEach { k -> DropdownMenuItem({ Text(stringResource(k.label)) }, { lending = false; onMore(k) }) }
-                    }
-                }
-                small(Icons.AutoMirrored.Outlined.Undo, R.string.type_refund, Modifier.weight(1f)) { onMore(MoreKind.REFUND) }
-            }
-            Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) {
-                big(Icons.Outlined.NorthEast, R.string.expense, Color.White, OnBar.ink, Modifier.weight(1f)) { onType(AddType.EXPENSE) }
-                big(Icons.Outlined.SouthWest, R.string.income, a.barButton, Color.White, Modifier.weight(1f)) { onType(AddType.INCOME) }
-            }
-        }
-        Text(stringResource(R.string.add), Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 10.dp).semantics { heading() }, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

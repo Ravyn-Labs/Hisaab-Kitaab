@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <application
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:name=".app.HisaabApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -32,6 +33,8 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Reads a chosen PDF apart from everything else: no permissions, no files, no records. -->
+        <service android:name=".platform.pdf.PdfReaderService" android:exported="false" android:isolatedProcess="true" android:process=":pdf" />
         <receiver android:name=".platform.widgets.QuickAddWidget" android:exported="false" android:label="@string/widget_quick">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />

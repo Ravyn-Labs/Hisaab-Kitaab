@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Display preferences only; no financial data. */
-class UiPrefs(context: Context) {
+class UiPrefs(private val context: Context) {
     private val prefs = context.getSharedPreferences("ui", Context.MODE_PRIVATE)
-    val theme = MutableStateFlow(ThemeMode.SYSTEM)
+    val theme = MutableStateFlow(ThemeMode.LIGHT)
     val hideAmounts = MutableStateFlow(false)
     val startDay = MutableStateFlow(1)
     val widgetAmounts = MutableStateFlow(false)
@@ -29,6 +29,8 @@ class UiPrefs(context: Context) {
     init { reload() }
 
     fun reload() {
+        // A new install starts light, whatever the phone is set to. Someone who was already here and never chose keeps following the phone.
+        if (!prefs.contains("theme")) prefs.edit(commit = true) { putString("theme", (if (isNew()) ThemeMode.LIGHT else ThemeMode.SYSTEM).name) }
         theme.value = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM
         hideAmounts.value = prefs.getBoolean("hideAmounts", false)
         widgetAmounts.value = prefs.getBoolean("widgetAmounts", false)
@@ -38,6 +40,8 @@ class UiPrefs(context: Context) {
         favourites.value = prefs.getStringSet("favourites", emptySet())!!.toSet()
         startDay.value = prefs.getInt("startDay", 1).coerceIn(1, 28)
     }
+    /** Nothing was ever set and there are no records yet. */
+    private fun isNew() = prefs.all.isEmpty() && !context.getDatabasePath(com.example.hisaabkitaab.data.local.AppDatabase.NAME).exists()
     fun toggleFavourite(id: String) { val next = favourites.value.let { if (id in it) it - id else it + id }; prefs.edit { putStringSet("favourites", next) }; favourites.value = next }
     fun setTheme(v: ThemeMode) { prefs.edit { putString("theme", v.name) }; theme.value = v }
     fun setHideAmounts(v: Boolean) { prefs.edit { putBoolean("hideAmounts", v) }; hideAmounts.value = v }

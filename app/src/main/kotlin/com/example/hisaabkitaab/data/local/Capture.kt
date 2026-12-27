@@ -121,6 +121,7 @@ interface CaptureDao {
 
     @Query("UPDATE capture_draft SET status = :to, linkedTo = :link WHERE id = :id AND status = 'PENDING'") suspend fun link(id: String, link: String, to: DraftStatus = DraftStatus.LINKED): Int
     @Query("UPDATE capture_draft SET status = 'PENDING', linkedTo = NULL WHERE id = :id AND status = 'LINKED'") suspend fun unlink(id: String): Int
+    @Query("UPDATE capture_draft SET status = 'PENDING' WHERE id = :id AND status = 'IGNORED'") suspend fun unignore(id: String): Int
     @Query("SELECT logicalEventId FROM entry WHERE sourceDraftId = :id AND reversesId IS NULL ORDER BY createdAt DESC LIMIT 1") suspend fun eventOf(id: String): String?
     @Query("SELECT id FROM entry e WHERE (e.sourceDraftId = :id OR e.logicalEventId = :event) AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id) ORDER BY e.createdAt DESC LIMIT 1") suspend fun entryOf(id: String, event: String?): String?
     @Query("SELECT * FROM capture_draft WHERE status = 'LINKED' AND linkedTo = :event") suspend fun linkedTo(event: String): List<CaptureDraftEntity>

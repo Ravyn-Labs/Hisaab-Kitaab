@@ -144,6 +144,7 @@ class CaptureRepository(private val db: AppDatabase, private val zone: () -> Zon
     suspend fun linkedTo(event: String) = dao.linkedTo(event)
     suspend fun setBalanceAside(d: CaptureDraftEntity) = db.withTransaction { dao.olderBalancesDone(d.source, d.senderId, d.accountHint, d.receivedAt); dao.balanceDone(d.id); if (d.kind == AlertKind.BALANCE) dao.resolve(d.id, DraftStatus.IGNORED) }
 
+    suspend fun unignore(id: String): Boolean = dao.unignore(id) == 1
     suspend fun ignore(id: String): Boolean = dao.resolve(id, DraftStatus.IGNORED) == 1
 
     private fun hash(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }

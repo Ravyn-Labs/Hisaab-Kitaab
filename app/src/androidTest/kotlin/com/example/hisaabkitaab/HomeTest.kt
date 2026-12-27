@@ -24,7 +24,7 @@ class HomeTest : ScreenTest() {
     private fun combined(minor: String) = wait(minor)
 
     @Test fun typingSavingAndUndoing() {
-        combined("100,000"); quick("Income", "9", "000"); wait("Balance after saving"); combined("109,000"); tap("Add"); gone("Balance after saving"); combined("109,000"); assertTrue(scale().contains("Income Rs. 9,000"))
+        combined("100,000"); quick("Receive", "9", "000"); wait("Balance after saving"); combined("109,000"); tap("Add"); gone("Balance after saving"); combined("109,000"); assertTrue(scale().contains("Income Rs. 9,000"))
         messageGone()
         quick("Expense", "4", "2", "000"); combined("67,000"); assertEquals(0, rows().count { it.amountMinor == 4_200_000L }) // Nothing is recorded by typing.
         shell("input keyevent 4"); combined("109,000"); assertTrue(scale().contains("personal spending Rs. 0")) // Cancelled: exactly as it was
@@ -33,7 +33,7 @@ class HomeTest : ScreenTest() {
         tap("Undo"); combined("109,000"); assertEquals(0, rows().count { it.amountMinor == 4_200_000L }); assertTrue(scale().contains("personal spending Rs. 0"))
     }
     @Test fun homeSaysNothingAboutPlansOrBeingAhead() {
-        quick("Income", "9", "000"); tap("Add"); combined("109,000"); listOf("ahead", "overspent", "Available to spend", "Per day", "See calculation", "until ").forEach { t -> assertTrue(t, shown().none { it.contains(t, true) }); assertFalse(scale().contains(t, true)) }
+        quick("Receive", "9", "000"); tap("Add"); combined("109,000"); listOf("ahead", "overspent", "Available to spend", "Per day", "See calculation", "until ").forEach { t -> assertTrue(t, shown().none { it.contains(t, true) }); assertFalse(scale().contains(t, true)) }
     }
     @Test fun anEmptyAmountIsRefusedAndBackDropsIt() {
         quick("Expense"); tap("Add"); wait("Enter an amount")
@@ -64,7 +64,7 @@ class HomeTest : ScreenTest() {
         ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0); tap("Spending"); row("Groceries"); row("Groceries"); tap("Account"); row("Bank")
     }
     @Test fun hiddenAmountsStayHidden() {
-        quick("Income", "9", "000"); tap("Add"); combined("109,000"); messageGone(); icon("Hide amounts"); gone("109,000")
+        quick("Receive", "9", "000"); tap("Add"); combined("109,000"); messageGone(); icon("Hide amounts"); gone("109,000")
         assertEquals("Scale. Amounts are hidden.", scale()); assertTrue(shown().none { it.contains("9,000") })
         quick("Expense", "5", "0", "0"); assertEquals("Scale. Amounts are hidden.", scale()); tap("Add"); wait("added, Rs. ••••"); assertTrue(shown().none { it.contains("500") })
         icon("Show amounts"); combined("108,500")

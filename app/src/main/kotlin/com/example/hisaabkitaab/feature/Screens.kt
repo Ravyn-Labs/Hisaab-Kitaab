@@ -87,6 +87,13 @@ private val Edges = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom
     Modifier.fillMaxWidth().clip(CardDefaults.shape).then(modifier), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest),
 ) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content) }
 
+/** The category, unless it only says "Other", which tells the reader nothing. A name the user gave it always counts. */
+@Composable
+fun meaningful(r: ActivityRow): String? = r.categoryName?.takeIf { n -> LocalCategories.current[n]?.let { (it.id == "other" || it.id == "income.other") && n == "Other" } != true }
+/** What to call an entry that has neither a name nor a telling category. */
+@Composable
+fun plainName(r: ActivityRow) = if (r.type == EntryType.INCOME) stringResource(R.string.money_received) else typeLabel(r.type)
+
 /** A tappable list row whose text lines up with the headings and cards around it. */
 @Composable
 fun FlatRow(onClick: () -> Unit, title: @Composable () -> Unit, supporting: @Composable (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) =
@@ -124,7 +131,7 @@ fun signOf(r: ActivityRow) = when (r.type) {
 fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = true, /** On an account's own page its name is not repeated. */ withinAccount: String? = null) {
     val sign = signOf(r)
     val type = typeLabel(r.type)
-    val title = r.title.ifBlank { r.categoryName ?: type }
+    val title = r.title.ifBlank { meaningful(r) ?: plainName(r) }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
     val accents = LocalAccents.current
     // The icon says what kind of entry it is; the colour only makes the same kinds easier to spot.
@@ -147,7 +154,7 @@ fun ActivityScreen(vm: LedgerViewModel, rows: List<ActivityRow>?, accounts: List
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
             FilterChip(f.extraCount > 0, { filtering = true }, { Text(if (f.extraCount > 0) stringResource(R.string.filters_count, f.extraCount) else stringResource(R.string.filters)) }, leadingIcon = { Icon(Icons.Outlined.FilterList, null) })
             listOf(null, AddType.EXPENSE, AddType.INCOME, AddType.TRANSFER).forEach { t ->
-                FilterChip(f.type == t && !f.people, { vm.filter.value = f.copy(type = t, people = false) }, { Text(t?.let { addTypeLabel(it) } ?: stringResource(R.string.all)) })
+                FilterChip(f.type == t && !f.people, { vm.filter.value = f.copy(type = t, people = false) }, { Text(if (t == AddType.INCOME) stringResource(R.string.income) else t?.let { addTypeLabel(it) } ?: stringResource(R.string.all)) })
             }
             FilterChip(f.people, { vm.filter.value = f.copy(type = null, people = !f.people) }, { Text(stringResource(R.string.people_refunds)) })
         }

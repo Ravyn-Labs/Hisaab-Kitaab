@@ -56,6 +56,8 @@ class DemoData {
         s.funds.create("Committee", FundKind.HELD, null)
         s.db.recurring().save(RecurringEntity("demo-r", "Netflix", false, 110_000, "bills.subscriptions", bank.id, cadence = Cadence.MONTHLY, anchorDay = today.plusDays(4).toEpochDay(), activeFrom = today.toEpochDay(), createdAt = 1))
         s.db.events().save(EventGroupEntity("demo-e", "Murree trip", today.minusDays(8).toEpochDay(), today.toEpochDay(), false, 1))
+        val alerts = InstrumentationRegistry.getArguments().getString("alerts")?.toInt() ?: 0
+        repeat(alerts) { i -> s.capture.ingest(if (i % 2 == 0) "invo8.meezan.mb" else "com.techlogix.mobilinkcustomer", "demo$i", "PKR ${200 + i}.00 received from AMINA NOOR to your A/C xxx2222", System.currentTimeMillis() - i * 3_600_000L, Channel.NOTIFICATION) }
         app.getSharedPreferences("ui", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("onboarded", true) }
     }
 }

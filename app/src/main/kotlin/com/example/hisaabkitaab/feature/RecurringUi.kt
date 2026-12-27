@@ -90,7 +90,7 @@ fun DueDialog(vm: LedgerViewModel, d: DueItem, close: () -> Unit, onPay: () -> U
             Button(onPay, Modifier.fillMaxWidth()) { Text(stringResource(if (d.item.income) R.string.record_received else R.string.record_paid)) }
             if (matches.isNotEmpty()) {
                 Text(stringResource(R.string.already_recorded), style = MaterialTheme.typography.titleSmall)
-                matches.forEach { m -> OutlinedButton({ vm.matchDue(d, m.id) { if (it) close() else failed = true } }, Modifier.fillMaxWidth()) { Text("${m.title.ifBlank { m.categoryName.orEmpty() }} · ${money(m.amountMinor)} · ${shortDate(m.epochDay)}") } }
+                matches.forEach { m -> OutlinedButton({ vm.matchDue(d, m.id) { if (it) close() else failed = true } }, Modifier.fillMaxWidth()) { Text("${m.title.ifBlank { meaningful(m) ?: plainName(m) }} · ${money(m.amountMinor)} · ${shortDate(m.epochDay)}") } }
             }
             TextButton({ vm.skipDue(d, false); close() }) { Text(stringResource(R.string.skip_once)) }
             if (overdueEarlier) TextButton({ vm.skipDue(d, true); close() }) { Text(stringResource(R.string.skip_earlier)) }

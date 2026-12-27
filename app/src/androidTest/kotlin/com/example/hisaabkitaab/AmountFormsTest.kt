@@ -39,7 +39,7 @@ class AmountFormsTest : ScreenTest() {
     }
     @Test fun expenseIncomeAndTransferRefuseBadAmounts() {
         openAdd("Expense"); pick("Paid from", "Bank"); pick("Category", "Groceries"); refuses("Amount") { save() }
-        ui.onNode(hasText("Income") and isSelectable()).performClick(); pick("Category", "Salary"); refuses("Amount") { save() }
+        ui.onNode(hasText("Receive") and isSelectable()).performClick(); pick("Category", "Salary"); refuses("Amount") { save() }
         ui.onNode(hasText("Transfer") and isSelectable()).performClick(); pick("To", "Cash"); refuses("Amount") { save() }
         field("Amount").performTextReplacement("100")
         val before = entries()
@@ -57,8 +57,8 @@ class AmountFormsTest : ScreenTest() {
 
     @Test fun goodAmountsAreStoredExactly() {
         val good = linkedMapOf("0.01" to 1L, ".5" to 50L, "5." to 500L, "007" to 700L, "1,234.56" to 123_456L, "12,34,567" to 123_456_700L, " 42 " to 4_200L, "9999999999.99" to 999_999_999_999L, "10000000000" to 1_000_000_000_000L)
-        for (type in listOf("Income", "Expense")) good.forEach { (text, minor) ->
-            openAdd(type); field("Amount").performTextReplacement(text); pick(if (type == "Income") "Received in" else "Paid from", "Bank"); pick("Category", if (type == "Income") "Salary" else "Groceries"); save()
+        for (type in listOf("Receive", "Expense")) good.forEach { (text, minor) ->
+            openAdd(type); field("Amount").performTextReplacement(text); pick(if (type == "Receive") "Received in" else "Paid from", "Bank"); pick("Category", if (type == "Receive") "Salary" else "Groceries"); save()
             ui.waitUntilDoesNotExist(hasText("Description"), 10_000)
             val row = runBlocking { services.db.ledger().activity("", 1).first().single() }
             assertEquals("$type $text", minor, row.amountMinor)

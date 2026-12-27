@@ -39,7 +39,7 @@ enum class MoreKind(val label: Int, val help: Int) {
 }
 
 /** What to open the sheet with. Every field is only a starting value the user can change. */
-data class MoreStart(val kind: MoreKind, val person: PersonBalance? = null, val refund: RefundTarget? = null, val draft: CaptureDraftEntity? = null, /** The loan a repayment is for, and what is due on it. */ val loanId: String? = null, val amountMinor: Long? = null)
+data class MoreStart(val kind: MoreKind, val person: PersonBalance? = null, val refund: RefundTarget? = null, val draft: CaptureDraftEntity? = null, /** The loan a repayment is for, and what is due on it. */ val loanId: String? = null, val amountMinor: Long? = null, /** Where an alert says the money went or came from. */ val accountId: String? = null)
 
 data class MoreForm(
     val kind: MoreKind, val amountMinor: Long, val accountId: String?, val people: List<Pair<String, Long>>, val ownShare: Long,
@@ -61,7 +61,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
     val limit = when (kind) { MoreKind.GOT_BACK -> start.person?.owesMe; MoreKind.PAID_BACK -> start.person?.iOwe; else -> null }
     var amount by rememberSaveable { mutableStateOf((start.draft?.amountMinor ?: start.amountMinor ?: limit ?: start.refund?.remaining)?.let(Money::toInput).orEmpty()) }
     val usable = accounts.filter { kind != MoreKind.BORROW || it.kind.isLiquid }
-    var account by rememberSaveable { mutableStateOf(usable.singleOrNull()?.id) }
+    var account by rememberSaveable { mutableStateOf(if (start.draft != null) start.accountId?.takeIf { id -> usable.any { it.id == id } } else usable.singleOrNull()?.id) }
     var person by rememberSaveable { mutableStateOf(start.person?.name.orEmpty()) }
     val names = rememberSaveable(saver = NameList) { mutableStateListOf() }
     val values = rememberSaveable(saver = NameList) { mutableStateListOf() }
@@ -141,6 +141,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                             supportingText = if (tried && person.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
                         PersonChips(people.filter { when (kind) { MoreKind.GOT_BACK -> it.owesMe > 0; MoreKind.PAID_BACK -> it.iOwe > 0; else -> true } }, listOf(person.trim())) { person = it }
                     } else Text(start.person.name, style = MaterialTheme.typography.titleMedium)
+                    if (start.person == null && person.isBlank() && (kind == MoreKind.GOT_BACK && people.none { it.owesMe > 0 } || kind == MoreKind.PAID_BACK && people.none { it.iOwe > 0 })) Text(stringResource(if (kind == MoreKind.GOT_BACK) R.string.nobody_owes else R.string.you_owe_nobody))
                     if (owed != null && person.isNotBlank()) {
                         val text = stringResource(if (kind == MoreKind.GOT_BACK) R.string.owes_you else R.string.you_owe, money(owed))
                         Text(text, color = if (minor != null && minor > owed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,7 +183,8 @@ private fun RefundChoice(vm: LedgerViewModel, unlinked: Boolean, onUnlinked: (Bo
     val recent by remember { vm.refundable() }.collectAsStateWithLifecycle(emptyList())
     var pickedId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pickedId) { pickedId?.let { id -> vm.refundTarget(id)?.let(onPick) } }
-    if (!unlinked) Picker(stringResource(R.string.refund_for), recent, null, { "${it.title.ifBlank { it.categoryName.orEmpty() }} · ${money(it.amountMinor)} · ${shortDate(it.epochDay)}" }, false) { pickedId = it.id }
+    if (recent.isEmpty()) Text(stringResource(R.string.no_refundable))
+    else if (!unlinked) Picker(stringResource(R.string.refund_for), recent, null, { "${it.title.ifBlank { meaningful(it) ?: plainName(it) }} · ${money(it.amountMinor)} · ${shortDate(it.epochDay)}" }, false) { pickedId = it.id }
     Row(Modifier.fillMaxWidth().clickableRow { onUnlinked(!unlinked) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(unlinked, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.refund_unlinked)) }
 }

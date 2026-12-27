@@ -93,11 +93,12 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
             if (file != null) Column(Modifier.verticalScroll(rememberScrollState())) { StatementForm(data, file, overview?.accounts?.filter { !it.archived }.orEmpty(), busy) }
             else when (step) {
                 0 -> Welcome({ prefs.setSetupStep(1) }) { passphrase = true }
-                1 -> Accounts(vm, { csv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }) { prefs.setSetupStep(2) }
-                else -> CaptureStep(capture, overview?.accounts?.filter { !it.archived }?.map { it.name }.orEmpty(), done)
+                1 -> Accounts(vm, { csv.launch(StatementTypes) }) { prefs.setSetupStep(2) }
+                else -> CaptureStep(capture, overview?.accounts?.filter { !it.archived }?.map { it.name }, done)
             }
         }
     }
+    PdfDialogs(data)
     if (passphrase) PassphraseDialog(false, { passphrase = false }) { data.passphrase = it; passphrase = false; open.launch(arrayOf("*/*")) }
     restore?.let { c -> RestoreDialog(c, busy, { data.pendingRestore.value = null }) { data.confirmRestore() } }
 }
@@ -210,11 +211,15 @@ private fun PlaceTile(name: String, kind: AccountKind?, on: Boolean, modifier: M
 }
 
 @Composable
-private fun ColumnScope.CaptureStep(capture: CaptureSettings, accounts: List<String>, done: () -> Unit) {
+private fun ColumnScope.CaptureStep(capture: CaptureSettings, accounts: List<String>?, done: () -> Unit) {
+    // Without the accounts it would look as if none of the banks had an app.
+    if (accounts == null) return Box(Modifier.weight(1f)) { Loading() }
+    if (BuildConfig.CAPTURE) return CaptureSetup(capture, accounts, { CaptureDemo() }, done)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Text(stringResource(R.string.auto_capture), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.no_capture_title), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        listOf(Icons.Outlined.ContentPaste to R.string.no_capture_paste, Icons.Outlined.Share to R.string.no_capture_share, Icons.Outlined.Add to R.string.no_capture_hand).forEach { (icon, text) ->
+            Row(Modifier.padding(horizontal = 20.dp).heightIn(min = 56.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Text(stringResource(text), style = MaterialTheme.typography.bodyLarge) } }
         CaptureDemo()
-        if (BuildConfig.CAPTURE) CaptureSection(capture, accounts) else Text(stringResource(R.string.auto_capture_share), Modifier.padding(horizontal = 20.dp))
         Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant); Text(stringResource(R.string.auto_capture_promise), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }

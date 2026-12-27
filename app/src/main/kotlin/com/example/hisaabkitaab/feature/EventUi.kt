@@ -102,7 +102,7 @@ private fun EventPicker(vm: LedgerViewModel, e: EventTotal, back: () -> Unit) {
                 Row(Modifier.fillMaxWidth().clickableRow { vm.setEvent(r.logicalEventId, if (on) null else e.id) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(on, null); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(r.title.ifBlank { r.categoryName.orEmpty() })
+                        Text(r.title.ifBlank { meaningful(r) ?: plainName(r) })
                         Text(listOfNotNull(shortDate(r.epochDay), r.categoryName, events.find { it.id == current && !on }?.name).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular))

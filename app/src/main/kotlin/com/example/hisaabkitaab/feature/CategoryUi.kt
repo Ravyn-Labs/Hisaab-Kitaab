@@ -33,7 +33,7 @@ fun CategorySheet(vm: LedgerViewModel, all: List<CategoryEntity>, direction: Cat
     val typed = search.trim()
     val shown = list.filter { it.name.contains(typed, true) }.sortedByDescending { recent[it.id] ?: 0 }
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.imePadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.staysInside().imePadding().padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.choose_category), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(search, { search = it.take(60) }, Modifier.fillMaxWidth().padding(vertical = 10.dp), label = { Text(stringResource(R.string.search_categories)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true)
             LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(bottom = 24.dp)) {

@@ -50,9 +50,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        if (savedInstanceState == null) handle(intent)
         val app = application as HisaabApp
+        // Before anything is drawn, so the first frame and the bars already have the chosen theme and not the phone's.
+        val startDark = when (app.ui.theme.value) { ThemeMode.SYSTEM -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (startDark) 0xFF130C0D.toInt() else 0xFFF8F2F2.toInt()))
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { startDark })
+        if (savedInstanceState == null) handle(intent)
         val prefs = getSharedPreferences("ui", MODE_PRIVATE) // Non-sensitive flags only.
         setContent {
             val theme by app.ui.theme.collectAsState()
@@ -79,7 +82,7 @@ class MainActivity : FragmentActivity() {
                     null -> Surface(Modifier.fillMaxSize()) { Loading() }
                     is OpenResult.Ready -> if (locked) LockScreen { app.lock.prompt(this@MainActivity) } else AppShell(
                         viewModel(factory = viewModelFactory { initializer { LedgerViewModel(r.services, app.ui) { DueReminders.sync(app, r.services.db) } } }),
-                        viewModel(factory = viewModelFactory { initializer { DataViewModel(r.services, contentResolver) { app.ui.backedUp() } } }),
+                        viewModel(factory = viewModelFactory { initializer { DataViewModel(r.services, contentResolver, com.example.hisaabkitaab.platform.pdf.PdfText(app)) { app.ui.backedUp() } } }),
                         app.lock, app.capture, external, app.ui, onboarded, { prefs.edit { putBoolean("onboarded", true) }; onboarded = true },
                     ) {
                         lifecycleScope.launch {

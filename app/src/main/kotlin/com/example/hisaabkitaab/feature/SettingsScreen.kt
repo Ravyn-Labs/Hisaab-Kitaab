@@ -5,7 +5,10 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.hisaabkitaab.core.ui.LocalAccents
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -92,40 +95,48 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
                     if (r.added > 0 || r.adjusted) TextButton({ vm.undoImport(r.batchId) }, enabled = !busy) { Text(stringResource(R.string.import_undo)) }
                 } }
             }
+            @Composable fun group(title: Int) = Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(title)) }
+            val theme by prefs.theme.collectAsStateWithLifecycle(); val startDay by prefs.startDay.collectAsStateWithLifecycle()
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
-                val theme by prefs.theme.collectAsStateWithLifecycle()
-                val startDay by prefs.startDay.collectAsStateWithLifecycle()
                 SectionTitle(stringResource(R.string.preferences))
-                Picker(stringResource(R.string.appearance), ThemeMode.entries, theme, { stringResource(when (it) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark }) }, false) { prefs.setTheme(it) }
+                Picker(stringResource(R.string.appearance), listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM), theme, { stringResource(when (it) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark }) }, false) { prefs.setTheme(it) }
                 Picker(stringResource(R.string.month_starts), (1..28).toList(), startDay, { it.toString() }, false) { prefs.setStartDay(it) }
             }
+            group(R.string.accounts_and_categories)
+            SettingRow(R.string.categories, null, icon = Icons.Outlined.Category, onClick = onCategories)
+            SettingRow(R.string.regular, null, icon = Icons.Outlined.EventRepeat, onClick = onRegular)
+            SettingRow(R.string.rules, null, icon = Icons.Outlined.AutoFixHigh, onClick = onRules)
+            if (com.example.hisaabkitaab.BuildConfig.CAPTURE) { group(R.string.capture_section); CaptureSection(capture, accounts.filter { !it.archived }.map { it.name }) }
+            group(R.string.privacy)
             val hidden by prefs.hideAmounts.collectAsStateWithLifecycle()
             SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }, icon = Icons.Outlined.VisibilityOff) { prefs.setHideAmounts(!hidden) }
             val widget by prefs.widgetAmounts.collectAsStateWithLifecycle()
             SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
-            SettingRow(R.string.categories, null, icon = Icons.Outlined.Category, onClick = onCategories)
-            SettingRow(R.string.regular, null, icon = Icons.Outlined.EventRepeat, onClick = onRegular)
-            SettingRow(R.string.rules, null, icon = Icons.Outlined.AutoFixHigh, onClick = onRules)
-            Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.privacy)) }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
                 { Switch(locked, null, enabled = canLock) }, Icons.Outlined.Fingerprint) { lock.setEnabled(activity, !locked) }
-            if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
-                Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.capture_section)) }
-                CaptureSection(capture, accounts.filter { !it.archived }.map { it.name })
-            }
-            Box(Modifier.padding(horizontal = 16.dp)) { SectionTitle(stringResource(R.string.your_data)) }
-            SettingRow(R.string.import_csv, R.string.import_help, !busy, icon = Icons.Outlined.UploadFile) { openCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
+            group(R.string.your_data)
+            SettingRow(R.string.import_csv, R.string.import_help, !busy, icon = Icons.Outlined.UploadFile) { openCsv.launch(StatementTypes) }
             SettingRow(R.string.export_csv, R.string.export_help, !busy, icon = Icons.Outlined.FileDownload) { protect { export.launch("hisaab-kitaab-${LocalDate.now()}.csv") } }
-            SettingRow(R.string.backup, R.string.backup_help, !busy, icon = Icons.Outlined.EnhancedEncryption) { protect { passphraseFor = true } }
             val every by prefs.backupEvery.collectAsStateWithLifecycle(); val lastBackup by prefs.lastBackup.collectAsStateWithLifecycle()
+            SettingRow(R.string.backup, R.string.backup_help, !busy, icon = Icons.Outlined.EnhancedEncryption) { protect { passphraseFor = true } }
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.last_backup, shortDate(Instant.ofEpochMilli(lastBackup).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.bodyMedium)
                 Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
             SettingRow(R.string.restore, null, !busy, icon = Icons.Outlined.SettingsBackupRestore) { protect { passphraseFor = false } }
-            SettingRow(R.string.delete_all, null, !busy, icon = Icons.Outlined.DeleteOutline) { protect { deleting = true } }
+            group(R.string.help)
+            var about by rememberSaveable { mutableStateOf(false) }
+            SettingRow(R.string.about_app, null, icon = Icons.Outlined.Info) { about = true }
+            if (about) AlertDialog({ about = false }, { TextButton({ about = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.app_name)) },
+                icon = { Box(Modifier.size(64.dp).background(LocalAccents.current.sign, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), androidx.compose.ui.Alignment.Center) { androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(96.dp)) } },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.version, com.example.hisaabkitaab.BuildConfig.VERSION_NAME)); Text(stringResource(R.string.about_privacy)); Text(stringResource(if (com.example.hisaabkitaab.BuildConfig.CAPTURE) R.string.build_with_capture else R.string.build_without_capture)); Text(stringResource(R.string.received_about)) } })
+            // Apart from the rest, and the only thing here that cannot be taken back.
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = LocalAccents.current.rule)
+            Row(Modifier.fillMaxWidth().then(if (busy) Modifier else Modifier.clickableRow { protect { deleting = true } }).heightIn(min = 56.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), androidx.compose.ui.Alignment.CenterVertically) {
+                Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error); Text(stringResource(R.string.delete_all), color = MaterialTheme.colorScheme.error) }
         }
     }
+    PdfDialogs(vm)
     passphraseFor?.let { create ->
         PassphraseDialog(create, { passphraseFor = null }) {
             vm.passphrase = it; passphraseFor = null

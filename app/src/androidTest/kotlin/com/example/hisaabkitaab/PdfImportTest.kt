@@ -1,0 +1,78 @@
+package com.example.hisaabkitaab
+
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.hisaabkitaab.app.LedgerServices
+import com.example.hisaabkitaab.data.importexport.*
+import com.example.hisaabkitaab.data.local.*
+import com.example.hisaabkitaab.data.repository.*
+import com.example.hisaabkitaab.domain.ledger.*
+import com.example.hisaabkitaab.feature.DataViewModel
+import com.example.hisaabkitaab.platform.pdf.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.runner.RunWith
+import java.io.*
+import java.time.LocalDate
+
+/** Real PDF files, drawn here with invented figures, through the reader in its own process and into the encrypted records. */
+@RunWith(AndroidJUnit4::class)
+class PdfImportTest {
+    private val inst = InstrumentationRegistry.getInstrumentation(); private val context: Context = inst.targetContext
+    private val name = "test-pdf.db"; private lateinit var db: AppDatabase; private lateinit var services: LedgerServices; private lateinit var vm: DataViewModel
+    private val csv = "Date,Description,Debit,Credit,Balance\n,Opening balance,,,1000.00\n2026-10-02,Campus Cafe,125.50,,874.50\n2026-10-03,Project payment,,750.00,1624.50\n2026-10-04,Bus fare,50.00,,1574.50\n2026-10-04,Bus fare,50.00,,1524.50\n2026-10-05,Book return,,25.50,1550.00\n,Closing balance,,,1550.00"
+    @Before fun setUp() = runBlocking { assumeTrue(PdfSupport.available); context.deleteDatabase(name); db = AppDatabase.open(context, ByteArray(32) { 3 }, name); services = LedgerServices(db); services.ledger.ensureDefaults(); vm = DataViewModel(services, context.contentResolver, PdfText(context)) }
+    @After fun tearDown() { if (::db.isInitialized) db.close(); context.deleteDatabase(name); context.cacheDir.listFiles()?.filter { it.name.startsWith("t-") }?.forEach { it.delete() } }
+
+    private fun pdf(vararg pages: List<String>, text: Boolean = true): ByteArray { val d = PdfDocument(); val paint = Paint().apply { textSize = 11f }
+        pages.forEachIndexed { n, lines -> val p = d.startPage(PdfDocument.PageInfo.Builder(595, 842, n + 1).create()); var y = 120f
+            if (!text) p.canvas.drawRect(50f, 50f, 300f, 300f, paint) else {
+                p.canvas.drawText("Example Bank", 50f, 60f, paint); p.canvas.drawText("Statement in PKR", 50f, 80f, paint)
+                (listOf("Date,Description,Debit,Credit,Balance") + lines).forEach { l -> l.split(',').forEachIndexed { i, c -> if (c.isNotEmpty()) p.canvas.drawText(c, when (i) { 0 -> 50f; 1 -> 150f; else -> listOf(350f, 440f, 540f)[i - 2] - paint.measureText(c) }, y, paint) }; y += 26f }
+                p.canvas.drawText("Page ${n + 1} of ${pages.size}", 480f, 800f, paint) }
+            d.finishPage(p) }
+        return ByteArrayOutputStream().also { d.writeTo(it); d.close() }.toByteArray() }
+    private fun month(bus: String = "1574.50") = csv.lines().drop(1).let { pdf(it.take(3), it.drop(3).map { l -> l.replace("1574.50", bus) }) }
+    private fun save(b: ByteArray, n: String = "t-${System.nanoTime()}.pdf") = File(context.cacheDir, n).apply { writeBytes(b) }
+    private suspend fun idle() = withTimeout(70_000) { vm.busy.first { !it } }
+    private suspend fun open(b: ByteArray): StatementFile? { vm.statement.value = null; val f = save(b); inst.runOnMainSync { vm.openCsv(Uri.fromFile(f)) }; idle(); return vm.statement.value }
+    private fun plan(f: StatementFile, a: String) = StatementPlanner.plan(f, f.columns, DateStyle.ISO, a, latest = LocalDate.of(2027, 1, 1))
+    private suspend fun account(minor: Long = 100_000) = (services.ledger.createAccount("Bank", AccountKind.BANK, minor, LocalDate.of(2026, 9, 30)) as CommandResult.Success).entryId
+    private suspend fun import(p: StatementPlan, a: String, adjust: Long? = null): Int { val c = vm.checkStatement(p, a.ifEmpty { null }); inst.runOnMainSync { vm.importStatement(p, p.rows.filter { it.stableKey !in c.matched && it.stableKey !in c.imported }, a, "New", adjust) }; idle(); return vm.imported.value?.added ?: -1 }
+    private suspend fun balance() = db.ledger().balances(LocalDate.of(2026, 12, 1).toEpochDay()).first().sumOf { it.balanceMinor }
+    private suspend fun count() = db.data().allEntries().size
+
+    @Test fun P01_twoPagesFivePayments() = runBlocking { val a = account(); val p = plan(open(month())!!, a)
+        assertEquals(5, p.rows.size); assertEquals(100_000L, p.opening); assertEquals(155_000L, p.closing); assertEquals(77_550L, p.rows.sumOf { maxOf(0, it.signedMinor) }); assertEquals(22_550L, p.rows.sumOf { maxOf(0, -it.signedMinor) }); assertTrue(p.verified)
+        assertEquals(5, import(p, a)); assertEquals(155_000L, balance()); assertEquals(1, db.manage().latest().first().size) }
+    @Test fun P02_P03_csvAndPdfAreTheSameStatementInEitherOrder() = runBlocking {
+        for (order in listOf(listOf(csv.toByteArray(), month()), listOf(month(), csv.toByteArray()))) { val a = account(); val before = balance()
+            assertEquals(5, import(plan(open(order[0])!!, a), a)); assertEquals(0, import(plan(open(order[1])!!, a), a)); assertEquals(0, import(plan(open(order[1])!!, a), a)); assertEquals(before + 55_000, balance()); services.ledger.setArchived(a, true); db.manage().renameAccount(a, "Old") } }
+    @Test fun P03_oneFareInTheRecordsStandsForOneOfTheTwo() = runBlocking { val a = account(); services.ledger.post(EntryCommand.Expense(services.ledger.account(a)!!, 5_000, "transport"), EntryDetails(LocalDate.of(2026, 10, 4), "Bus"), "hand"); assertEquals(4, import(plan(open(month())!!, a), a)); assertEquals(155_000L, balance()) }
+    @Test fun P04_onePaisaIsShownAndVouchesForNothing() = runBlocking { val a = account(); val f = open(month("1574.51"))!!; val p = plan(f, a)
+        assertEquals(false, p.checked); val n = p.problems.single().first; assertEquals(157_451L to 157_450L, p.gaps[n]); assertEquals(RowPlace(2, 1), f.place(n))
+        assertEquals(5, import(p, a)); assertEquals(0, db.manage().latest().first().size); assertEquals(155_000L, balance()); assertTrue(db.data().allEntries().none { it.type == EntryType.ADJUSTMENT }) }
+    @Test fun P05_filesThatCannotBeReadChangeNothing() = runBlocking { account(); val before = count(); val good = month()
+        suspend fun says(b: ByteArray): Int? { vm.message.value = null; assertNull(open(b)); return vm.message.value?.text }
+        assertEquals(R.string.pdf_no_text, says(pdf(emptyList(), text = false))); assertEquals(R.string.pdf_bad, says("%PDF-1.7 nothing".toByteArray())); assertEquals(R.string.pdf_bad, says(good.copyOf(good.size / 3)))
+        assertEquals(R.string.err_not_csv, says(byteArrayOf(0x50, 0x4B, 3, 4, 0, 0, 0, 0, 0))); assertEquals(R.string.pdf_large, says("%PDF-1.7".toByteArray() + ByteArray(21_000_000)))
+        assertEquals(before, count()); assertEquals(0, context.cacheDir.listFiles().orEmpty().count { !it.name.startsWith("t-") && it.name.contains("pdf", true) }) }
+    @Test fun P05_aStopEndsTheReadAndLeavesNothing() = runBlocking { val f = save(month()); inst.runOnMainSync { vm.openCsv(Uri.fromFile(f)); vm.reading.value = true; vm.stopReading() }; idle(); delay(300); assertNull(vm.statement.value); assertFalse(vm.reading.value); assertNotNull(open(month())) }
+    @Test fun P05_aReadThatTakesTooLongIsStopped() = runBlocking { assertEquals(PdfRead.TooSlow, PdfText(context).read(month().inputStream(), null, 1)); assertTrue(PdfText(context).read(month().inputStream(), null) is PdfRead.Words) }
+    @Test fun P06_twoTapsImportOnceAndItCanBeUndoneAndDoneAgain() = runBlocking { val a = account(); val p = plan(open(month())!!, a)
+        inst.runOnMainSync { vm.importStatement(p, p.rows, a, "", null); vm.importStatement(p, p.rows, a, "", null) }; idle(); assertEquals(155_000L, balance()); assertEquals(5, db.ledger().activity("", 50).first().count { it.type != EntryType.OPENING })
+        inst.runOnMainSync { vm.undoImport(vm.imported.value!!.batchId) }; idle(); assertEquals(100_000L, balance()); assertEquals(5, import(plan(open(month())!!, a), a)); assertEquals(155_000L, balance()) }
+    @Test fun aNewAccountThatCannotBeFilledIsNotLeftBehind() = runBlocking { val p = plan(open(month())!!, ""); val wrong = p.rows.map { it.copy(signedMinor = Long.MAX_VALUE / 2) }
+        inst.runOnMainSync { vm.importStatement(p, wrong, "", "Stray", null) }; idle(); assertEquals(0, db.ledger().balances().first().size); assertEquals(5, import(p, "", 100_000)); assertEquals(155_000L, balance()) }
+    /** The kit's own files, when they were put on the emulator for a run by hand. */
+    @Test fun suppliedFiles() = runBlocking { val dir = File("/data/local/tmp/kit"); assumeTrue(File(dir, "ledger.pdf").canRead()); val a = account()
+        val p = plan(open(File(dir, "ledger.pdf").readBytes())!!, a); assertEquals(listOf(-12_550L, 75_000L, -5_000L, -5_000L, 2_550L), p.rows.map { it.signedMinor }); assertTrue(p.verified); assertEquals(plan(open(File(dir, "ledger.csv").readBytes())!!, a).rows.map { it.stableKey }, p.rows.map { it.stableKey })
+        val f = open(File(dir, "mismatch.pdf").readBytes())!!; val m = plan(f, a); assertFalse(m.verified); assertEquals(157_451L to 157_450L, m.gaps.values.single()); assertEquals(RowPlace(2, 1), f.place(m.problems.single().first)) }
+}

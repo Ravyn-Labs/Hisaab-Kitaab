@@ -17,6 +17,9 @@ import com.example.hisaabkitaab.data.local.RuleField
 import com.example.hisaabkitaab.data.local.RuleInput
 import com.example.hisaabkitaab.data.repository.*
 import com.example.hisaabkitaab.domain.ledger.EntryCommand
+import androidx.room.withTransaction
+import com.example.hisaabkitaab.platform.pdf.PdfRead
+import com.example.hisaabkitaab.platform.pdf.PdfText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +36,7 @@ data class CsvFile(val header: List<String>, val rows: List<List<String>>, val m
 data class ImportDone(val batchId: String, val added: Int, val present: Int, val invalid: Int, val adjusted: Boolean = false)
 
 /** File operations. Work runs in viewModelScope so it survives rotation. */
-class DataViewModel(private val services: LedgerServices, private val resolver: ContentResolver, private val onBackedUp: () -> Unit = {}) : ViewModel() {
+class DataViewModel(private val services: LedgerServices, private val resolver: ContentResolver, private val pdf: PdfText? = null, private val onBackedUp: () -> Unit = {}) : ViewModel() {
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<Message?>(null)
     val csv = MutableStateFlow<CsvFile?>(null)
@@ -42,10 +45,15 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     /** Held only between the passphrase dialog and the file picker result, then cleared. */
     var passphrase: CharArray? = null
 
+    private var job: kotlinx.coroutines.Job? = null
+    /** A PDF is being read, which can take a while and can be stopped. */
+    val reading = MutableStateFlow(false)
+    fun stopReading() { if (reading.value) job?.cancel() }
+
     private fun work(block: suspend () -> Message?) {
         if (busy.value) return
         busy.value = true
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             message.value = try { withContext(Dispatchers.IO) { block() } }
                 catch (e: CancellationException) { throw e }
                 catch (e: BackupException) { Message(if (e.reason == BackupException.Reason.WRONG_PASSPHRASE_OR_DAMAGED) R.string.err_backup_wrong else R.string.err_backup_type) }
@@ -54,7 +62,7 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
                 catch (e: IOException) { Message(R.string.err_file) }
                 catch (e: SecurityException) { Message(R.string.err_file) }
                 catch (e: android.database.SQLException) { Message(R.string.err_save) }
-                finally { busy.value = false }
+                finally { busy.value = false; reading.value = false }
         }
     }
 
@@ -100,12 +108,14 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     val statement = MutableStateFlow<StatementFile?>(null)
     private var listFile: CsvFile? = null
     /** The same file, read as a plain list of expenses or income. */
-    fun asList() { csv.value = listFile; statement.value = null }
+    fun asList() { csv.value = listFile ?: return; statement.value = null }
+    val hasList get() = listFile != null
 
     fun openCsv(uri: Uri) = work {
         val bytes = (resolver.openInputStream(uri) ?: throw IOException()).buffered()
-        // A PDF or a spreadsheet would be read as nonsense, so it is named instead.
+        // What a file is called or said to be proves nothing, so its first bytes decide. A spreadsheet would be read as nonsense and is named instead.
         bytes.mark(8); val start = ByteArray(4).also { bytes.read(it) }; bytes.reset()
+        if (pdf != null && String(start, Charsets.ISO_8859_1) == "%PDF") return@work bytes.use { readPdf(uri, it, null) }
         if (String(start, Charsets.ISO_8859_1).let { it == "%PDF" || it.startsWith("PK") || it.startsWith("\u00D0\u00CF") }) return@work Message(R.string.err_not_csv)
         val all = bytes.reader().use { Csv.read(it) }
         val found = StatementPlanner.detect(all)
@@ -113,6 +123,20 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
         else if (found != null) { imported.value = null; listFile = CsvFile(all.first(), all.drop(1), ImportPlanner.suggest(all.first())); statement.value = found; null }
         else { imported.value = null; csv.value = CsvFile(all.first(), all.drop(1), ImportPlanner.suggest(all.first())); null }
     }
+
+    /** A PDF that needs a password. [again] after one that did not open it. */
+    data class LockedPdf(val uri: Uri, val again: Boolean)
+    val locked = MutableStateFlow<LockedPdf?>(null)
+    fun unlock(password: String) = locked.value?.let { l -> locked.value = null; work { (resolver.openInputStream(l.uri) ?: throw IOException()).use { readPdf(l.uri, it, password) } } }
+
+    private suspend fun readPdf(uri: Uri, input: java.io.InputStream, password: String?): Message? { reading.value = true
+        return try { when (val r = pdf!!.read(input, password)) {
+            is PdfRead.Words -> when (val t = PdfTable.build(r.list)) {
+                is PdfTableResult.Found -> { imported.value = null; listFile = null; statement.value = t.file; null }
+                PdfTableResult.NoText -> Message(R.string.pdf_no_text); PdfTableResult.NoTable -> Message(R.string.pdf_no_table); PdfTableResult.ForeignCurrency -> Message(R.string.pdf_currency); PdfTableResult.SeveralAccounts -> Message(R.string.pdf_accounts) }
+            PdfRead.Locked -> { locked.value = LockedPdf(uri, password != null); null }
+            PdfRead.Damaged -> Message(R.string.pdf_bad); PdfRead.TooLarge -> Message(R.string.pdf_large); PdfRead.TooSlow -> Message(R.string.pdf_slow); PdfRead.Unsupported -> Message(R.string.pdf_old_android)
+        } } finally { reading.value = false } }
 
     val rules = services.db.rules().rules().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Rules only fill rows whose own category is blank. */
@@ -150,23 +174,29 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
         StatementCheck(StatementPlanner.alreadyThere(p.rows.filter { it.stableKey !in before }, known), before, services.db.manage().balanceAsOf(account, last))
     }
 
-    /** Adds the new rows, then makes the closing balance true with one adjustment before the first of them. Undo takes back all of it. */
+    /**
+     * Adds the new rows, then makes the closing balance true with one adjustment before the first of them, if the user asked for that. Undo takes
+     * back all of it. A new account and everything in it are saved together or not at all.
+     */
     fun importStatement(p: StatementPlan, rows: List<StatementRow>, account: String, name: String, adjust: Long?) = work {
-        val id = account.ifEmpty { (services.ledger.createAccount(name, com.example.hisaabkitaab.domain.ledger.AccountKind.BANK, 0, p.rows.minOf { it.date }) as? CommandResult.Success)?.entryId ?: return@work Message(R.string.import_failed) }
-        val own = services.ledger.account(id) ?: return@work Message(R.string.import_failed)
         val rules = services.db.rules().all(); val known = services.db.ledger().categories().first()
         val first = p.rows.minOf { it.date }; val last = p.rows.maxOf { it.date }
-        val entries = rows.map { r ->
-            val income = r.signedMinor > 0; val amount = Math.abs(r.signedMinor)
-            val category = RuleEngine.suggest(rules, RuleInput(r.title, income, amount))[RuleField.CATEGORY]?.takeIf { c -> known.any { it.id == c && (it.direction == CategoryDirection.INCOME) == income } } ?: if (income) "income.other" else "other"
-            ImportEntry(r.stableKey, if (income) EntryCommand.Income(own, amount, category) else EntryCommand.Expense(own, amount, category), EntryDetails(r.date, r.title))
-        } + listOfNotNull(adjust?.let { ImportEntry("balance:$id:$first:$last:${p.closing}", EntryCommand.Adjustment(own, it, "Statement balance"), EntryDetails(first.minusDays(1), notes = "Statement balance")) })
-        when (val o = services.ledger.import(entries, emptyList(), UUID.randomUUID().toString())) {
-            is ImportOutcome.Done -> { p.closing?.let { services.ledger.reconcile(own, last, it, null, "statement:" + UUID.randomUUID()) }
-                statement.value = null; imported.value = ImportDone(o.batchId, o.added - (if (adjust != null) 1 else 0).coerceAtMost(o.added), p.rows.size - rows.size, p.problems.count { it.second != StatementProblem.BALANCE }, adjust != null); null }
-            is ImportOutcome.Failed -> Message(R.string.import_failed)
-        }
+        val done = try { services.db.withTransaction {
+            val id = account.ifEmpty { (services.ledger.createAccount(name, com.example.hisaabkitaab.domain.ledger.AccountKind.BANK, 0, first) as? CommandResult.Success)?.entryId ?: throw Refused() }
+            val own = services.ledger.account(id) ?: throw Refused()
+            val entries = rows.map { r ->
+                val income = r.signedMinor > 0; val amount = Math.abs(r.signedMinor)
+                val category = RuleEngine.suggest(rules, RuleInput(r.title, income, amount))[RuleField.CATEGORY]?.takeIf { c -> known.any { it.id == c && (it.direction == CategoryDirection.INCOME) == income } } ?: if (income) "income.other" else "other"
+                ImportEntry(r.stableKey, if (income) EntryCommand.Income(own, amount, category) else EntryCommand.Expense(own, amount, category), EntryDetails(r.date, r.title))
+            } + listOfNotNull(adjust?.let { ImportEntry("balance:$id:$first:$last:${p.closing}", EntryCommand.Adjustment(own, it, "Statement balance"), EntryDetails(first.minusDays(1), notes = "Statement balance")) })
+            val o = services.ledger.import(entries, emptyList(), UUID.randomUUID().toString()) as? ImportOutcome.Done ?: throw Refused()
+            // Only a statement that adds up can vouch for the account, and only when the records then say the same.
+            if (p.verified) p.closing?.let { services.ledger.reconcile(own, last, it, null, "statement:" + UUID.randomUUID()) }
+            o
+        } } catch (_: Refused) { return@work Message(R.string.import_failed) }
+        statement.value = null; imported.value = ImportDone(done.batchId, done.added - (if (adjust != null) 1 else 0).coerceAtMost(done.added), p.rows.size - rows.size, p.problems.count { it.second != StatementProblem.BALANCE }, adjust != null); null
     }
+    private class Refused : Exception(null, null, false, false)
 
     fun undoImport(id: String) = work { val n = services.ledger.undoImport(id); imported.value = null; Message(R.string.msg_undone, n) }
 }

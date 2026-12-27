@@ -128,7 +128,8 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val drafts: StateFlow<List<CaptureDraftEntity>?> = services.capture.pending.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    fun ignoreDraft(id: String) = viewModelScope.launch { services.capture.ignore(id) }
+    fun ignoreDraft(id: String, done: (Boolean) -> Unit = {}) = viewModelScope.launch { done(services.capture.ignore(id)) }
+    fun unignoreDraft(id: String) = viewModelScope.launch { services.capture.unignore(id) }
     fun readAlert(text: String, done: (CaptureResult) -> Unit) = viewModelScope.launch {
         done(services.capture.ingest("paste", "", com.example.hisaabkitaab.domain.capture.SharedText.read(text, null).orEmpty(), System.currentTimeMillis(), Channel.SHARED))
     }

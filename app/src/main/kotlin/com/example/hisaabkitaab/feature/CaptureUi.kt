@@ -1,0 +1,231 @@
+package com.example.hisaabkitaab.feature
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.util.LruCache
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.core.ui.LocalAccents
+import com.example.hisaabkitaab.domain.capture.BankSender
+import com.example.hisaabkitaab.domain.capture.BankSenders
+import com.example.hisaabkitaab.domain.capture.Proof
+import com.example.hisaabkitaab.domain.capture.SmsSender
+import com.example.hisaabkitaab.domain.ledger.AccountKind
+import com.example.hisaabkitaab.platform.notifications.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Icons and names of apps on this phone, asked from Android once and kept only in memory. */
+object AppFaces {
+    private val icons = LruCache<String, ImageBitmap>(16)
+    fun icon(context: Context, name: String): ImageBitmap? = icons.get(name) ?: try { context.packageManager.getApplicationIcon(name).toBitmap(96, 96).asImageBitmap().also { icons.put(name, it) } } catch (_: PackageManager.NameNotFoundException) { null } catch (_: RuntimeException) { null }
+    fun label(context: Context, name: String): String? = try { context.packageManager.run { getApplicationLabel(getApplicationInfo(name, 0)).toString() } } catch (_: PackageManager.NameNotFoundException) { null }
+}
+
+/** The app's own icon when it is on this phone, else the bank's initials, else a plain sign. */
+@Composable
+fun SourceIcon(bank: BankSender?, app: String?) { val context = LocalContext.current
+    val name = app ?: bank?.packages?.singleOrNull()
+    val icon by produceState(null as ImageBitmap?, name) { value = name?.let { withContext(Dispatchers.IO) { AppFaces.icon(context, it) } } }
+    val shown = icon
+    if (shown != null) Image(shown, null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+    else if (bank != null) InstitutionIcon(bank.name, AccountKind.BANK)
+    else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(LocalAccents.current.tile), Alignment.Center) { Icon(Icons.Outlined.Sms, null, Modifier.size(20.dp)) }
+}
+
+/** Opens a system screen. False where the phone has none. */
+private fun Context.go(vararg intents: Intent): Boolean = intents.any { try { startActivity(it); true } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false } }
+private fun Context.openAccess() = go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+private fun Context.openAppSettings() = go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)), Intent(Settings.ACTION_SETTINGS))
+private val onXiaomi = listOf(Build.MANUFACTURER, Build.BRAND).any { it.lowercase() in setOf("xiaomi", "redmi", "poco") }
+
+/** Everything the two places that show capture need: what is installed, what is ticked, and how it is going. */
+@Stable
+class CaptureView(val apps: List<SourceApp>?, val banks: List<BankSender>, val sources: Sources, val status: CaptureStatus)
+
+@Composable
+private fun captureView(settings: CaptureSettings, accounts: List<String>): CaptureView {
+    val enabled by settings.enabled.collectAsStateWithLifecycle(); val packages by settings.packages.collectAsStateWithLifecycle(); val senders by settings.senders.collectAsStateWithLifecycle(); val declined by settings.declined.collectAsStateWithLifecycle()
+    val link by CaptureLink.state.collectAsStateWithLifecycle(); val context = LocalContext.current
+    var access by remember { mutableStateOf(settings.hasAccess()) }; var visit by remember { mutableIntStateOf(0) }
+    // Coming back from Android's settings, or from installing an app, may have changed both.
+    LifecycleResumeEffect(Unit) { access = settings.hasAccess(); visit++; CaptureLink.reconnect(context); onPauseOrDispose { } }
+    val apps by produceState<List<SourceApp>?>(null, visit) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
+    val banks = remember(accounts) { BankSenders.among(accounts) }
+    val sources = remember(apps, banks, packages, senders, declined, enabled) { settings.sources(banks, apps.orEmpty().map { it.packageName }.toSet()) }
+    return CaptureView(apps, banks, sources, CaptureLink.status(enabled, access, sources.any, link))
+}
+
+/** Tick boxes for the apps of the user's own banks, any other app, and the SMS senders. The same in first launch and in Settings. */
+@Composable
+private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
+    var choosing by rememberSaveable { mutableStateOf(false) }; var senders by rememberSaveable { mutableStateOf(false) }
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant; val installed = v.apps?.associateBy { it.packageName }.orEmpty()
+    @Composable fun tick(bank: BankSender?, app: String?, name: String, note: String?, on: Boolean, enabled: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().toggleable(on, enabled, Role.Checkbox) { set(it) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        SourceIcon(bank, app)
+        Column(Modifier.weight(1f)) { Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (enabled) MaterialTheme.colorScheme.onSurface else soft); if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = soft) }
+        if (enabled) Checkbox(on, null, colors = CheckboxDefaults.colors(LocalAccents.current.income, checkmarkColor = LocalAccents.current.onIncome))
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(vertical = 8.dp)) {
+        Text(stringResource(R.string.capture_apps), Modifier.padding(horizontal = 16.dp, vertical = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        val own = v.banks.flatMap { b -> b.packages.map { b to it } }
+        if (v.apps == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+        else {
+            own.forEach { (b, p) -> val here = p in installed; val on = p in v.sources.apps
+                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in settings.declined.value) stringResource(R.string.app_new) else null, on && here, here) { settings.setPackage(p, it) } }
+            // Anything else the user chose by hand.
+            (v.sources.apps - own.map { it.second }.toSet()).sortedBy { installed[it]?.label ?: it }.forEach { p -> tick(null, p, installed[p]?.label ?: p, if (p !in installed) stringResource(R.string.app_not_here) else null, true, true) { settings.setPackage(p, it) } }
+            Row(Modifier.fillMaxWidth().clickableRow { choosing = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.Add, null, Modifier.padding(horizontal = 8.dp).size(20.dp), MaterialTheme.colorScheme.primary); Text(stringResource(R.string.more_apps), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = LocalAccents.current.rule)
+        Row(Modifier.fillMaxWidth().clickableRow { senders = true }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(stringResource(R.string.capture_senders), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                val names = v.sources.senders.map { s -> BankSenders.ofSender(s)?.name ?: s }.distinct().sorted()
+                Text(if (names.isEmpty()) stringResource(R.string.senders_none) else names.joinToString(), style = MaterialTheme.typography.bodyMedium, color = soft) }
+            Text(stringResource(R.string.review), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    if (senders) SendersDialog(v.sources.senders, v.banks, settings::setBank, settings::addSender, settings::removeSender) { senders = false }
+    if (choosing) AlertDialog({ choosing = false }, { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
+        Column { Text(stringResource(R.string.capture_unverified), style = MaterialTheme.typography.bodyMedium)
+            LazyColumn(Modifier.heightIn(max = 360.dp)) { items(v.apps.orEmpty(), key = { it.packageName }) { a -> val on = a.packageName in v.sources.apps
+                ListItem({ Text(a.label) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setPackage(a.packageName, it) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
+    })
+}
+
+/** The last thing shown before Android's own question: exactly what will be read and what happens to it. */
+@Composable
+private fun Agreement() = Text(stringResource(R.string.capture_agree), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStatus.OFF -> R.string.capture_off; CaptureStatus.NEEDS_ACCESS -> R.string.capture_no_access; CaptureStatus.NO_SOURCES -> R.string.capture_no_apps
+    CaptureStatus.CONNECTING -> R.string.status_connecting; CaptureStatus.CONNECTED -> R.string.status_connected; CaptureStatus.NEEDS_ATTENTION -> R.string.status_attention })
+
+/** What to do next when it is on but not working yet. Nothing here is needed to use the rest of the app. */
+@Composable
+private fun StatusHelp(v: CaptureView) { val context = LocalContext.current; var xiaomi by rememberSaveable { mutableStateOf(false) }
+    if (v.status == CaptureStatus.NEEDS_ACCESS) SettingRow(R.string.capture_access, R.string.capture_access_help, icon = Icons.Outlined.Key) { context.openAccess() }
+    if (v.status == CaptureStatus.NEEDS_ATTENTION) {
+        SettingRow(R.string.check_again, R.string.status_attention_help, icon = Icons.Outlined.Refresh) { CaptureLink.stop(); CaptureLink.reconnect(context) }
+        SettingRow(R.string.phone_settings, null, icon = Icons.Outlined.PhoneAndroid) { context.openAppSettings() }
+    }
+    if (onXiaomi && v.status != CaptureStatus.OFF) SettingRow(R.string.xiaomi_title, R.string.xiaomi_help, icon = Icons.Outlined.BatteryAlert) { xiaomi = true }
+    if (xiaomi) AlertDialog({ xiaomi = false }, { TextButton({ xiaomi = false; context.openAppSettings() }) { Text(stringResource(R.string.open_settings)) } }, dismissButton = { TextButton({ xiaomi = false }) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.xiaomi_title)) }, text = { Text(stringResource(R.string.xiaomi_body)) })
+}
+
+/** Being reminded is separate from reading alerts, and is asked for by itself. Without it alerts simply wait in Review. */
+@Composable
+private fun Reminders() { val context = LocalContext.current
+    fun allowed() = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    var on by remember { mutableStateOf(allowed()) }; LifecycleResumeEffect(Unit) { on = allowed(); onPauseOrDispose { } }
+    fun settings() = context.go(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName), Intent(Settings.ACTION_SETTINGS))
+    val ask = rememberLauncherForActivityResult(RequestPermission()) { ok -> on = allowed(); if (!ok) settings() }
+    SettingRow(R.string.capture_prompts, if (on) R.string.reminders_on else R.string.reminders_off, icon = Icons.Outlined.MarkChatUnread) {
+        if (!on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else settings() }
+}
+
+/** The part of Settings about capture. */
+@Composable
+fun CaptureSection(settings: CaptureSettings, accounts: List<String>) { val context = LocalContext.current
+    val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
+    var agreeing by rememberSaveable { mutableStateOf(false) }
+    ListItem({ Text(stringResource(R.string.capture)) }, Modifier.clickableRow { if (on) settings.setEnabled(false) else agreeing = !agreeing }, supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+        leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, trailingContent = { Switch(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
+    if (on) { StatusHelp(v); SourcePicker(settings, v); Reminders() }
+    else if (agreeing) Column(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(12.dp)) {
+        SourcePicker(settings, v); Agreement()
+        AgreeButtons(v, { agreeing = false }) { agreeing = false; settings.agree(v.sources); if (!settings.hasAccess()) context.openAccess() }
+    }
+}
+
+@Composable
+private fun AgreeButtons(v: CaptureView, no: () -> Unit, yes: () -> Unit) = Column(Modifier.padding(horizontal = 20.dp)) {
+    Button(yes, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = v.apps != null && v.sources.any) { Text(stringResource(if (v.apps == null || v.sources.any) R.string.to_access else R.string.pick_one)) }
+    TextButton(no, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.not_now)) }
+}
+
+/** The last step of first launch. Everything on it can be skipped. */
+@Composable
+fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, demo: @Composable () -> Unit, done: () -> Unit) { val context = LocalContext.current
+    val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
+    Column(Modifier.weight(1f).verticalScrollable(), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text(stringResource(if (on) R.string.auto_capture else R.string.check_sources), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text(if (on) statusText(v.status) else stringResource(if (v.sources.apps.isNotEmpty()) R.string.sources_found else R.string.sources_none), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (on) StatusHelp(v)
+        SourcePicker(settings, v)
+        if (on) Reminders() else Agreement()
+        demo()
+    }
+    Column(Modifier.padding(vertical = 8.dp)) {
+        if (on) Button(done, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 52.dp)) { Text(stringResource(R.string.finish_setup)) }
+        else AgreeButtons(v, done) { settings.agree(v.sources); if (!settings.hasAccess()) context.openAccess() }
+    }
+}
+
+@Composable private fun Modifier.verticalScrollable() = this.then(Modifier.verticalScroll(rememberScrollState()))
+
+@Composable
+private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (BankSender, Boolean) -> Unit, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders)
+    val submit = { if (add(name)) name = "" }
+    // Closing with a sender still typed would lose it unnoticed, so the button adds it first.
+    AlertDialog({ if (!usable || known) close() }, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
+        dismissButton = { if (usable && !known) TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
+        // One list, so everything can be scrolled to when the keyboard leaves little room.
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known,
+                supportingText = if (known) { { Text(stringResource(R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
+            items(senders.filter { BankSenders.ofSender(it) == null }.sortedBy { it.lowercase() }, key = { "s$it" }) { s ->
+                ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
+            item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }
+            fun banks(title: Int, list: List<BankSender>) { if (list.isEmpty()) return
+                item("t$title") { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall) }
+                items(list, key = { it.name }) { b -> val on = b.senders.any { SmsSender.matches(it, senders) }
+                    val note = when (b.proof) { Proof.ALERTS -> null; Proof.OWN_NUMBER -> stringResource(R.string.sender_own); Proof.LISTED -> stringResource(R.string.sender_listed) }
+                    ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { set(b, it) }, supportingContent = { Text(listOfNotNull(b.senders.joinToString(), note).joinToString("\n")) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+            banks(R.string.sender_yours, yours); banks(R.string.sender_banks, BankSenders.all - yours.toSet())
+        }
+    })
+}
