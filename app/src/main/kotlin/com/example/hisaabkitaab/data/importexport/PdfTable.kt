@@ -94,7 +94,7 @@ object PdfTable {
         while (i < line.words.size) { val w = line.words[i]
             // "Rs. 1,250" and "PKR 50" are one figure.
             val next = line.words.getOrNull(i + 1); val coin = COIN.matches(w.text) && next != null && FIGURE.matches(next.text)
-            val left = w.left; val right = if (coin) next!!.right else w.right; val text = if (coin) w.text + " " + next!!.text else w.text
+            val left = w.left; val right = if (coin) next.right else w.right; val text = if (coin) w.text + " " + next.text else w.text
             val figure = coin || FIGURE.matches(w.text)
             // Figures are set flush right under their heading, sometimes flush left. A long description may run up to them, but not over them.
             val near = if (!figure) null else money.minByOrNull { c -> minOf(abs(right - columns[c].right), abs(left - columns[c].left), abs((left + right) / 2 - (columns[c].left + columns[c].right) / 2)) }

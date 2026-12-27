@@ -98,6 +98,7 @@ private fun captureView(settings: CaptureSettings, accounts: List<String>): Capt
 @Composable
 private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
     var choosing by rememberSaveable { mutableStateOf(false) }; var senders by rememberSaveable { mutableStateOf(false) }
+    val declined by settings.declined.collectAsStateWithLifecycle()
     val soft = MaterialTheme.colorScheme.onSurfaceVariant; val installed = v.apps?.associateBy { it.packageName }.orEmpty()
     @Composable fun tick(bank: BankSender?, app: String?, name: String, note: String?, on: Boolean, enabled: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().toggleable(on, enabled, Role.Checkbox) { set(it) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         SourceIcon(bank, app)
@@ -110,7 +111,7 @@ private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
         if (v.apps == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
         else {
             own.forEach { (b, p) -> val here = p in installed; val on = p in v.sources.apps
-                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in settings.declined.value) stringResource(R.string.app_new) else null, on && here, here) { settings.setPackage(p, it) } }
+                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in declined) stringResource(R.string.app_new) else null, on && here, here) { settings.setPackage(p, it) } }
             // Anything else the user chose by hand.
             (v.sources.apps - own.map { it.second }.toSet()).sortedBy { installed[it]?.label ?: it }.forEach { p -> tick(null, p, installed[p]?.label ?: p, if (p !in installed) stringResource(R.string.app_not_here) else null, true, true) { settings.setPackage(p, it) } }
             Row(Modifier.fillMaxWidth().clickableRow { choosing = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.Add, null, Modifier.padding(horizontal = 8.dp).size(20.dp), MaterialTheme.colorScheme.primary); Text(stringResource(R.string.more_apps), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }

@@ -39,7 +39,7 @@ class CoreJourneyTest {
     }
 
     @Test fun accountsSpendingTransferAndCardRepayment() {
-        tap("Start fresh"); waitText("Where do you keep money?"); tap("Other"); waitText("Name"); field("Name").performTextReplacement("Test Bank"); ui.onNode(hasSetTextAction() and hasContentDescription("Current balance", substring = true)).performTextInput("20000"); ui.onNode(hasSetTextAction() and hasContentDescription("Current balance", substring = true)).performImeAction(); waitText("Rs. 20,000"); tap("Continue"); tap("Get started"); waitText("Combined balance")
+        tap("Start fresh"); waitText("Where do you keep money?"); tap("Other"); waitText("Name"); field("Name").performTextReplacement("Test Bank"); ui.onNode(hasSetTextAction() and hasContentDescription("Current balance", substring = true)).performTextInput("20000"); ui.onNode(hasSetTextAction() and hasContentDescription("Current balance", substring = true)).performImeAction(); waitText("Rs. 20,000"); tap("Continue"); tap("Not now"); waitText("Combined balance")
         tap("Wallets"); tap("Add account"); account("Credit card", "Test Card", ""); waitText("Test Card")
         tap("Add account"); waitText("Current balance"); field("Name").performTextReplacement("Pocket")
         ui.onAllNodes(hasText("Add account") and hasClickAction()).onLast().performScrollTo().press(); waitText("Pocket")

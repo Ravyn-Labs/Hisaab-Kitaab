@@ -171,12 +171,9 @@
     <string name="ignore">Ignore</string>
     <string name="review_inbox">Review inbox</string>
     <string name="review_empty">Nothing to review</string>
-    <string name="debit_detected">Debit detected</string>
-    <string name="credit_detected">Money received</string>
     <string name="movement_detected">Possible transaction</string>
     <string name="amount_unknown">Amount needed</string>
     <string name="fee_noted">Fee %1$s, not included</string>
-    <string name="credit_question">If this is a transfer, refund or repayment, choose that under Review.</string>
     <string name="why_several">More than one amount</string>
     <string name="why_unreadable">Amount unclear</string>
     <string name="why_currency">Foreign currency. Enter the rupee amount.</string>
@@ -196,15 +193,10 @@
     <string name="capture_off">Off</string>
     <string name="capture_no_access">Needs notification access</string>
     <string name="capture_no_apps">No sources selected</string>
-    <string name="capture_on">On</string>
     <string name="capture_access">Allow notification access</string>
     <string name="capture_access_help">Android settings</string>
     <string name="capture_apps">Choose apps</string>
-    <string name="capture_apps_help">Backup for payments with no SMS</string>
     <string name="capture_senders">Bank SMS senders</string>
-    <string name="capture_senders_help">Main source. Only selected senders are read</string>
-    <string name="capture_senders_missing">A number for your bank can be added</string>
-    <string name="capture_reads_from">SMS will be read from:\n%1$s</string>
     <string name="sender_yours">Your banks</string>
     <string name="sender_banks">Banks and wallets</string>
     <string name="sender_own">The bank\'s number. Alerts may come from another.</string>
@@ -212,12 +204,9 @@
     <string name="capture_senders_explain">Enter the sender exactly as shown in your SMS app, such as 8001.\n\nAndroid may hide bank alerts while a one-time code from the same sender is in your notifications.</string>
     <string name="capture_sender">Sender</string>
     <string name="capture_sender_known">This sender is already added.</string>
-    <string name="capture_prompts">Review notifications</string>
-    <string name="capture_prompts_help">Amounts are never shown</string>
+    <string name="capture_prompts">Reminders to review</string>
     <string name="capture_unverified">Bank formats are not verified. Review every detection.</string>
-    <string name="enable_settings">Continue</string>
     <string name="not_now">Not now</string>
-    <string name="capture_disclosure">Android notification access can expose notifications from other apps. Only the apps and SMS senders you select are processed, on this device. Message text is never stored or uploaded. Some alerts may be missed.</string>
     <plurals name="pending_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
     <string name="err_csv_empty">That file has no rows to import.</string>
     <string name="hidden_amount">Rs. ••••</string>
@@ -546,7 +535,6 @@
     <string name="from_notification">App notification</string>
     <string name="from_sms">SMS</string>
     <string name="from_shared">Shared by you</string>
-    <string name="will_suggest">Suggested: %1$s</string>
     <string name="same_alert">Could be the same payment as this: %1$s, %2$s</string>
     <string name="alert_recorded">Already recorded: %1$s, %2$s</string>
     <string name="own_transfer">Moved between my accounts, %1$s</string>
@@ -736,7 +724,6 @@
     <plurals name="balances_unknown"><item quantity="one">%1$d balance excluded</item><item quantity="other">%1$d balances excluded</item></plurals>
     <plurals name="accounts_ready"><item quantity="one">%1$d account added</item><item quantity="other">%1$d accounts added</item></plurals>
     <string name="auto_capture">Automatic capture</string>
-    <string name="auto_capture_share">Share or paste a bank message and it is filled in for you. You can also add everything by hand.</string>
     <string name="auto_capture_promise">Processed on this device. You confirm every entry.</string>
     <string name="try_example">Try demo</string>
     <string name="example_alert">PKR 1,250 debited from a/c **1234 at Campus Cafe</string>
@@ -782,7 +769,6 @@
     <!-- Review -->
     <string name="why_disagree">Another alert with this reference shows a different amount</string>
     <string name="why_ignored_before">You ignored a matching alert</string>
-    <string name="change">Change</string>
     <string name="record_it">Record it</string>
     <string name="card_paid">Payment of %1$s, not spending</string>
     <string name="add_by_hand">Add by hand</string>
@@ -883,7 +869,6 @@
     <string name="more_apps">More apps</string>
     <string name="app_not_here">App not found on this phone</string>
     <string name="app_new">Not read yet. Tap to add</string>
-    <string name="senders_count">%1$s</string>
     <string name="senders_none">None chosen</string>
     <string name="capture_agree">Android gives access to all notifications. Only the sources ticked here are used. They are read on this phone, also in the background, to suggest entries. The message text is discarded, nothing is recorded until you confirm it, and you can switch this off at any time.</string>
     <string name="to_access">Continue to notification access</string>

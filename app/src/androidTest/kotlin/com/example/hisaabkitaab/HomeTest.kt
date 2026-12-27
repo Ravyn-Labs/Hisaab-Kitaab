@@ -24,7 +24,7 @@ class HomeTest : ScreenTest() {
     private fun combined(minor: String) = wait(minor)
 
     @Test fun typingSavingAndUndoing() {
-        combined("100,000"); quick("Receive", "9", "000"); wait("Balance after saving"); combined("109,000"); tap("Add"); gone("Balance after saving"); combined("109,000"); assertTrue(scale().contains("Income Rs. 9,000"))
+        combined("100,000"); quick("Receive", "9", "000"); wait("Balance after saving"); combined("109,000"); tap("Add"); gone("Balance after saving"); combined("109,000"); assertTrue(scale().contains("Received Rs. 9,000"))
         messageGone()
         quick("Expense", "4", "2", "000"); combined("67,000"); assertEquals(0, rows().count { it.amountMinor == 4_200_000L }) // Nothing is recorded by typing.
         shell("input keyevent 4"); combined("109,000"); assertTrue(scale().contains("personal spending Rs. 0")) // Cancelled: exactly as it was
