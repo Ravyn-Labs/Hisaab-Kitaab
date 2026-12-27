@@ -220,7 +220,7 @@ private fun NavItem(t: BarTab, on: Boolean, modifier: Modifier, onClick: () -> U
     val ink by animateColorAsState(if (on) Color.White else LocalAccents.current.barSoft, tween(150), label = "ink"); val h = haptics()
     Column(modifier.fillMaxHeight().clip(RoundedCornerShape(20.dp)).selectable(on, role = Role.Tab) { h.pick(); onClick() }.padding(top = PlateTop), Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally) {
         Box(Modifier.height(PlateHeight), Alignment.Center) { Icon(if (on) t.activeIcon else t.icon, null, Modifier.size(24.dp), if (on) Sign else ink) }
-        Text(stringResource(t.label), color = ink, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
+        Text(stringResource(t.label), color = ink, autoSize = TextAutoSize.StepBased(9.sp, 13.sp, .5.sp), lineHeight = 1.23.em, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 

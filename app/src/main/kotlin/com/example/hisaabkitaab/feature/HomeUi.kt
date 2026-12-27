@@ -302,7 +302,7 @@ private fun Tag(label: String, minor: Long, color: Color, ink: Color, on: Boolea
     Box(Modifier.fillMaxWidth().clip(shape).background(color).toggleable(on, role = Role.Button) { h.pick(); onClick() }) {
         Box(Modifier.align(Alignment.TopCenter).padding(top = 7.dp).size(7.dp).background(LocalAccents.current.air, androidx.compose.foundation.shape.CircleShape))
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = TagPoint + 5.dp, bottom = 7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = ink, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp).rotate(turn), ink) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = ink, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), lineHeight = 1.3.em, maxLines = 1); Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp).rotate(turn), ink) }
             CompositionLocalProvider(LocalContentColor provides ink) { Figure(money(minor), 20) }
         }
     }
