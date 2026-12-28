@@ -95,3 +95,7 @@
 | 90 | A reminder shows the bank's logo but no name, amount or person, and nothing of the bank on a locked screen | The owner asked for the logo. The bank's own app supplies it, so none is bundled. |
 | 91 | An app is listed for a bank only when its Play listing names that bank as the publisher | Checked on 28 December 2026. digiBOP and ZTBL were left out because their publisher was not clear. |
 | 92 | Only Xiaomi, Redmi and POCO phones are shown the background settings | The owner reports that other phones work without them, and a needless request worries people. A lost connection still shows in Settings on every phone. |
+| 93 | A payment's time is the time in the alert, else when it was first written down, and only if that was on the day itself | An invented time is worse than none. Files give a date only. |
+| 94 | "Other" is the starting category instead of the one used last | The owner wants no choice before saving. The last category was often wrong without being noticed; Other is easy to find and change later. |
+| 95 | The release manifest names the bank apps it may see | Needed to show their logos. Each app is named by itself; asking to see all apps would need a permission Play reviews. |
+| 96 | An alert matched by a rule with a fund opens the full form | A fund can turn a payment into money held for someone else, which the short page cannot show. |

@@ -48,7 +48,8 @@ It is a separate decision, not a switch to turn on quietly.
 The report was that a friend saw something about Play Protect. The exact words, the phone and the installed file are not known, so **the cause is unresolved**. What is known:
 
 - The debug build declares notification access. Google blocks such apps when they are downloaded from a browser in some countries, and Android may keep that access locked for apps installed from a file.
-- The release build declares none of this. It may still show the ordinary notice for an app from an unknown developer.
+- The release build names the listed bank apps under `queries`, only to show their logos. It does not ask to see all apps, so no declaration is needed for that.
+- The release build declares no notification access. It may still show the ordinary notice for an app from an unknown developer.
 - Nothing here hides access, changes the app's identity or asks people to switch Play Protect off.
 
 To find out: send a photo of the message with private details covered, the phone model, the Android version and which file was installed.

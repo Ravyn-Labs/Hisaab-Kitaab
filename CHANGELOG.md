@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A payment opens on a page of its own: who, how much and when, with Edit, Receipt and Reverse as buttons and everything else in one list. The category, event and note can be changed there. It replaces the row of small buttons and the old dialog.
+- Lists show the logo of the bank a payment went through, from its app on the phone, or its initials, and the time under the name. A payment from a file or typed in for an earlier day has no time.
+- Recent activity comes before Coming up on Home.
+- The number pad is a light card with larger figures and icons on the categories. Calculator, note and date are on the card; More has the full form, adding another, and Clear.
+- "Other" is chosen from the start, on the number pad and in Review, so nothing has to be picked before saving. A rule, or what you chose for the same name before, still comes first.
+- Reviewing an alert is a short page with the account and category filled in. Refunds, money paid back, borrowed money and transfers are behind "Not a normal payment?".
+- Setting up automatic capture is three short pages: what it does, which banks, and the switch in Android.
+- The app looks whether the apps of the listed banks are on the phone, only to show their logos. It sees no other apps.
 - Xiaomi, Redmi and POCO phones stop apps in the background. On those, right after capture is switched on, the app says which settings to change and opens their page, and Home keeps a short reminder until they are on. The app checks this by itself, so there is nothing to confirm. Other phones are not asked for anything.
 - A review reminder shows the logo of the bank it is about, taken from the bank's app on the phone, or its initials. A locked screen does not show it.
 - The apps of 36 banks, microfinance banks and wallets are known, so they are offered in advance and their logos show in Review.

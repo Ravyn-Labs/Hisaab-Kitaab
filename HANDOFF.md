@@ -78,8 +78,9 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 | Area | Works now |
 |---|---|
 | Home | One combined balance with the accounts behind it, the scale, spending by category, account or shop, activity by day. No plan figures here |
-| First launch | Welcome, accounts, automatic capture with a demo. Can be left and resumed; the step is kept in `UiPrefs` |
-| Number pad | Opens from Expense or Receive in the Add sheet. It has a description, search or create a category, the balance after saving, calculator, date, add another, favourites |
+| Payment page | `feature/PaymentSheets.kt`: one page for a recorded payment and one for an alert waiting for review |
+| First launch | Welcome, accounts, then automatic capture on three short pages. Can be left and resumed; the step is kept in `UiPrefs` |
+| Number pad | A light card. Other is chosen from the start. Opens from Expense or Receive in the Add sheet. It has a description, search or create a category, the balance after saving, calculator, date, add another, favourites |
 | Alerts | Reads amount, direction, fee, balance, date and kind. Ignores codes, requests and failed payments. Emails can be shared in. A clear one is recorded in one tap |
 | Matching | Same payment from two channels, already typed in, own transfers, cash from an ATM, refunds. Also after one of them was recorded. A cut-off alert is completed by the full one with the same reference. Always offered, never automatic |
 | Balances | Start an account from a reported balance, or compare one with the records at that time |
@@ -101,8 +102,8 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 
 ## Tests
 
-- 158 unit tests pass.
-- Every device test (195) passed just before the last change (reading Xiaomi's switch), which was checked with `PhoneCareTest` only, on an Android 16 emulator. Results and gaps are in `docs/qa-2026-12-28.md`.
+- 159 unit tests pass.
+- All 201 device tests ran without a failure on an Android 16 emulator, split over two of them. Afterwards only unused texts and documents changed. Results and gaps are in `docs/qa-2026-12-28.md`.
 - Turn the on-screen keyboard on first (`settings put secure show_ime_with_hard_keyboard 1`), or the keyboard cases in `PracticalUseTest` fail.
 - SMS delivery was tried with invented messages and a stand-in SMS app: SMS alone, bank app alone, both in either order, and an unknown sender. The bank numbers in `docs/sms-senders.md` were looked up, not tried with each bank.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.
