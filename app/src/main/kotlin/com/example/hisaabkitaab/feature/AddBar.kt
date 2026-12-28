@@ -243,7 +243,7 @@ private fun PadKeys(pad: Pad, large: Float, short: Boolean, narrow: Boolean, acc
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             IconButton(onBack, Modifier.size(44.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-            Text(if (!adding) stringResource(R.string.edit_named, pad.title) else addTypeLabel(pad.type), Modifier.weight(1f).semantics { heading() }, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (!adding) stringResource(R.string.edit_named, pad.title) else addTypeLabel(pad.type), Modifier.weight(1f).semantics { heading() }, autoSize = TextAutoSize.StepBased(13.sp, 18.sp, .5.sp), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (adding) Box {
                 val says = stringResource(if (income) R.string.into_account else R.string.from_account_name, account?.name.orEmpty())
                 Row(Modifier.heightIn(min = 40.dp).widthIn(max = 190.dp).clip(round).background(a.padKey).clickable(role = Role.DropdownList) { choosing = true }.clearAndSetSemantics { contentDescription = says; role = Role.DropdownList; onClick { choosing = true; true } }.padding(start = 8.dp, end = 6.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
