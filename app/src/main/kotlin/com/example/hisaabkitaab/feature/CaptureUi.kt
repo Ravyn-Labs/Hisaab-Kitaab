@@ -141,7 +141,7 @@ private fun AppsDialog(settings: CaptureSettings, v: CaptureView, close: () -> U
 private fun Agreement() = Text(stringResource(R.string.capture_agree), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-internal fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStatus.OFF -> R.string.capture_off; CaptureStatus.NEEDS_ACCESS -> R.string.capture_no_access; CaptureStatus.NO_SOURCES -> R.string.capture_no_apps
+private fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStatus.OFF -> R.string.capture_off; CaptureStatus.NEEDS_ACCESS -> R.string.capture_no_access; CaptureStatus.NO_SOURCES -> R.string.capture_no_apps
     CaptureStatus.ON -> R.string.capture_on; CaptureStatus.NOT_PASSED -> R.string.capture_not_passed })
 
 /** What to do next when it is on but not working yet. Nothing here is needed to use the rest of the app. */

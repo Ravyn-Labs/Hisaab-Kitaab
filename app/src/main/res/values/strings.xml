@@ -997,14 +997,8 @@
     <string name="widget_no_accounts">Add an account to see your balance</string>
     <string name="share_pdf">Share PDF</string>
     <string name="err_share_file">Couldn’t open the share sheet.</string>
-    <string name="review_last_alert">Last bank alert received · %1$s</string>
-    <string name="review_no_alerts_received">No bank alerts captured yet</string>
-    <string name="review_capture_settings">Capture settings</string>
-    <string name="review_empty_capture_off">Nothing to review. Check capture settings to receive bank alerts automatically.</string>
     <string name="split_convert">Split this payment</string>
     <string name="split_view">Split breakdown</string>
-    <string name="split_recorded">Split the recorded payment · %1$s</string>
-    <string name="split_due">Split this bill · %1$s</string>
     <string name="split_paid_total">%1$s paid · %2$s</string>
     <string name="split_add_later_help">You can record the full payment as your share and add people later.</string>
     <string name="split_save_later">Save and add people later</string>

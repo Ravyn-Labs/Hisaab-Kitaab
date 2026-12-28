@@ -55,14 +55,14 @@ data class External(val sharedText: String?, val due: Boolean = false, val add: 
 private enum class Tab(val label: Int) { HOME(R.string.home), ACTIVITY(R.string.activity), WALLETS(R.string.wallets), INSIGHTS(R.string.insights) }
 
 @Composable
-fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
+fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, asks: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
     val all by vm.allCategories.collectAsStateWithLifecycle(); val owned by vm.overview.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }, LocalCategoriesById provides remember(all) { all.associateBy { it.id } }, LocalAccountKinds provides remember(owned) { owned?.accounts.orEmpty().associate { it.name to it.kind } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, onOnboarded, onDeleteAll) }
+    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }, LocalCategoriesById provides remember(all) { all.associateBy { it.id } }, LocalAccountKinds provides remember(owned) { owned?.accounts.orEmpty().associate { it.name to it.kind } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, asks, onOnboarded, onDeleteAll) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
+private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, asks: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshToday(); onPauseOrDispose { } }
     val overview by vm.overview.collectAsStateWithLifecycle()
     val rows by vm.activity.collectAsStateWithLifecycle()
@@ -144,7 +144,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val rules by vm.rules.collectAsStateWithLifecycle()
     var ruling by rememberSaveable { mutableStateOf(false) }
     NotificationSetupPrompt(
-        prefs, capture, available = !settings && !managing && !reviewing && !adding && !addingAccount && request == null && bar == BarMode.NAV,
+        prefs, capture, available = asks && !settings && !managing && !reviewing && !adding && !addingAccount && request == null && bar == BarMode.NAV,
     ) {
         settingsDestination = SettingsDestination.CAPTURE
         settings = true
@@ -181,12 +181,6 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
             else if (show) splitSummaryId = id
             else openMore(MoreStart(MoreKind.SPLIT, draft = draft, split = payment))
         }
-    }
-    fun splitFromReview(draft: CaptureDraftEntity, scheduled: DueItem?) {
-        val suggestion = suggest(draft, vm.matches.value[draft.id] ?: DraftMatch(), accounts, rules)
-        openMore(MoreStart(MoreKind.SPLIT, draft = draft, due = scheduled, amountMinor = draft.effectMinor?.let { -it },
-            accountId = scheduled?.item?.accountId ?: suggestion.pick.accountId,
-            categoryId = scheduled?.item?.categoryId ?: suggestion.categoryId))
     }
 
     val funds by vm.funds.collectAsStateWithLifecycle()
@@ -249,10 +243,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                     addAccount = { addingAccount = true }, open = { selected = it },
                                     ))
                 else Box(Modifier.padding(inner)) {
-                    if (reviewing) ReviewScreen(vm, capture, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
-                        split = ::splitFromReview,
-                        splitRecorded = { d, id -> splitExisting(id, draft = d) },
-                        openCapture = { settingsDestination = SettingsDestination.CAPTURE; settings = true },
+                    if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
                         review = { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; preset = null; adding = true } },
                         ignore = { d -> vm.ignoreDraft(d.id) { ok -> ReviewNotifier.cancel(context, d.id)
                             if (ok) scope.launch { if (snack.say(res.getString(R.string.ignored_done), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unignoreDraft(d.id) } } },
@@ -350,7 +341,6 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val done = { adding = false; draftId = null; preset = null; fullForm = false }
     val clear = draft?.takeIf { preset == null && !fullForm && it.amountMinor != null && it.direction != null && /* A fund changes what the entry is. */ suggest(it, DraftMatch(), accounts, rules).rule[RuleField.FUND] == null }
     if (adding && clear != null) ReviewSheet(vm, clear, accounts, categories, rules, { done() }, { k -> openMore(MoreStart(k, draft = clear)); done() },
-        { start -> openMore(start); done() },
         { val out = clear.direction == Direction.DEBIT; preset = AddPreset(AddType.TRANSFER, null, accountId = own(clear).takeIf { out }, toAccountId = own(clear).takeIf { !out }) }, { fullForm = true }, { accountAt = clear.bank?.name; done(); addingAccount = true }) { id -> ReviewNotifier.cancel(context, clear.id); done(); saved(id) }
     else if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> openMore(MoreStart(k, draft = draft)); done() }, { done() }, onAccount = { done(); addingAccount = true }, onSplitDue = { start -> openMore(start); done() }) { id ->
         draftId?.let { ReviewNotifier.cancel(context, it) }

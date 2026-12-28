@@ -75,9 +75,6 @@ data class BalanceAt(val minor: Long, val later: Long, val unsure: Boolean)
 
 @Dao
 interface CaptureDao {
-    @Query("SELECT MAX(receivedAt) FROM capture_draft WHERE channel IN ('SMS','NOTIFICATION')")
-    fun lastBankAlert(): Flow<Long?>
-
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(d: CaptureDraftEntity): Long
     @Query("SELECT * FROM capture_draft WHERE status = 'PENDING' ORDER BY receivedAt DESC") fun pending(): Flow<List<CaptureDraftEntity>>
     @Query("SELECT * FROM capture_draft WHERE id = :id") suspend fun draft(id: String): CaptureDraftEntity?

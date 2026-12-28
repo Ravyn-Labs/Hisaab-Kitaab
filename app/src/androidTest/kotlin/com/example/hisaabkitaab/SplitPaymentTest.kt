@@ -42,7 +42,6 @@ class SplitPaymentTest {
             "invo8.meezan.mb", "synthetic", "Your account ending 1234 was debited PKR 600.00 at TEST CAFE. Ref HKTEST4321",
             at, Channel.NOTIFICATION,
         ) as CaptureResult.Drafted
-        assertEquals(at, db.capture().lastBankAlert().first())
         val withNobody = SplitRequest(bank, 60_000, 60_000, "food", emptyList(), EntryDetails(LocalDate.now(), "Dinner"), "defer", draftId = draft.id)
         val original = (ledger.saveSplit(withNobody) as CommandResult.Success).entryId
         assertEquals(DraftStatus.CONFIRMED, db.capture().draft(draft.id)?.status)

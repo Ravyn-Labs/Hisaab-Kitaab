@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by docs/OpeningLine.java. Change the numbers there and in OpeningUi.kt together. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable"><vector android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+        <path android:name="left" android:pathData="M93.84,97.118 L130.32,112.223 L130.32,132.458 L144.57,132.458 L144.57,155.258 L130.32,155.258 L130.32,190.883 L93.84,175.778 Z" android:fillColor="#FFFFFF" android:fillAlpha="0" android:strokeColor="#FFFFFF" android:strokeAlpha="0" android:strokeWidth="2.85" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathStart="0.957" />
+        <path android:name="right" android:pathData="M194.16,97.118 L157.68,112.223 L157.68,132.458 L143.43,132.458 L143.43,155.258 L157.68,155.258 L157.68,190.883 L194.16,175.778 Z" android:fillColor="#F7CDD1" android:fillAlpha="0" android:strokeColor="#F7CDD1" android:strokeAlpha="0" android:strokeWidth="2.85" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathStart="0.957" />
+    </vector></aapt:attr>
+    <target android:name="left"><aapt:attr name="android:animation"><set>
+        <objectAnimator android:propertyName="trimPathOffset" android:valueType="floatType" android:valueFrom="0" android:valueTo="3" android:duration="3241" android:interpolator="@android:anim/linear_interpolator" />
+        <objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0.957" android:valueTo="0.677" android:duration="500" android:interpolator="@android:interpolator/decelerate_cubic" />
+        <objectAnimator android:propertyName="strokeAlpha" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="150" android:interpolator="@android:anim/linear_interpolator" />
+        <objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0.677" android:valueTo="0" android:duration="250" android:startOffset="3241" android:interpolator="@android:interpolator/decelerate_cubic" />
+        <objectAnimator android:propertyName="fillAlpha" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="250" android:startOffset="3301" android:interpolator="@android:interpolator/decelerate_cubic" />
+    </set></aapt:attr></target>
+    <target android:name="right"><aapt:attr name="android:animation"><set>
+        <objectAnimator android:propertyName="trimPathOffset" android:valueType="floatType" android:valueFrom="0" android:valueTo="3" android:duration="3241" android:interpolator="@android:anim/linear_interpolator" />
+        <objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0.957" android:valueTo="0.677" android:duration="500" android:interpolator="@android:interpolator/decelerate_cubic" />
+        <objectAnimator android:propertyName="strokeAlpha" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="150" android:interpolator="@android:anim/linear_interpolator" />
+        <objectAnimator android:propertyName="trimPathStart" android:valueType="floatType" android:valueFrom="0.677" android:valueTo="0" android:duration="250" android:startOffset="3241" android:interpolator="@android:interpolator/decelerate_cubic" />
+        <objectAnimator android:propertyName="fillAlpha" android:valueType="floatType" android:valueFrom="0" android:valueTo="1" android:duration="250" android:startOffset="3301" android:interpolator="@android:interpolator/decelerate_cubic" />
+    </set></aapt:attr></target>
+</animated-vector>

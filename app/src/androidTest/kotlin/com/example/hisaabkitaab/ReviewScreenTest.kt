@@ -24,14 +24,14 @@ class ReviewScreenTest : ScreenTest() {
     private fun drafts() = runBlocking { services.db.capture().pending().first() }
     private fun review(bank: String) = ui.onAllNodes(hasText("Review") and hasClickAction()).let { val at = if (drafts().first().source == (if (bank == "JazzCash") jz else mz)) 0 else 1; it[at].performScrollTo().press() }
 
-    @Test fun reviewShowsCaptureStatusAndCanDeferSplitParticipants() {
+    @Test fun reviewShowsOnlyPaymentsAndASplitIsBehindNotANormalPayment() {
         icon("Review inbox")
-        wait("No bank alerts captured yet")
-        wait("Nothing to review. Check capture settings")
+        wait("Nothing to review")
         add("Meezan Bank", AccountKind.BANK)
         tell(mz, "split", "Your account ending 1234 was debited PKR 600.00 at TEST CAFE. Ref HKTEST1234")
-        wait("Last bank alert received")
-        tap("Split bill")
+        wait("At TEST CAFE")
+        assertTrue(shown().none { it == "Split bill" || it == "Notification capture" })
+        tap("Review"); tap("Not a normal payment?"); tap("Split bill")
         wait("Total bill")
         tap("Save and add people later")
         wait("Split breakdown")

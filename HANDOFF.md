@@ -22,6 +22,7 @@ Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pa
 
 | Restore point | What it brings back |
 |---|---|
+| tag `before-opening` | 0.7.2 with the still H when the app starts |
 | tag `before-old-parts` | Shopfront Home before the original scale and Home sections came back |
 | tag `before-shopfront` | Rose Home with two cards under the scale and a six-sided + |
 | tag `home-before-gulabi` | Green Home with the shop scale |
@@ -54,6 +55,7 @@ These must stay true after every change.
 - "Gulabi": rose at the top, dark plum for buttons, petrol for income, pomegranate for spending. Everything else is neutral and leans towards rose. All colours are in `core/ui/Theme.kt`.
 - Font: Anek Latin, bundled in `res/font`.
 - The mark is a book that makes an H, in `res/drawable/ic_launcher_foreground.xml`. The + is a round button that opens the Add sheet, `feature/AddMenu.kt`.
+- The opening is `feature/OpeningUi.kt`. Its first part, while the app is still loading, is played by Android from `res/drawable-v31/opening_line.xml`. `docs/OpeningLine.java` writes that file and the caption.
 - The scale is `domain/scale/Tarazu.kt` (rules, tested) and `Scale` in `feature/HomeUi.kt` (drawing). One weight per transaction, new ones on top.
 
 ## Where the code is

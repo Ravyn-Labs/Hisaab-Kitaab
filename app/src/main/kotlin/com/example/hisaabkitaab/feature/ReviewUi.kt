@@ -30,8 +30,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.input.ImeAction
 import com.example.hisaabkitaab.R
-import com.example.hisaabkitaab.platform.notifications.CaptureLink
-import com.example.hisaabkitaab.platform.notifications.CaptureStatus
 import com.example.hisaabkitaab.data.local.AccountBalance
 import com.example.hisaabkitaab.data.local.CaptureDraftEntity
 import com.example.hisaabkitaab.data.local.Channel
@@ -81,46 +79,21 @@ private fun reasonText(r: ReviewReason) = when (r) {
 
 /** What can be done with an alert. */
 class ReviewActions(
-    val review: (CaptureDraftEntity) -> Unit,
-    val split: (CaptureDraftEntity, DueItem?) -> Unit, val splitRecorded: (CaptureDraftEntity, String) -> Unit,
-    val openCapture: () -> Unit, val ignore: (CaptureDraftEntity) -> Unit, val settle: (CaptureDraftEntity, PersonBalance) -> Unit, val due: (CaptureDraftEntity, DueItem) -> Unit,
+    val review: (CaptureDraftEntity) -> Unit, val ignore: (CaptureDraftEntity) -> Unit, val settle: (CaptureDraftEntity, PersonBalance) -> Unit, val due: (CaptureDraftEntity, DueItem) -> Unit,
     val link: (CaptureDraftEntity, SameEntry) -> Unit, val merge: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, val pair: (CaptureDraftEntity, CaptureDraftEntity) -> Unit, /** The entry it undoes, when that is known. */ val refund: (CaptureDraftEntity, String?) -> Unit, val cancelOut: (CaptureDraftEntity, CaptureDraftEntity) -> Unit,
     val cash: (CaptureDraftEntity) -> Unit, /** Records a clear alert as shown. */ val record: (CaptureDraftEntity, String, String) -> Unit, val card: (CaptureDraftEntity, String) -> Unit, val manual: () -> Unit, val balance: (ReportedBalance) -> Unit, val paste: () -> Unit, /** Opens the form for an account at this bank. */ val addAccount: (String) -> Unit,
 )
 
 @Composable
-fun ReviewScreen(vm: LedgerViewModel, capture: CaptureSettings, drafts: List<CaptureDraftEntity>, accounts: List<AccountBalance>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, due: List<DueItem>, hidden: Boolean, onHiddenSeen: () -> Unit, act: ReviewActions) {
+fun ReviewScreen(vm: LedgerViewModel, drafts: List<CaptureDraftEntity>, accounts: List<AccountBalance>, rules: List<RuleEntity>, categories: List<CategoryEntity>, people: List<PersonBalance>, due: List<DueItem>, hidden: Boolean, onHiddenSeen: () -> Unit, act: ReviewActions) {
     val matches by vm.matches.collectAsStateWithLifecycle()
     val reported by vm.reported.collectAsStateWithLifecycle()
-    val last by vm.lastBankAlert.collectAsStateWithLifecycle(initialValue = null)
-    val enabled by capture.enabled.collectAsStateWithLifecycle()
-    val packages by capture.packages.collectAsStateWithLifecycle()
-    val senders by capture.senders.collectAsStateWithLifecycle()
-    val link by CaptureLink.state.collectAsStateWithLifecycle()
-    var access by remember { mutableStateOf(capture.hasAccess()) }
-    LifecycleResumeEffect(capture) { access = capture.hasAccess(); onPauseOrDispose { } }
-    val status = CaptureLink.status(enabled, access, packages.isNotEmpty() || senders.isNotEmpty(), link)
     val waiting = drafts.filter { it.kind != AlertKind.BALANCE }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(key = "capture-status") {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.capture), style = MaterialTheme.typography.titleSmall)
-                    Text(statusText(status), style = MaterialTheme.typography.bodyMedium)
-                    Text(last?.let {
-                        val date = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
-                        stringResource(R.string.review_last_alert, date.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)))
-                    } ?: stringResource(R.string.review_no_alerts_received), style = MaterialTheme.typography.bodySmall)
-                    if (status != CaptureStatus.ON) {
-                        TextButton(act.openCapture) { Text(stringResource(R.string.review_capture_settings)) }
-                    }
-                }
-            }
-        }
         if (hidden) item(key = "hidden") { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.VisibilityOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant); Column { Text(stringResource(R.string.hidden_title), style = MaterialTheme.typography.titleMedium); Text(stringResource(R.string.hidden_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilledTonalButton({ act.paste() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.paste_it)) }; TextButton(onHiddenSeen, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dismiss)) } } } } }
-        if (waiting.isEmpty() && reported.isEmpty() && !hidden) item(key = "empty") { Empty(stringResource(if (status == CaptureStatus.ON) R.string.review_empty else R.string.review_empty_capture_off), balanced = true) }
+        if (waiting.isEmpty() && reported.isEmpty() && !hidden) item(key = "empty") { Empty(stringResource(R.string.review_empty), balanced = true) }
         items(waiting, key = { it.id }) { d -> AlertCard(d, matches[d.id] ?: DraftMatch(), accounts, rules, categories, people, due, act) }
         if (reported.isNotEmpty()) item(key = "reported") { SectionTitle(stringResource(R.string.balances_reported)) }
         items(reported, key = { "b" + it.draft.id }) { r -> ReportedCard(vm, r, accounts, act.balance) }
@@ -185,13 +158,7 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
             // Each of these is only offered. An equal amount is a hint, and the user says whether it is the same payment.
             @Composable fun offer(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Link, onClick: () -> Unit) = FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text(text, Modifier.weight(1f)) }
             m.twin?.let { t -> offer(stringResource(R.string.same_alert, t.bank?.name ?: stringResource(channelName(t.channel)), alertTime(t))) { act.merge(d, t) } }
-            m.entries.take(2).forEach { e ->
-                val title = e.title.ifBlank { e.accountName }
-                offer(stringResource(R.string.alert_recorded, title, dayLabel(e.epochDay))) { act.link(d, e) }
-                if (d.canSplit && e.expense) {
-                    TextButton({ act.splitRecorded(d, e.id) }) { Text(stringResource(R.string.split_recorded, title)) }
-                }
-            }
+            m.entries.take(2).forEach { e -> offer(stringResource(R.string.alert_recorded, e.title.ifBlank { e.accountName }, dayLabel(e.epochDay))) { act.link(d, e) } }
             m.pair?.let { p -> if (d.direction == Direction.DEBIT || m.twin == null) offer(stringResource(R.string.own_transfer, alertTime(p)), Icons.Outlined.SwapHoriz) { if (d.direction == Direction.DEBIT) act.pair(d, p) else act.pair(p, d) } }
             if (d.kind == AlertKind.ATM && d.direction == Direction.CREDIT && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.cash_paid_in), Icons.Outlined.LocalAtm) { act.cash(d) }
             if (d.kind == AlertKind.ATM && d.direction != Direction.CREDIT && accounts.any { it.kind == com.example.hisaabkitaab.domain.ledger.AccountKind.CASH }) offer(stringResource(R.string.atm_to_cash), Icons.Outlined.LocalAtm) { act.cash(d) }
@@ -201,28 +168,17 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
             people.filter { d.amountMinor != null && (if (d.direction == Direction.CREDIT) it.owesMe else if (d.direction == Direction.DEBIT) it.iOwe else 0L) == d.amountMinor }.take(2).forEach { p ->
                 offer(stringResource(if (d.direction == Direction.CREDIT) R.string.maybe_from else R.string.maybe_to, p.name)) { act.settle(d, p) } }
             due.filter { x -> x.item.amountMinor == d.amountMinor && Math.abs(x.dueDay - d.epochDay) <= 10 && d.direction == (if (x.item.income) Direction.CREDIT else Direction.DEBIT) }.take(2).forEach { x ->
-                offer(stringResource(R.string.maybe_due, x.item.title)) { act.due(d, x) }
-                if (d.canSplit && !x.item.income && m.entries.isEmpty() && m.twin == null) {
-                    TextButton({ act.split(d, x) }) { Text(stringResource(R.string.split_due, x.item.title)) }
-                }
-            }
+                offer(stringResource(R.string.maybe_due, x.item.title)) { act.due(d, x) } }
             if (s.pick.question == AccountQuestion.NONE) d.bank?.let { b -> offer(stringResource(R.string.add_bank_account, b.name), Icons.Outlined.Add) { act.addAccount(b.name) } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ act.review(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review)) }
                 if (clear) { var sent by remember { mutableStateOf(false) }
                     FilledTonalButton({ sent = true; act.record(d, account!!.id, category!!.id) }, Modifier.heightIn(min = 48.dp), enabled = !sent) { Text(stringResource(R.string.record_it)) } }
-                if (d.canSplit && m.entries.isEmpty() && m.twin == null) {
-                    TextButton({ act.split(d, null) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.split_bill)) }
-                }
                 TextButton({ act.ignore(d) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ignore)) }
             }
         }
     }
 }
-
-internal val CaptureDraftEntity.canSplit: Boolean
-    get() = direction == Direction.DEBIT && amountMinor != null &&
-        kind !in setOf(AlertKind.ATM, AlertKind.CARD_BILL, AlertKind.BALANCE, AlertKind.REFUND, AlertKind.BROKER)
 
 internal fun channelName(c: Channel) = when (c) { Channel.NOTIFICATION -> R.string.from_notification; Channel.SMS -> R.string.from_sms; Channel.SHARED -> R.string.from_shared }
 

@@ -128,7 +128,6 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     val budgets: StateFlow<List<BudgetProgress>> = period.flatMapLatest { services.db.data().budgets(it.start.toEpochDay(), until(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val lastBankAlert = services.db.capture().lastBankAlert()
     val drafts: StateFlow<List<CaptureDraftEntity>?> = services.capture.pending.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun ignoreDraft(id: String, done: (Boolean) -> Unit = {}) = viewModelScope.launch { done(services.capture.ignore(id)) }
     fun unignoreDraft(id: String) = viewModelScope.launch { services.capture.unignore(id) }

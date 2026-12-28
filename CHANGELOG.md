@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A new opening in place of the still screen: a line runs along the mark while the app starts, closes and fills into the H, and the front goes up like a shop shutter until only the awning of Home is left. "Offline and encrypted" is written below. A tap skips it. It plays when the app is started by its icon, not on coming back to it or from a reminder, widget or shortcut, and not when animations are turned off on the phone. It makes no sound.
+- Review shows only what waits for you again, without the capture status on top and the split buttons on every card. A payment is split under "Not a normal payment?" or from its own page after it is saved. Capture status stays in Settings.
+- The questions about reminders and bank alerts wait until the opening is over.
+
 ## 0.7.2
 
 - Split expenses from Review, a recorded transaction, or a recurring bill. Add people now or later, adjust their shares, and save a Hisaab Kitaab split image to share.

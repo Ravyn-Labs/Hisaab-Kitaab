@@ -156,7 +156,7 @@ private fun Act(icon: ImageVector, label: Int, modifier: Modifier, strong: Boole
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<AccountBalance>, categories: List<CategoryEntity>, rules: List<RuleEntity>, close: () -> Unit, onMore: (MoreKind) -> Unit, onSplit: (MoreStart) -> Unit, onTransfer: () -> Unit, onDetails: () -> Unit, onAccount: () -> Unit, onSaved: (String) -> Unit) {
+fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<AccountBalance>, categories: List<CategoryEntity>, rules: List<RuleEntity>, close: () -> Unit, onMore: (MoreKind) -> Unit, onTransfer: () -> Unit, onDetails: () -> Unit, onAccount: () -> Unit, onSaved: (String) -> Unit) {
     val income = d.direction == Direction.CREDIT; val matches by vm.matches.collectAsStateWithLifecycle(); val every by vm.allCategories.collectAsStateWithLifecycle(); val use by vm.categoryUse.collectAsStateWithLifecycle()
     val s = remember(d, matches, accounts, rules) { suggest(d, matches[d.id] ?: DraftMatch(), accounts, rules) }
     // What is picked here always wins over a suggestion that arrives later.
@@ -202,15 +202,9 @@ fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<Accou
                 val learn = buildList { if (offerCategory && keepCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(from!!), income = income, categoryId = category.id, createdAt = now))
                     if (offerAccount && keepAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = d.accountHint, source = d.source, accountId = account.id, createdAt = now)) }
                 vm.save(AddForm(if (income) AddType.INCOME else AddType.EXPENSE, d.amountMinor!!, account.id, null, category.id, title, LocalDate.ofEpochDay(day), key, d.id, note, learn = learn)) { r -> saving = false; if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r) } } }
-        if (d.canSplit && matches[d.id]?.entries.orEmpty().isEmpty() && matches[d.id]?.twin == null) {
-            FilledTonalButton({
-                onSplit(MoreStart(MoreKind.SPLIT, draft = d, amountMinor = d.effectMinor?.let { -it },
-                    accountId = account?.id, categoryId = category?.id, title = title, notes = note, day = day))
-            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.split_bill)) }
-        }
         TextButton({ unusual = !unusual }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.not_normal), fontWeight = FontWeight.SemiBold) }
         if (unusual) Group {
-            MoreKind.entries.filter { it != MoreKind.PAID_FOR_ME && it != MoreKind.SPLIT && it.moneyIn == income }.forEachIndexed { i, k -> Fact(stringResource(k.label), "", i == 0) { onMore(k) } }
+            MoreKind.entries.filter { it != MoreKind.PAID_FOR_ME && it.moneyIn == income }.forEachIndexed { i, k -> Fact(stringResource(k.label), "", i == 0) { onMore(k) } }
             Fact(stringResource(R.string.between_mine), "") { onTransfer() }; Fact(stringResource(R.string.all_details), "") { onDetails() }
         }
     }
