@@ -19,6 +19,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Reads notifications only from apps and SMS senders the user chose, and only while capture is switched on. */
@@ -31,16 +34,20 @@ class CaptureListenerService : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         scope.launch { for (a in queue) try { process(a) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* Never log alert content. */ } }
+        // A bank ticked just now may have an alert on the screen already. It is read at once, like at the start.
+        scope.launch { combine(app.capture.enabled, app.capture.packages, app.capture.senders) { on, apps, senders -> Triple(on, apps, senders) }.drop(1).collectLatest { (on) -> delay(250); if (on) readShowing() } }
     }
     override fun onDestroy() { CaptureLink.lost(); scope.cancel(); super.onDestroy() }
 
     /** Only now may notifications be asked for. What is still showing is read again; anything seen before is recognised and left out. */
     override fun onListenerConnected() {
         CaptureLink.connected()
-        try { activeNotifications?.forEach(::accept) } catch (_: RuntimeException) { }
+        readShowing()
         // A prompt that was waiting for an SMS when the process ended is still owed.
         scope.launch { app.capture.owed().forEach { (id, at) -> promptLater(id, at) } }
     }
+    /** Alerts still showing. Those seen before are recognised and left out. */
+    private fun readShowing() { if (CaptureLink.state.value == CaptureLink.State.CONNECTED) try { activeNotifications?.forEach(::accept) } catch (_: RuntimeException) { } }
     /** Some phones end the connection to save power. Android then has to be asked for it again. */
     override fun onListenerDisconnected() { CaptureLink.lost(); CaptureLink.reconnect(app) }
     override fun onNotificationPosted(sbn: StatusBarNotification?) { sbn?.let(::accept) }

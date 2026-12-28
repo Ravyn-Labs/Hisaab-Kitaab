@@ -11,12 +11,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-/** What the user is told about capture. A switch that is on, or access that was given, is not yet a connection. */
-enum class CaptureStatus { OFF, NEEDS_ACCESS, NO_SOURCES, CONNECTING, CONNECTED, NEEDS_ATTENTION }
+/** What the user is told about capture. Connecting is Android's business and takes a moment, so it is not a state of its own. [NOT_PASSED] is said only after several requests went unanswered. */
+enum class CaptureStatus { OFF, NEEDS_ACCESS, NO_SOURCES, ON, NOT_PASSED }
 
 /**
  * Whether Android is really passing notifications on. Known only while this process lives, and only from what Android calls.
- * A lost connection is asked for again a few times, further and further apart, and then left until the app is opened.
+ * A lost connection is asked for again, further and further apart. Switching capture off does not end the connection, it only makes the
+ * service ignore everything, so [state] must not forget it: Android does not call again for a connection that is already there.
  */
 object CaptureLink {
     enum class State { UNKNOWN, WAITING, CONNECTED, FAILED }
@@ -24,11 +25,11 @@ object CaptureLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var attempts: Job? = null
     /** Android usually binds by itself within a moment, so the first request waits for that. */
-    private val waits = longArrayOf(4_000, 10_000, 30_000, 120_000)
+    private val waits = longArrayOf(1_500, 5_000, 15_000, 30_000, 120_000, 600_000)
 
     fun connected() { state.value = State.CONNECTED; scope.launch { attempts?.cancel(); attempts = null } }
     fun lost() { if (state.value == State.CONNECTED) state.value = State.UNKNOWN }
-    fun stop() { state.value = State.UNKNOWN; scope.launch { attempts?.cancel(); attempts = null } }
+    fun stop() { if (state.value != State.CONNECTED) state.value = State.UNKNOWN; scope.launch { attempts?.cancel(); attempts = null } }
 
     private fun wanted(app: HisaabApp) = app.capture.enabled.value && app.capture.hasAccess()
 
@@ -37,20 +38,19 @@ object CaptureLink {
             if (state.value == State.CONNECTED || attempts?.isActive == true || !wanted(app)) return@launch
             state.value = State.WAITING
             attempts = launch {
-                for ((i, wait) in waits.withIndex()) {
-                    delay(wait)
+                var i = 0
+                while (true) {
+                    delay(waits[minOf(i, waits.lastIndex)])
                     if (state.value == State.CONNECTED) return@launch
                     if (!wanted(app)) { state.value = State.UNKNOWN; return@launch }
-                    if (i == waits.lastIndex) break
                     try { NotificationListenerService.requestRebind(CaptureSettings.component(app)) } catch (_: RuntimeException) { }
-                    if (i == 1) state.value = State.FAILED // Said early enough to be useful. Two more tries follow.
+                    if (++i == 4) state.value = State.FAILED // Not a slow start any more. It goes on asking.
                 }
-                attempts = null
             }
         }
     }
 
     fun status(enabled: Boolean, access: Boolean, sources: Boolean, link: State) = when {
         !enabled -> CaptureStatus.OFF; !access -> CaptureStatus.NEEDS_ACCESS; !sources -> CaptureStatus.NO_SOURCES
-        link == State.CONNECTED -> CaptureStatus.CONNECTED; link == State.FAILED -> CaptureStatus.NEEDS_ATTENTION; else -> CaptureStatus.CONNECTING }
+        link == State.FAILED -> CaptureStatus.NOT_PASSED; else -> CaptureStatus.ON }
 }

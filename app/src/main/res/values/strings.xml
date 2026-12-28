@@ -191,6 +191,8 @@
     <string name="capture_section">Capture and reminders</string>
     <string name="capture">Notification capture</string>
     <string name="capture_off">Off</string>
+    <string name="capture_on">On</string>
+    <string name="capture_not_passed">Android is not passing alerts on. Restart the phone</string>
     <string name="capture_no_access">Needs notification access</string>
     <string name="capture_no_apps">No sources selected</string>
     <string name="capture_access">Allow notification access</string>
@@ -864,12 +866,6 @@
     <string name="capture_agree">Android gives access to all notifications. Only the sources ticked here are used. They are read on this phone, also in the background, to suggest entries. The message text is discarded, nothing is recorded until you confirm it, and you can switch this off at any time.</string>
     <string name="to_access">Continue to notification access</string>
     <string name="pick_one">Tick at least one source</string>
-    <string name="status_connecting">Connecting…</string>
-    <string name="status_connected">On and connected</string>
-    <string name="status_attention">Android is not passing alerts on</string>
-    <string name="status_attention_help">Open the app from time to time, or check the phone settings for it. Pasting a message always works.</string>
-    <string name="check_again">Check again</string>
-    <string name="phone_settings">Phone settings for this app</string>
     <string name="care_title">Keep alerts coming</string>
     <string name="care_intro">Xiaomi, Redmi and POCO phones often stop apps in the background, and then payments are missed. Change these once.</string>
     <string name="care_home">Alerts may stop on this phone</string>

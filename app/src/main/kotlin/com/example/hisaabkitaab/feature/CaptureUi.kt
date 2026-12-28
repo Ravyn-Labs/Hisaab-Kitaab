@@ -142,16 +142,12 @@ private fun Agreement() = Text(stringResource(R.string.capture_agree), Modifier.
 
 @Composable
 private fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStatus.OFF -> R.string.capture_off; CaptureStatus.NEEDS_ACCESS -> R.string.capture_no_access; CaptureStatus.NO_SOURCES -> R.string.capture_no_apps
-    CaptureStatus.CONNECTING -> R.string.status_connecting; CaptureStatus.CONNECTED -> R.string.status_connected; CaptureStatus.NEEDS_ATTENTION -> R.string.status_attention })
+    CaptureStatus.ON -> R.string.capture_on; CaptureStatus.NOT_PASSED -> R.string.capture_not_passed })
 
 /** What to do next when it is on but not working yet. Nothing here is needed to use the rest of the app. */
 @Composable
 private fun StatusHelp(settings: CaptureSettings, v: CaptureView) { val context = LocalContext.current
     if (v.status == CaptureStatus.NEEDS_ACCESS) SettingRow(R.string.capture_access, R.string.capture_access_help, icon = Icons.Outlined.Key) { context.openAccess() }
-    if (v.status == CaptureStatus.NEEDS_ATTENTION) {
-        SettingRow(R.string.check_again, R.string.status_attention_help, icon = Icons.Outlined.Refresh) { CaptureLink.stop(); CaptureLink.reconnect(context) }
-        SettingRow(R.string.phone_settings, null, icon = Icons.Outlined.PhoneAndroid) { context.openAppSettings() }
-    }
     if (v.status != CaptureStatus.OFF && v.status != CaptureStatus.NEEDS_ACCESS) { var open by rememberSaveable { mutableStateOf(false) }
         val steps = careSteps(settings); val left = steps.count { !it.done }
         // Shown by itself once, right after access was given: that is when it is easiest to finish.
@@ -208,7 +204,9 @@ private fun Reminders() { val context = LocalContext.current
 fun CaptureSection(settings: CaptureSettings, accounts: List<String>) { val context = LocalContext.current
     val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
     var agreeing by rememberSaveable { mutableStateOf(false) }
-    ListItem({ Text(stringResource(R.string.capture)) }, Modifier.clickableRow { if (on) settings.setEnabled(false) else agreeing = !agreeing }, supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+    ListItem({ Text(stringResource(R.string.capture)) }, Modifier.clickableRow { if (on) settings.setEnabled(false)
+        // Agreed to before and nothing changed since: one tap is enough.
+        else if (settings.settled && settings.hasAccess() && v.sources.any) settings.setEnabled(true) else agreeing = !agreeing }, supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
         leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, trailingContent = { Switch(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
     if (on) { StatusHelp(settings, v); SourcePicker(settings, v); Reminders() }
     else if (agreeing) Column(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(12.dp)) {
@@ -232,8 +230,8 @@ fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, 
     if (on && !missing) {
         Column(Modifier.weight(1f).verticalScrollable(), Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp), Arrangement.spacedBy(6.dp)) {
-                if (v.status == CaptureStatus.CONNECTED) Icon(Icons.Outlined.CheckCircle, null, Modifier.lands().size(44.dp), LocalAccents.current.income)
-                PageText(stringResource(if (v.status == CaptureStatus.CONNECTED) R.string.all_set else R.string.auto_capture), statusText(v.status)) }
+                if (v.status == CaptureStatus.ON) Icon(Icons.Outlined.CheckCircle, null, Modifier.lands().size(44.dp), LocalAccents.current.income)
+                PageText(stringResource(if (v.status == CaptureStatus.ON) R.string.all_set else R.string.auto_capture), statusText(v.status)) }
             StatusHelp(settings, v); Reminders()
         }
         return PageButtons(R.string.finish_setup, true, done, null) { }

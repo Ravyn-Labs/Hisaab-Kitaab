@@ -25,7 +25,10 @@
 - Each alert suggests the account at its own bank, on the card and in the form. When that is not certain you are asked. It never falls back to cash or to another bank, and what you pick stays.
 - Review shows the bank, how it was told, the time, the amount and the person. An ignored alert can be brought back with Undo.
 - First launch and Settings show the apps and SMS numbers of your own banks, ticked and ready to change, before you agree to anything. After that nothing is added for you.
-- Capture says whether it is really connected, asks Android again when the connection was dropped,. A sender shown with a count, such as 8079 (2), is recognised.
+- Capture is either On or Off. Connecting, and connecting again after a drop, happen by themselves. Only when Android passes nothing on for about a minute does it say to restart the phone. Turning it back on takes one tap.
+- Fixed: capture stayed on "Connecting" after it was switched off and on.
+- A bank ticked in Settings is read at once, including an alert of it that is still showing.
+- A sender shown with a count, such as 8079 (2), is recognised.
 - Bank statements can be imported from PDF, read on the phone in a separate process. Needs Android 15, or an older one with current system modules. Locked files ask for their password. Rows that do not add up are named with their page and row.
 - An imported statement marks an account as checked only when every row was read and every balance follows. Nothing is adjusted unless you tick it.
 - New mark: a book that makes an H. The icon, notifications, launch screen, widgets and themed icon use it.

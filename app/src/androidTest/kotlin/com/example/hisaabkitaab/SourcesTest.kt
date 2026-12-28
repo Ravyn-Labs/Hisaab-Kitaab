@@ -50,8 +50,10 @@ class SourcesTest {
         ui.edit(commit = true) { clear() }; runBlocking { (context.applicationContext as HisaabApp).open() }; ui.edit(commit = true) { clear() }; assertEquals(ThemeMode.SYSTEM, UiPrefs(context).theme.value) // Records but no settings: not a new user
     }
     @Test fun B08_onePromptIsAskedOnceAndSwitchingOffForgetsThem() { val s = fresh(); s.agree(Sources(setOf(mz), emptySet())); s.owe("a", 5); s.owe("b", 6); assertEquals(mapOf("a" to 5L, "b" to 6L), fresh().owed().toMap()); assertTrue(s.settle("a")); assertFalse(s.settle("a")); s.setEnabled(false); assertTrue(s.owed().isEmpty()); assertFalse(s.settle("b")) }
+    @Test fun switchingOffAndOnKeepsTheConnection() { val s = fresh(); s.agree(Sources(setOf(mz), emptySet())); val was = CaptureLink.state.value
+        try { CaptureLink.connected(); s.setEnabled(false); assertEquals(CaptureLink.State.CONNECTED, CaptureLink.state.value); s.setEnabled(true); assertEquals(CaptureLink.State.CONNECTED, CaptureLink.state.value) } finally { CaptureLink.state.value = was } }
     @Test fun C01_theStatusSaysWhatIsMissing() {
         fun st(on: Boolean, access: Boolean, any: Boolean, l: CaptureLink.State) = CaptureLink.status(on, access, any, l)
-        assertEquals(listOf(CaptureStatus.OFF, CaptureStatus.NEEDS_ACCESS, CaptureStatus.NO_SOURCES, CaptureStatus.CONNECTING, CaptureStatus.CONNECTING, CaptureStatus.CONNECTED, CaptureStatus.NEEDS_ATTENTION),
+        assertEquals(listOf(CaptureStatus.OFF, CaptureStatus.NEEDS_ACCESS, CaptureStatus.NO_SOURCES, CaptureStatus.ON, CaptureStatus.ON, CaptureStatus.ON, CaptureStatus.NOT_PASSED),
             listOf(st(false, true, true, CaptureLink.State.CONNECTED), st(true, false, true, CaptureLink.State.CONNECTED), st(true, true, false, CaptureLink.State.CONNECTED), st(true, true, true, CaptureLink.State.UNKNOWN), st(true, true, true, CaptureLink.State.WAITING), st(true, true, true, CaptureLink.State.CONNECTED), st(true, true, true, CaptureLink.State.FAILED))) }
 }
