@@ -70,6 +70,9 @@ class CaptureSettings(private val context: Context) {
         val next = if (allowed) packages.value + name else packages.value - name
         prefs.edit { putStringSet("packages", next) }; packages.value = next; decline(listOf("app:$name"), !allowed)
     }
+    /** Ticks or unticks a bank's app and the bank's SMS senders with it. While another app of the same bank is [still] read, its senders stay. */
+    fun setBankApp(bank: BankSender, name: String, on: Boolean, still: Set<String>) { setPackage(name, on)
+        if (bank.senders.isNotEmpty() && (on || bank.packages.none { it != name && it in still })) setBank(bank, on) }
     /** False when nothing usable was typed or the sender is already approved. */
     fun addSender(raw: String): Boolean {
         val name = raw.trim().take(SmsSender.MAX)

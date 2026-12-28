@@ -100,3 +100,4 @@
 | 95 | The release manifest names the bank apps it may see | Needed to show their logos. Each app is named by itself; asking to see all apps would need a permission Play reviews. |
 | 96 | An alert matched by a rule with a fund opens the full form | A fund can turn a payment into money held for someone else, which the short page cannot show. |
 | 97 | Only large buttons, a refused entry, the pages of first launch and its last tick move. Number keys, rows, lists and tabs do not | What is used many times a day should answer at once. The scale is the one thing meant to be watched. |
+| 98 | Only apps of listed banks and wallets can be chosen for capture. Those installed are ticked before the user agrees, never afterwards | The owner asked for it. Other apps carry no payments and personal messages. A bank that is missing from the list is read by its SMS until it is added. |

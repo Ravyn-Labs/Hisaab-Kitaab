@@ -65,4 +65,4 @@ Each was opened on Google Play on 28 December 2026, and the publisher is the ban
 | UPaisa | pk.upaisa.com |
 | Zindigi | com.wallet.zindigi |
 
-Left out because the publisher was not clearly the bank: Bank of Punjab (digiBOP) and ZTBL. HBL Konnect's customer app was not found. They can be added under More apps.
+Left out because the publisher was not clearly the bank: Bank of Punjab (digiBOP) and ZTBL. HBL Konnect's customer app was not found. Only listed apps can be chosen, so these are read by SMS until they are added here.

@@ -69,8 +69,8 @@ object BankSenders {
         if (others.any { " $it " in name }) return null
         return all.flatMap { b -> b.words.filter { " $it " in name }.map { b to it.length + if (b.name == "HBL Konnect") 100 else 0 } }.maxByOrNull { it.second }?.first
     }
-    /** The banks among [accounts], each once. */
-    fun among(accounts: List<String>): List<BankSender> = accounts.mapNotNull(::of).distinct()
+    /** The banks among [accounts], then those whose app is one of the [installed] ones, each once. */
+    fun among(accounts: List<String>, installed: Set<String> = emptySet()): List<BankSender> = (accounts.mapNotNull(::of) + all.filter { b -> b.packages.any { it in installed } }).distinct()
     fun byId(id: String): BankSender? = all.find { it.id == id }
     /** The bank whose app this is. A label or a similar package proves nothing, so only an exact match counts. */
     fun ofPackage(name: String): BankSender? = all.find { name in it.packages }

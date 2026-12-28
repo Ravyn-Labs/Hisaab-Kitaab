@@ -25,6 +25,13 @@ class SourcesTest {
     @Test fun A01_theAppsOfMyBanksAreTickedAndNothingElse() { val s = fresh()
         s.sources(banks("Cash", "Meezan Bank", "JazzCash", "SadaPay"), here).let { assertEquals(setOf(mz, jz), it.apps); assertEquals(setOf("8079", "8558"), it.senders) } // SadaPay is not on this phone, and its number is not confirmed.
         assertFalse(s.enabled.value); assertFalse(s.allows(mz)); assertFalse(s.allowsSender("8079")); assertTrue(s.packages.value.isEmpty()); assertFalse(s.sources(banks("Cash"), here).any) }
+    @Test fun bankAppsOnThePhoneAreTickedWithoutAnAccount() { val s = fresh(); val found = BankSenders.among(listOf("Cash"), here); assertEquals(listOf("JazzCash", "Meezan Bank"), found.map { it.name })
+        assertEquals(Sources(setOf(mz, jz), setOf("8079", "8558")), s.sources(found, here)); assertFalse(s.enabled.value); s.setPackage(jz, false); s.setBank(BankSenders.byId("jazzcash")!!, false); s.agree(s.sources(found, here))
+        assertEquals(Sources(setOf(mz), setOf("8079")), s.sources(BankSenders.among(emptyList(), here + "com.sadapay.app"), here + "com.sadapay.app")) } // Installed later: shown, not read.
+    @Test fun aBanksSendersFollowItsApp() { val s = fresh(); val sada = BankSenders.byId("sadapay")!!; val allied = BankSenders.byId("alliedbank")!!; val (one, two) = allied.packages.toList(); s.agree(Sources())
+        s.setBankApp(sada, sada.packages.single(), true, emptySet()); assertTrue(s.allows(sada.packages.single())); assertTrue(s.allowsSender("8890"))
+        s.setBankApp(sada, sada.packages.single(), false, s.packages.value); assertFalse(s.allowsSender("8890")); assertTrue(s.packages.value.isEmpty())
+        s.setBankApp(allied, one, true, emptySet()); s.setBankApp(allied, two, true, s.packages.value); s.setBankApp(allied, one, false, s.packages.value); assertTrue(s.allowsSender("9080")); s.setBankApp(allied, two, false, s.packages.value); assertFalse(s.allowsSender("9080")) }
     @Test fun A02_theLastChoiceWinsThroughEveryChange() { val s = fresh(); val both = banks("Meezan Bank", "JazzCash")
         assertEquals(setOf(mz), s.sources(banks("Meezan Bank"), here).apps); assertEquals(setOf(mz, jz), s.sources(both, here).apps) // An account added or taken away before agreeing
         s.setPackage(jz, false); s.setBank(BankSenders.byId("jazzcash")!!, false); assertEquals(Sources(setOf(mz), setOf("8079")), fresh().sources(both, here)) // Also after the app was closed

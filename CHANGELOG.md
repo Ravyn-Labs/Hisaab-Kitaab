@@ -11,6 +11,8 @@
 - Large buttons give a little when pressed, a missing amount or account shakes once, and the pages of first launch slide in from the side they lie on. Nothing moves when animations are turned off on the phone.
 - The number pad has three keys in every row, with 0 in the middle. Making a new category comes after the existing ones.
 - Fixed: on a narrow screen, or with a large display size, the names of accounts in first launch were squeezed into one letter a line. The number pad is lower there and no longer covers the balance.
+- Bank, microfinance bank and wallet apps on the phone are found and ticked by themselves when capture is set up, also without an account for them. Only such apps can be chosen, and ticking one ticks the bank's SMS senders too.
+- Setting up always ends on Home, also when a reminder was tapped before it was finished.
 - "Other" is chosen from the start, on the number pad and in Review, so nothing has to be picked before saving. A rule, or what you chose for the same name before, still comes first.
 - Reviewing an alert is a short page with the account and category filled in. Refunds, money paid back, borrowed money and transfers are behind "Not a normal payment?".
 - Setting up automatic capture is three short pages: what it does, which banks, and the switch in Android.

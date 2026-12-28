@@ -88,7 +88,7 @@ private fun captureView(settings: CaptureSettings, accounts: List<String>): Capt
     // Coming back from Android's settings, or from installing an app, may have changed both.
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); visit++; CaptureLink.reconnect(context); onPauseOrDispose { } }
     val apps by produceState<List<SourceApp>?>(null, visit) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
-    val banks = remember(accounts) { BankSenders.among(accounts) }
+    val banks = remember(accounts, apps) { BankSenders.among(accounts, apps.orEmpty().map { it.packageName }.toSet()) }
     val sources = remember(apps, banks, packages, senders, declined, enabled) { settings.sources(banks, apps.orEmpty().map { it.packageName }.toSet()) }
     return CaptureView(apps, banks, sources, CaptureLink.status(enabled, access, sources.any, link))
 }
@@ -110,7 +110,7 @@ private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
         if (v.apps == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
         else {
             own.forEach { (b, p) -> val here = p in installed; val on = p in v.sources.apps
-                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in declined) stringResource(R.string.app_new) else null, on && here, here) { settings.setPackage(p, it) } }
+                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in declined) stringResource(R.string.app_new) else null, on && here, here) { settings.setBankApp(b, p, it, v.sources.apps) } }
             // Anything else the user chose by hand.
             (v.sources.apps - own.map { it.second }.toSet()).sortedBy { installed[it]?.label ?: it }.forEach { p -> tick(null, p, installed[p]?.label ?: p, if (p !in installed) stringResource(R.string.app_not_here) else null, true, true) { settings.setPackage(p, it) } }
             Row(Modifier.fillMaxWidth().clickableRow { choosing = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.Add, null, Modifier.padding(horizontal = 8.dp).size(20.dp), MaterialTheme.colorScheme.primary); Text(stringResource(R.string.more_apps), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
@@ -129,9 +129,11 @@ private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
 
 @Composable
 private fun AppsDialog(settings: CaptureSettings, v: CaptureView, close: () -> Unit) = AlertDialog(close, { TextButton(close) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
-    Column { Text(stringResource(R.string.capture_unverified), style = MaterialTheme.typography.bodyMedium)
-        LazyColumn(Modifier.heightIn(max = 360.dp)) { items(v.apps.orEmpty(), key = { it.packageName }) { a -> val on = a.packageName in v.sources.apps
-            ListItem({ Text(a.label) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setPackage(a.packageName, it) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
+    // Banks, microfinance banks and wallets only. Their packages are known exactly, so no other app can be read by mistake.
+    val found = v.apps.orEmpty().mapNotNull { x -> BankSenders.ofPackage(x.packageName)?.let { it to x } }.sortedBy { it.first.name.lowercase() }
+    if (found.isEmpty()) Text(stringResource(R.string.no_bank_apps))
+    else LazyColumn(Modifier.heightIn(max = 420.dp)) { items(found, key = { it.second.packageName }) { (b, x) -> val on = x.packageName in v.sources.apps
+        ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setBankApp(b, x.packageName, it, v.sources.apps) }, supportingContent = if (x.label != b.name) ({ Text(x.label) }) else null, leadingContent = { SourceIcon(b, x.packageName) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
 })
 
 /** The last thing shown before Android's own question: exactly what will be read and what happens to it. */

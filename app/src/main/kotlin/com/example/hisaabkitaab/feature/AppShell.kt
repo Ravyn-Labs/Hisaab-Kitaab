@@ -66,7 +66,9 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val rows by vm.activity.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
-    if (!onboarded) return SetupScreen(vm, data, prefs, capture, onOnboarded)
+    val setUp = remember { booleanArrayOf(false) }
+    // A reminder tapped during first launch is only a way in. It waits in Review, and setting up ends on Home.
+    if (!onboarded) { setUp[0] = true; return SetupScreen(vm, data, prefs, capture) { external.value?.let { if (it.add == null && !it.due && it.sharedText == null) external.value = null }; onOnboarded() } }
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +85,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     var paste by remember { mutableStateOf<String?>(null) }
     var pairing by remember { mutableStateOf<Pair<com.example.hisaabkitaab.data.local.CaptureDraftEntity, com.example.hisaabkitaab.data.local.CaptureDraftEntity>?>(null) }
     var reporting by remember { mutableStateOf<ReportedBalance?>(null) }
+    LaunchedEffect(Unit) { if (setUp[0]) { setUp[0] = false; tab = Tab.HOME; settings = false; managing = false; regular = false; if (external.value == null) reviewing = false } }
     val request by external.collectAsStateWithLifecycle()
     LaunchedEffect(request, overview != null) { request?.let {
         managing = false; settings = false

@@ -195,7 +195,7 @@
     <string name="capture_no_apps">No sources selected</string>
     <string name="capture_access">Allow notification access</string>
     <string name="capture_access_help">Android settings</string>
-    <string name="capture_apps">Choose apps</string>
+    <string name="capture_apps">Bank apps</string>
     <string name="capture_senders">Bank SMS senders</string>
     <string name="sender_yours">Your banks</string>
     <string name="sender_banks">Banks and wallets</string>
@@ -205,7 +205,7 @@
     <string name="capture_sender">Sender</string>
     <string name="capture_sender_known">This sender is already added.</string>
     <string name="capture_prompts">Reminders to review</string>
-    <string name="capture_unverified">Bank formats are not verified. Review every detection.</string>
+    <string name="no_bank_apps">No known bank or wallet app was found on this phone. You can add the bank\'s SMS sender instead.</string>
     <string name="not_now">Not now</string>
     <plurals name="pending_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
     <string name="err_csv_empty">That file has no rows to import.</string>
@@ -857,7 +857,7 @@
     <string name="suggested_category">Suggested category: %1$s</string>
 
     <!-- Capture: sources, status and help -->
-    <string name="more_apps">More apps</string>
+    <string name="more_apps">Choose bank apps</string>
     <string name="app_not_here">App not found on this phone</string>
     <string name="app_new">Not read yet. Tap to add</string>
     <string name="senders_none">None chosen</string>
@@ -948,7 +948,7 @@
     <string name="bank_sms">SMS</string>
     <string name="bank_neither">App not on this phone. Add its SMS sender below</string>
     <string name="add_bank">Add another bank</string>
-    <string name="add_by_app">Choose an app</string>
+    <string name="add_by_app">Choose a bank app</string>
     <string name="add_by_sms">Add an SMS sender</string>
     <string name="switch_title">One switch in Android</string>
     <string name="switch_body">The next page is Android\'s. Find Hisaab Kitaab and turn it on.</string>
