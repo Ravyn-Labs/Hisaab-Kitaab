@@ -9,6 +9,8 @@
 - Both pans of the scale stay in sight while an amount is typed. The card is lower, the line under the amount takes room only when it says something, and on a shorter screen the scale draws itself a little smaller.
 - Home no longer leaves an empty space above Recent activity when nothing is waiting.
 - Large buttons give a little when pressed, a missing amount or account shakes once, and the pages of first launch slide in from the side they lie on. Nothing moves when animations are turned off on the phone.
+- The number pad has three keys in every row, with 0 in the middle. Making a new category comes after the existing ones.
+- Fixed: on a narrow screen, or with a large display size, the names of accounts in first launch were squeezed into one letter a line. The number pad is lower there and no longer covers the balance.
 - "Other" is chosen from the start, on the number pad and in Review, so nothing has to be picked before saving. A rule, or what you chose for the same name before, still comes first.
 - Reviewing an alert is a short page with the account and category filled in. Refunds, money paid back, borrowed money and transfers are behind "Not a normal payment?".
 - Setting up automatic capture is three short pages: what it does, which banks, and the switch in Android.

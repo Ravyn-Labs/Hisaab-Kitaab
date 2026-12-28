@@ -177,14 +177,16 @@ fun AddBar(
             // A tap outside closes either. An amount already typed can be brought back from the message that follows.
             if (open) Box(Modifier.fillMaxSize().pointerInput(mode) { detectTapGestures { onClose() } })
             val room = maxHeight - 96.dp
-            val target = ((if (pad.editing == null) 326 + 130 * large + (if (pad.calculating) 48 else 0) else 318 + 46 * large) + (if (pad.telling) TellHeight * large else 0f)).dp.coerceAtMost(room)
+            // On a short screen the keys are a little lower, so the balance is not covered. On a narrow one the tools are words without icons, so all four fit.
+            val short = maxHeight < 720.dp; val narrow = maxWidth < 350.dp
+            val target = ((if (pad.editing == null) 329 + 130 * large + (if (pad.calculating) 48 else 0) else 321 + 46 * large) + (if (pad.telling) TellHeight * large else 0f) - (if (short) 22 else 0)).dp.coerceAtMost(room)
             val under = WindowInsets.navigationBars.getBottom(LocalDensity.current); val top = with(LocalDensity.current) { (maxHeight - 12.dp - target).toPx() - under }; SideEffect { pad.top = top }
             val height by animateDpAsState(target, tween(180, easing = Swift), label = "height")
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp - 6.dp * grown).padding(bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth().height(height)) {
                 CompositionLocalProvider(LocalContentColor provides if (open) a.padInk else Color.White) {
                     Box(Modifier.matchParentSize().graphicsLayer { shape = grow(BarHeight.toPx(), 0f, (24 + 6 * grown).dp.toPx(), grown); clip = true; shadowElevation = 8.dp.toPx(); ambientShadowColor = a.bar; spotShadowColor = a.bar }.background(lerp(a.bar, a.pad, grown))) {
                         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
-                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, accounts, categories, preview, onFavourite, onClose, onDetails, onCategories, onSave) }
+                        Layer(mode == BarMode.PAD) { PadKeys(pad, large, short, narrow, accounts, categories, preview, onFavourite, onClose, onDetails, onCategories, onSave) }
                         if (!open) BoxWithConstraints(Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp).fillMaxWidth().height(BarHeight).graphicsLayer { alpha = (1 - grown * 2.5f).coerceIn(0f, 1f) }) {
                             // The place you are in has a light behind it, which slides to the next one. Away from all four there is none. The middle is kept for +.
                             val each = maxWidth / (BarTabs.size + 1); var last by remember { mutableIntStateOf(tab ?: 0) }; if (tab != null) last = tab
@@ -232,7 +234,7 @@ private fun NavItem(t: BarTab, on: Boolean, modifier: Modifier, onClick: () -> U
 }
 
 @Composable
-private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit, onBack: () -> Unit, onDetails: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit) {
+private fun PadKeys(pad: Pad, large: Float, short: Boolean, narrow: Boolean, accounts: List<AccountBalance>, categories: List<CategoryEntity>, preview: PadPreview?, onFavourite: (String) -> Unit, onBack: () -> Unit, onDetails: () -> Unit, onCategories: () -> Unit, onSave: () -> Unit) {
     val a = LocalAccents.current; val h = haptics(); val income = pad.type == AddType.INCOME; val adding = pad.editing == null
     val account = accounts.find { it.id == pad.accountId }; val round = RoundedCornerShape(13.dp)
     var choosing by remember { mutableStateOf(false) }; var noting by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
@@ -258,8 +260,8 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
             Text(pad.shown(), Modifier.weight(1f, false), color = ink, autoSize = TextAutoSize.StepBased(18.sp, 42.sp, 1.sp), fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
         }
         // What this would do, before anything is recorded. It warns without blocking, like the full form does.
-        val short = adding && !income && account != null && (account.kind == AccountKind.CASH || account.kind == AccountKind.DIGITAL_WALLET) && pad.minor > account.balanceMinor
-        val warning = pad.error?.let { stringResource(it) } ?: if (short) stringResource(R.string.below_zero, account.name) else null
+        val lacking = adding && !income && account != null && (account.kind == AccountKind.CASH || account.kind == AccountKind.DIGITAL_WALLET) && pad.minor > account.balanceMinor
+        val warning = pad.error?.let { stringResource(it) } ?: if (lacking) stringResource(R.string.below_zero, account.name) else null
         val sum = if (pad.isSum && pad.minor > 0) "= " + formatPkr(pad.minor).removePrefix("Rs. ") else null
         val told = warning ?: sum ?: pad.justSaved?.let { stringResource(R.string.saved_one, money(it)) } ?: preview?.takeIf { adding && pad.minor > 0 }?.let { p -> val over = p.over
             if (over != null) stringResource(R.string.over_budget_by, over.first ?: stringResource(R.string.your_budget), money(over.second)) else p.budgetLeft?.let { stringResource(R.string.budget_would_leave, money(it)) } }
@@ -275,16 +277,15 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
                 @Composable fun chip(c: CategoryEntity) { val on = pad.categoryId == c.id
                     Row(Modifier.fillMaxHeight().clip(round).background(if (on) a.padOn else a.padKey).combinedClickable(role = Role.RadioButton, onLongClickLabel = favourite, onLongClick = { h.done(); onFavourite(c.id) }) { h.pick(); pad.categoryId = c.id }.semantics { selected = on; customActions = listOf(CustomAccessibilityAction(favourite) { onFavourite(c.id); true }) }.padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                         val ink = if (on) a.onPadOn else a.padInk; Icon(if (c.id in marked) Icons.Outlined.StarOutline else categoryIcon(c), null, Modifier.size(18.dp), ink); Text(c.name, color = ink, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) } }
-                sorted.take(5).forEach { chip(it) }
+                sorted.forEach { chip(it) }
                 Row(Modifier.fillMaxHeight().clip(round).border(1.5.dp, a.padSoft, round).tappable(onCategories).padding(start = 9.dp, end = 13.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Text(stringResource(R.string.custom), fontSize = 15.sp, fontWeight = FontWeight.Medium) }
-                sorted.drop(5).forEach { chip(it) }
             }
             // With large text they keep their words and the row can be moved instead.
             val roomy = large < 1.12f
             Row(Modifier.fillMaxWidth().height(40.dp * large).then(if (roomy) Modifier else Modifier.horizontalScroll(rememberScrollState())), Arrangement.spacedBy(if (roomy) 0.dp else 14.dp)) {
                 @Composable fun part(w: Float) = if (roomy) Modifier.weight(w) else Modifier.widthIn(max = 200.dp)
                 @Composable fun tool(icon: ImageVector, text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) = Row(modifier.fillMaxHeight().clip(round).tappable(onClick).padding(horizontal = 4.dp), Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                    val ink = if (on) a.go else a.padSoft; Icon(icon, null, Modifier.size(16.dp), ink); Text(text, color = ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    val ink = if (on) a.go else a.padSoft; if (!narrow || !roomy) Icon(icon, null, Modifier.size(16.dp), ink); Text(text, color = ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 tool(Icons.Outlined.Edit, pad.note.ifBlank { stringResource(R.string.note) }, pad.note.isNotBlank(), part(1f)) { noting = true }
                 Box(part(1f)) { var days by remember { mutableStateOf(false) }; val today = LocalDate.now().toEpochDay()
                     tool(Icons.Outlined.CalendarToday, dayLabel(pad.epochDay), pad.epochDay != today, if (roomy) Modifier.fillMaxWidth() else Modifier) { days = true }
@@ -300,10 +301,10 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
                 val name = stringResource(when (o) { '+' -> R.string.op_plus; '−' -> R.string.op_minus; '×' -> R.string.op_times; else -> R.string.op_divide })
                 Box(Modifier.weight(1f).fillMaxHeight().clip(round).background(a.tile).tappable { pad.press(o.toString()) }.semantics { contentDescription = name }, Alignment.Center) { Text(o.toString(), fontSize = 22.sp, fontWeight = FontWeight.Medium) } } }
         }
-        Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(if (short) 4.dp else 6.dp)) { val tall = if (short) 40.dp else 44.dp
             @Composable fun RowScope.key(k: String) = Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(a.padKey).tappable { pad.press(k) }, Alignment.Center) { Text(k, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
-            listOf("123", "456", "789").forEach { r -> Row(Modifier.height(44.dp), Arrangement.spacedBy(6.dp)) { r.forEach { key(it.toString()) } } }
-            Row(Modifier.height(44.dp), Arrangement.spacedBy(6.dp)) { key("."); key("0"); key("000")
+            listOf("123", "456", "789").forEach { r -> Row(Modifier.height(tall), Arrangement.spacedBy(6.dp)) { r.forEach { key(it.toString()) } } }
+            Row(Modifier.height(tall), Arrangement.spacedBy(6.dp)) { key("."); key("0")
                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(a.padKey).combinedClickable(role = Role.Button, onLongClickLabel = stringResource(R.string.clear), onLongClick = { h.done(); pad.clear() }) { h.tick(); pad.press(Pad.DELETE) }, Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.delete_digit), Modifier.size(22.dp)) } }
         }
       }

@@ -14,7 +14,7 @@ import java.time.LocalDate
 /** The scale, the bar that grows, and the number pad. */
 @OptIn(ExperimentalTestApi::class)
 class HomeTest : ScreenTest() {
-    private fun quick(type: String, vararg keys: String) { icon("Add"); tap(type); keys.forEach { tap(it) } }
+    private fun quick(type: String, vararg keys: String) { icon("Add"); tap(type); keys.forEach { k -> if (k == "000") repeat(3) { tap("0") } else tap(k) } }
     private fun scale() = ui.onNode(SemanticsMatcher("scale") { n -> n.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Image }).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
     /** Opened directly, because the row may sit behind the bar. Its buttons must then be where a finger can reach them. */
     private fun row(t: String) { ui.onNode(hasText(t) and hasClickAction()).press(); ui.waitForIdle() }

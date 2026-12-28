@@ -167,7 +167,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                     Box(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).clickableRow { breakdown = true }.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
                         Row(Modifier.heightIn(min = 48.dp).padding(end = 148.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(if (change != 0L) R.string.balance_if_saved else if (now) R.string.combined_balance else R.string.combined_today), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f, false), fontWeight = if (change != 0L) FontWeight.SemiBold else FontWeight.Normal)
+                            Text(stringResource(if (change != 0L) R.string.balance_if_saved else if (now) R.string.combined_balance else R.string.combined_today), color = a.airSoft, autoSize = TextAutoSize.StepBased(12.sp, 15.sp, .5.sp), maxLines = 1, lineHeight = 20.sp, modifier = Modifier.weight(1f, false), fontWeight = if (change != 0L) FontWeight.SemiBold else FontWeight.Normal)
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.see_accounts), Modifier.size(20.dp), a.airSoft)
                         }
                         Balance(money(o.liquid + change))

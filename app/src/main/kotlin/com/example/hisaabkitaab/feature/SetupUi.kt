@@ -156,17 +156,23 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
         } } }
         if (list.isNotEmpty()) {
             Text(stringResource(R.string.selected_accounts), Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            BoxWithConstraints { val narrow = maxWidth - 264.dp < 100.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)) { list.forEachIndexed { i, a -> key(a.uid) {
                 val on = open == a.uid; val noName = tried && a.name.isBlank()
                 Column {
-                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    // On a narrow screen, or with large text, the balance goes under the name, which would otherwise be left a letter wide.
+                    @Composable fun balance(modifier: Modifier) {
+                        val label = a.name + ", " + stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)
+                        OutlinedTextField(a.balance, { v -> edit(i) { copy(balance = v.take(18)) } }, modifier.semantics { contentDescription = label }, placeholder = { Text(stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.owed else R.string.account_hint)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = wrong(a), shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (i < list.lastIndex) ImeAction.Next else ImeAction.Done), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onDone = { focus.clearFocus() }))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, bottom = if (narrow) 0.dp else 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         InstitutionIcon(a.name, a.kind)
                         Text(a.name.ifBlank { stringResource(R.string.other_bank) }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        val label = a.name + ", " + stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)
-                        OutlinedTextField(a.balance, { v -> edit(i) { copy(balance = v.take(18)) } }, Modifier.width(138.dp).semantics { contentDescription = label }, placeholder = { Text(stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.owed else R.string.account_hint)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = wrong(a), shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (i < list.lastIndex) ImeAction.Next else ImeAction.Done), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onDone = { focus.clearFocus() }))
+                        if (!narrow) balance(Modifier.width(138.dp))
                         IconButton({ open = if (on) null else a.uid }) { Icon(if (on) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, stringResource(R.string.edit_named, a.name)) }
                     }
+                    if (narrow) balance(Modifier.fillMaxWidth().padding(start = 58.dp, end = 14.dp, bottom = 10.dp))
                     if (wrong(a)) Text(stringResource(R.string.err_amount_invalid_zero), Modifier.padding(start = 58.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     if (on || noName || taken(i)) Column(Modifier.padding(start = 58.dp, end = 14.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
                         val name = remember { FocusRequester() }; LaunchedEffect(on) { if (on && a.name.isBlank()) name.requestFocus() }
@@ -177,7 +183,7 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
                         FlowRow { places.find { it.name == a.place && it.kind != AccountKind.CASH }?.let { p -> TextButton({ add(p) }) { Text(stringResource(R.string.add_same_again, p.name)) } }; TextButton({ drop(i) }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) } }
                     }
                 }
-            } } }
+            } } } }
         }
         detected.take(3).forEach { r -> FilledTonalButton({ using = r }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.use_detected, stringResource(balanceName(r.draft.balanceType), money(r.draft.balanceMinor!!)) + (r.draft.accountHint?.let { " ••$it" } ?: ""))) } }
         TextButton(onStatement) { Icon(Icons.Outlined.UploadFile, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.import_statement)) }
