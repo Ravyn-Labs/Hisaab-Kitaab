@@ -60,7 +60,17 @@ abstract class ScreenTest {
     protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()
     /** The full form, where every kind of entry can be chosen. Transfer opens it directly. */
-    protected fun openForm() { icon("Add"); tap("Transfer"); wait("Save and add another"); ui.onNode(hasText("More details") and hasClickAction()).performScrollTo().press(); ui.waitForIdle() }
+    protected fun openForm() {
+        val add = hasContentDescription("Add") and hasClickAction()
+        ui.waitUntilAtLeastOneExists(add, 15_000)
+        ui.onNode(add).press()
+        val transfer = hasText("Transfer") and hasClickAction()
+        ui.waitUntilAtLeastOneExists(transfer, 15_000)
+        ui.onNode(transfer).press()
+        wait("Save and add another")
+        ui.onNode(hasText("More details") and hasClickAction()).performScrollTo().press()
+        ui.waitForIdle()
+    }
     protected fun openAdd(type: String) { openForm(); ui.onNode(hasText(type) and isSelectable() and !hasAnyAncestor(isPopup())).press() }
     protected fun openMore(kind: String) { openForm(); ui.onNode(hasText(kind) and hasClickAction()).press(); ui.waitForIdle() }
     protected fun saved() {

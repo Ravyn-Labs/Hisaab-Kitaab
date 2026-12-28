@@ -43,8 +43,40 @@ class LedgerFilesTest {
 
     @Test fun migrationsKeepRecords() {
         migrations.createDatabase("mig.db", 1).use { it.execSQL("INSERT INTO account VALUES('a','Old','CASH','PKR',NULL,0,1)") }
-        migrations.runMigrationsAndValidate("mig.db", 12, true).use { d ->
+        migrations.runMigrationsAndValidate("mig.db", 21, true).use { d ->
             d.query("SELECT name FROM account").use { c -> assertTrue(c.moveToFirst()); assertEquals("Old", c.getString(0)) }
+        }
+    }
+    @Test fun islandMigrationKeepsDraftsAndLedgerRecords() {
+        val database = "mig-island.db"
+        migrations.createDatabase(database, 20).use { old ->
+            old.execSQL("INSERT INTO account VALUES('a','Island checking','BANK','PKR',NULL,0,1)")
+            old.execSQL("""
+                INSERT INTO capture_draft
+                    (id, fingerprint, source, reasons, receivedAt, epochDay, status, parserVersion,
+                     kind, amountMinor, bank, partyHint, via)
+                VALUES ('draft', 'fingerprint', 'test', '', 1, 1, 'PENDING', 1,
+                        'TOPUP', 1250, 'example', '1234', 'IBFT')
+            """.trimIndent())
+        }
+        migrations.runMigrationsAndValidate(database, 21, true).use { upgraded ->
+            upgraded.query("SELECT name FROM account WHERE id = 'a'").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals("Island checking", row.getString(0))
+            }
+            upgraded.query("""
+                SELECT kind, amountMinor, status, bank, partyHint, via, channel
+                FROM capture_draft WHERE id = 'draft'
+            """.trimIndent()).use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals("TRANSFER", row.getString(0))
+                assertEquals(1250L, row.getLong(1))
+                assertEquals("PENDING", row.getString(2))
+                assertEquals("example", row.getString(3))
+                assertEquals("1234", row.getString(4))
+                assertEquals("IBFT", row.getString(5))
+                assertEquals("NOTIFICATION", row.getString(6))
+            }
         }
     }
     @Test fun budgetsIncludeSubcategoriesAndRefunds() = runBlocking {

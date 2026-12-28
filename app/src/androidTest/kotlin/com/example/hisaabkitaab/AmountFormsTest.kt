@@ -39,8 +39,8 @@ class AmountFormsTest : ScreenTest() {
     }
     @Test fun expenseIncomeAndTransferRefuseBadAmounts() {
         openAdd("Expense"); pick("Paid from", "Bank"); pick("Category", "Groceries"); refuses("Amount") { save() }
-        ui.onNode(hasText("Receive") and isSelectable()).performClick(); pick("Category", "Salary"); refuses("Amount") { save() }
-        ui.onNode(hasText("Transfer") and isSelectable()).performClick(); pick("To", "Cash"); refuses("Amount") { save() }
+        ui.onNode(hasText("Receive") and isSelectable()).press(); pick("Category", "Salary"); refuses("Amount") { save() }
+        ui.onNode(hasText("Transfer") and isSelectable()).press(); pick("To", "Cash"); refuses("Amount") { save() }
         field("Amount").performTextReplacement("100")
         val before = entries()
         listOf("-5" to negative, "abc" to invalid, "1.005" to precise, "99999999999" to large).forEach { (t, m) -> ui.onNode(hasText("Fee", substring = true) and hasSetTextAction()).performScrollTo().performTextReplacement(t); save(); wait(m) }

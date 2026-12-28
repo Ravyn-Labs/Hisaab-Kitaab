@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - A payment opens on a page of its own: who, how much and when, with Edit, Receipt and Reverse as buttons and everything else in one list. The category, event and note can be changed there. It replaces the row of small buttons and the old dialog.
 - Lists show the logo of the bank a payment went through, from its app on the phone, or its initials, and the time under the name. A payment from a file or typed in for an earlier day has no time.
@@ -37,6 +37,12 @@
 - "Received" for money that came in, "Receive" where you choose it. An entry without a name or a telling category is called "Money received" or by its kind, not "Other".
 - Fixed: a form that reached its end jumped up and sprang back.
 - Settings are grouped, with About at the end and deleting everything set apart.
+
+## 0.6.0
+
+- Rose is now the default design, with the shopfront Home and the scale for monthly income and spending.
+- Existing Island installations can upgrade in place and retain their records.
+- The downloadable build supports pasted and shared bank alerts. Automatic notification capture remains available in source builds.
 
 - SMS is the main source for automatic capture, and a bank's app fills in what never comes by SMS. The numbers of 23 banks and wallets are built in. Those of your own banks are shown and added when you switch capture on.
 - The scale weighs every transaction by itself again, as it first did. New ones stay on top of the pile.
@@ -78,6 +84,19 @@
 - Recent transactions say "Today" and "Yesterday".
 - New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored.
 - SMS apps that list several unread messages together are read one message at a time, and a message shown again is not added twice.
+
+## 0.4.1
+
+- Adding an entry is quicker: amount, account, date and category sit on one panel with number keys. It suggests the account you used last and puts your most used categories first. "Details" opens the full form with everything kept.
+- One colour each for money in (green) and money spent (coral), in lists, categories, budgets and charts. The chart colours are darker and easier to tell apart, also with colour blindness.
+
+## 0.4.0
+
+- New look for the whole app: coloured islands, stones and a new font, in light and dark. Every feature is still there, and how money is recorded and calculated has not changed.
+- Home: the balance, the month and your accounts sit on one island, with shortcuts to the review inbox, monthly review, split, lend and bills below it.
+- New: six dark looks to choose from in Settings.
+- New app icon, widget look and chart colours.
+- New, in builds made from source only: notification capture can read bank SMS from senders you add. Other messages are ignored, unread messages shown together are read one at a time, and a repeated one is not added twice.
 
 ## 0.3.0
 

@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.hisaabkitaab" // Provisional: not a reserved identity.
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.0"
+        versionCode = 10
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

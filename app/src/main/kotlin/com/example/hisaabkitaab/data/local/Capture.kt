@@ -42,6 +42,11 @@ data class CaptureDraftEntity(
     /** The reported balance was compared with the records, or set aside. */
     @ColumnInfo(defaultValue = "0") val balanceDone: Boolean = false,
     @ColumnInfo(defaultValue = "generic") val template: String = "generic",
+    // Preserve parsed metadata from drafts created in Island.
+    @ColumnInfo(name = "bank") val islandBank: String? = null, // Not the bank an alert is from: that is worked out by the extension of that name.
+    val partyBank: String? = null,
+    val partyHint: String? = null,
+    val via: String? = null,
 ) {
     /** What it did to the account, with any fee. */
     val effectMinor: Long? get() = amountMinor?.let { a -> when (direction) { Direction.DEBIT -> -a - (feeMinor ?: 0); Direction.CREDIT -> a - (feeMinor ?: 0); null -> null } }
