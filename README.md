@@ -13,7 +13,7 @@ A private money tracker for Pakistan. It works fully offline and reads your bank
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-682943?logo=kotlin&logoColor=white)
 ![No internet permission](https://img.shields.io/badge/internet%20permission-none-04585C)
 
-[<img src="docs/download-button.svg" height="52" alt="Download for Android">](https://github.com/Ravyn-Labs/Hisaab-Kitaab/raw/main/dist/HisaabKitaab.apk)
+[<img src="docs/download-button.svg" height="52" alt="Download for Android">](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest/download/HisaabKitaab.apk)
 
 [Features](#features) · [Install](#install) · [Privacy](#privacy) · [Build](#build-from-source) · [Contribute](#contributing)
 
@@ -77,8 +77,6 @@ It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills 
 The app is not on the Play Store, so Android may say that it does not know the developer. New versions install over old ones and keep your records. Removing the app deletes them, so make a backup first.
 
 > [!NOTE]
-> The download is 0.6.0 until 0.7.0 is signed, so it does not show everything pictured here yet.
->
 > It reads alerts that you paste or share to it. Reading them automatically from notifications is only in builds made from source, because Play Protect blocks downloaded apps that ask for notification access.
 
 ## Privacy
