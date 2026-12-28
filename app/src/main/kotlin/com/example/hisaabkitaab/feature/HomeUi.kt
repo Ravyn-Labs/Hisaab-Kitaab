@@ -1,5 +1,6 @@
 package com.example.hisaabkitaab.feature
 
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -177,10 +178,13 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                     val says = if (hidden) stringResource(R.string.scale_hidden) else stringResource(R.string.scale_says, money(income), money(spending))
                     // A tag hangs from each pan with its total. The pans are always income on the left, in right-to-left languages too.
                     val month = o.period.start.format(DateTimeFormatter.ofPattern("MMM"))
-                    Scale(scale, weights, draft, hidden, side, says, { t -> val inn = t == Side.INCOME
-                        Tag(if (now) stringResource(if (inn) R.string.income else R.string.spending) else stringResource(if (inn) R.string.month_income else R.string.month_spending, month), if (inn) o.totals.income else o.totals.spending, if (inn) a.income else a.spending, if (inn) a.onIncome else a.onSpending, side == t) { pick(t) } }) { h.pick(); pick(it) }
+                    // While an amount is typed the pans stay in sight above the card, a little smaller where the screen is short.
+                    var at by remember { mutableFloatStateOf(0f) }; val room = with(LocalDensity.current) { (pad.top - at - 6.dp.toPx()) / (minOf(LocalWindowInfo.current.containerSize.width.toFloat(), 440.dp.toPx()) / W * PansEnd) }
+                    val fit by animateFloatAsState(if (typing && at > 0 && pad.top > 0) room.coerceIn(.55f, 1f) else 1f, tween(220), label = "fit")
+                    Box(Modifier.onGloballyPositioned { if (!list.canScrollBackward) at = it.positionInRoot().y }.graphicsLayer { scaleX = fit; scaleY = fit; transformOrigin = TransformOrigin(.5f, 0f) }) { Scale(scale, weights, draft, hidden, side, says, { t -> val inn = t == Side.INCOME
+                        Tag(if (now) stringResource(if (inn) R.string.income else R.string.spending) else stringResource(if (inn) R.string.month_income else R.string.month_spending, month), if (inn) o.totals.income else o.totals.spending, if (inn) a.income else a.spending, if (inn) a.onIncome else a.onSpending, side == t) { pick(t) } }) { h.pick(); pick(it) } }
                     // The counter the scale stands on, and the sheet that lies over its edge.
-                    Box(Modifier.fillMaxWidth().height(42.dp).background(a.bar)) { Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) }
+                    Box(Modifier.fillMaxWidth().height(38.dp).background(a.bar)) { Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))) }
                 }
             }
             val s = side
@@ -195,11 +199,13 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                     }
                 }
             } else {
-                item(key = "now") {
-                    Column(Modifier.padding(horizontal = Edge).padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+                // Nothing to say, no room taken.
+                val backup = now && act.backupDays != null && o.recent.size >= 5; val told = pending > 0 || now && act.care != null || backup
+                if (told) item(key = "now") {
+                    Column(Modifier.padding(horizontal = Edge).padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
                         if (pending > 0) Waiting(Icons.Outlined.Inbox, pluralStringResource(R.plurals.to_review, pending, pending), act.inbox)
                         if (now && act.care != null) Waiting(Icons.Outlined.BatteryAlert, stringResource(R.string.care_home), act.care, R.string.care_fix)
-                        if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
+                        if (backup) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays!!, act.backupDays), act.backUp, R.string.back_up)
                     }
                 }
                 item(key = "title") { Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named), Modifier.weight(1f)); Months(o.period, months) { vm.period.value = it; side = null; close() } } }
@@ -227,7 +233,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
 private val AwningHeight = 34.dp
 
 @Composable private fun Heading(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 8.dp).semantics { heading() }, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, modifier.padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 8.dp).semantics { heading() }, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable private fun EmptyCard(icon: ImageVector, text: String) =
     Row(Modifier.padding(horizontal = Edge).fillMaxWidth().card().padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { WeightTile(icon, LocalAccents.current.tile); Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp) }
@@ -324,7 +330,7 @@ private fun Waiting(icon: ImageVector, text: String, onReview: () -> Unit, actio
 
 @Composable
 private fun GroupBy(side: Side, by: Grouping, onPick: (Grouping) -> Unit) { val h = haptics()
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp).horizontalScroll(rememberScrollState()).padding(horizontal = Edge).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).horizontalScroll(rememberScrollState()).padding(horizontal = Edge).selectableGroup(), Arrangement.spacedBy(8.dp)) {
         Grouping.entries.forEach { g ->
             val on = g == by
             Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest).selectable(on, role = Role.RadioButton) { h.pick(); onPick(g) }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.Center) {
@@ -486,6 +492,8 @@ internal fun Scale(scale: Tarazu, weights: Pair<Period, List<Weight>>?, draft: D
     }
 }
 private const val BOWL = 114f
+/** Below the lowest a pan can hang. */
+private val PansEnd = PIVOT + ARM * sin(Tarazu.TILT * PI.toFloat() / 180) + BOWL + 2
 private const val STRING = 9f
 /** The lowest point of a pan, where its tag is tied. */
 private fun under(scale: Tarazu, s: Side): Offset { val c = hang(scale.angle, s); val r = scale.swing(s) * PI.toFloat() / 180; return Offset(c.x - BOWL * sin(r), c.y + BOWL * cos(r)) }

@@ -85,8 +85,8 @@ private fun Fact(label: String, value: String, first: Boolean = false, warn: Boo
 
 /** The main button of a payment. */
 @Composable
-fun GoButton(text: String, enabled: Boolean = true, onClick: () -> Unit) { val a = LocalAccents.current
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, RoundedCornerShape(18.dp), ButtonDefaults.buttonColors(a.go, a.onGo)) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) } }
+fun GoButton(text: String, enabled: Boolean = true, height: androidx.compose.ui.unit.Dp = 56.dp, onClick: () -> Unit) { val a = LocalAccents.current
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = height), enabled, RoundedCornerShape(18.dp), ButtonDefaults.buttonColors(a.go, a.onGo)) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) } }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -263,7 +263,7 @@ private fun PageText(title: String, text: String) = Column(verticalArrangement =
 
 @Composable
 private fun PageButtons(label: Int, enabled: Boolean, go: () -> Unit, other: Int?, onOther: () -> Unit) = Column(Modifier.padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 8.dp)) {
-    GoButton(stringResource(label), enabled, go); if (other != null) TextButton(onOther, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(other), fontWeight = FontWeight.SemiBold) } }
+    GoButton(stringResource(label), enabled, onClick = go); if (other != null) TextButton(onOther, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(other), fontWeight = FontWeight.SemiBold) } }
 
 @Composable
 private fun Point(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Int, text: Int) = Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {

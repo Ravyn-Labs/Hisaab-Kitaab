@@ -63,6 +63,13 @@ class HomeTest : ScreenTest() {
         reveal("Bread"); row("Bread"); tap("Reverse"); wait("Reverse this transaction?"); ui.onAllNodes(hasText("Reverse") and hasClickAction() and hasAnyAncestor(isDialog())).onLast().press(); gone("Bread"); assertEquals(1, rows().count { it.type.name == "EXPENSE" })
         ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToIndex(0); tap("Spending"); row("Groceries"); row("Groceries"); tap("Account"); row("Bank")
     }
+    @Test fun nothingWaitingLeavesNoGapAndTheKeysStayPut() {
+        val dp = app.resources.displayMetrics.density; fun top(t: String) = ui.onNode(hasText(t)).fetchSemanticsNode().positionInRoot.y / dp
+        ui.onNodeWithText("Recent activity").assertExists(); val sheet = ui.onNode(SemanticsMatcher("scale") { n -> n.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Image }).fetchSemanticsNode().boundsInRoot.bottom / dp + 14 // The counter in front of the sheet.
+        assertTrue("${top("Recent activity") - sheet} dp", top("Recent activity") - sheet < 34)
+        // A warning makes the card grow upwards only.
+        quick("Expense"); val key = ui.onNode(hasText("5") and hasClickAction()).fetchSemanticsNode().positionInRoot.y; tap("Add expense"); wait("Enter an amount"); assertEquals(key, ui.onNode(hasText("5") and hasClickAction()).fetchSemanticsNode().positionInRoot.y, 1f)
+    }
     @Test fun nothingHasToBeChosenBeforeSaving() {
         quick("Expense", "7", "5"); tap("Add expense"); wait("Other added"); quick("Receive", "9"); tap("Add money received"); wait("Received Rs. 9")
         val all = rows().filter { it.type.name != "OPENING" }; assertEquals(2, all.size); assertTrue(all.all { it.categoryName == "Other" && it.clock() != null })

@@ -6,6 +6,8 @@
 - Lists show the logo of the bank a payment went through, from its app on the phone, or its initials, and the time under the name. A payment from a file or typed in for an earlier day has no time.
 - Recent activity comes before Coming up on Home.
 - The number pad is a light card with larger figures and icons on the categories. Calculator, note and date are on the card; More has the full form, adding another, and Clear.
+- Both pans of the scale stay in sight while an amount is typed. The card is lower, the line under the amount takes room only when it says something, and on a shorter screen the scale draws itself a little smaller.
+- Home no longer leaves an empty space above Recent activity when nothing is waiting.
 - "Other" is chosen from the start, on the number pad and in Review, so nothing has to be picked before saving. A rule, or what you chose for the same name before, still comes first.
 - Reviewing an alert is a short page with the account and category filled in. Refunds, money paid back, borrowed money and transfers are behind "Not a normal payment?".
 - Setting up automatic capture is three short pages: what it does, which banks, and the switch in Android.

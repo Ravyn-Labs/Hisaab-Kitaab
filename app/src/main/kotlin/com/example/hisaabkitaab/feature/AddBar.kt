@@ -95,6 +95,9 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
     var justSaved by mutableStateOf<Long?>(null)
     /** Just saved, and not on the scale yet. */
     var savedId by mutableStateOf<String?>(null)
+    /** A line under the amount has something to say, and where the open card ends at the top, in pixels. Home fits the scale above it. */
+    var telling by mutableStateOf(false)
+    var top by mutableFloatStateOf(0f)
 
     val isSum get() = text.any { it in PadCalculator.OPERATORS }
     val parsed get() = if (isSum) PadCalculator.evaluate(text)?.let { Money.parse(it.stripTrailingZeros().toPlainString()) } ?: Money.ParseResult.Invalid(Money.Reason.MALFORMED) else Money.parse(text)
@@ -137,6 +140,7 @@ private fun Modifier.tappable(onClick: () -> Unit) = composed { val h = haptics(
 private fun Modifier.tappable(source: androidx.compose.foundation.interaction.MutableInteractionSource, onClick: () -> Unit) = composed { val h = haptics(); clickable(source, LocalIndication.current, role = Role.Button) { h.tick(); onClick() } }
 
 private val BarHeight = 68.dp
+private const val TellHeight = 18f
 private val PlateWidth = 50.dp
 private val PlateHeight = 32.dp
 private val PlateTop = 8.dp
@@ -170,7 +174,8 @@ fun AddBar(
             // A tap outside closes either. An amount already typed can be brought back from the message that follows.
             if (open) Box(Modifier.fillMaxSize().pointerInput(mode) { detectTapGestures { onClose() } })
             val room = maxHeight - 96.dp
-            val target = (if (pad.editing == null) 332 + 154 * large + (if (pad.calculating) 48 else 0) else 326 + 70 * large).dp.coerceAtMost(room)
+            val target = ((if (pad.editing == null) 326 + 130 * large + (if (pad.calculating) 48 else 0) else 318 + 46 * large) + (if (pad.telling) TellHeight * large else 0f)).dp.coerceAtMost(room)
+            val under = WindowInsets.navigationBars.getBottom(LocalDensity.current); val top = with(LocalDensity.current) { (maxHeight - 12.dp - target).toPx() - under }; SideEffect { pad.top = top }
             val height by animateDpAsState(target, tween(180, easing = Swift), label = "height")
             Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp - 6.dp * grown).padding(bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth().height(height)) {
                 CompositionLocalProvider(LocalContentColor provides if (open) a.padInk else Color.White) {
@@ -244,7 +249,7 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
             }
         }
         val spoken = stringResource(R.string.amount) + ", Rs. " + pad.shown()
-        Row(Modifier.fillMaxWidth().height(50.dp * large).clearAndSetSemantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }, Arrangement.Center, Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(46.dp * large).clearAndSetSemantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }, Arrangement.Center, Alignment.CenterVertically) {
             val ink = if (pad.text.isEmpty()) a.padSoft else a.padInk
             Text("Rs.", Modifier.padding(end = 6.dp), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(pad.shown(), Modifier.weight(1f, false), color = ink, autoSize = TextAutoSize.StepBased(18.sp, 42.sp, 1.sp), fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
@@ -255,13 +260,15 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
         val sum = if (pad.isSum && pad.minor > 0) "= " + formatPkr(pad.minor).removePrefix("Rs. ") else null
         val told = warning ?: sum ?: pad.justSaved?.let { stringResource(R.string.saved_one, money(it)) } ?: preview?.takeIf { adding && pad.minor > 0 }?.let { p -> val over = p.over
             if (over != null) stringResource(R.string.over_budget_by, over.first ?: stringResource(R.string.your_budget), money(over.second)) else p.budgetLeft?.let { stringResource(R.string.budget_would_leave, money(it)) } }
-        Text(told.orEmpty(), Modifier.fillMaxWidth().height(20.dp * large).semantics { liveRegion = LiveRegionMode.Polite }, color = if (warning != null || sum == null && pad.justSaved == null && pad.minor > 0 && preview?.over != null) a.padWarn else a.padSoft, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        // It takes room only while it says something. The card then grows upwards, so the keys stay under the finger.
+        SideEffect { pad.telling = told != null }; val telling by animateDpAsState(if (told != null) TellHeight.dp * large else 0.dp, tween(180, easing = Swift), label = "telling")
+        Text(told.orEmpty(), Modifier.fillMaxWidth().height(telling).semantics { liveRegion = LiveRegionMode.Polite }, color = if (warning != null || sum == null && pad.justSaved == null && pad.minor > 0 && preview?.over != null) a.padWarn else a.padSoft, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         if (adding) {
             val direction = if (income) CategoryDirection.INCOME else CategoryDirection.EXPENSE; val favourite = stringResource(R.string.favourite)
             val first = remember(pad.key) { pad.categoryId } // Leads, and stays put while others are tried.
             val marked = preview?.favourites.orEmpty(); val used = preview?.uses.orEmpty()
             val sorted = categories.filter { it.direction == direction }.sortedWith(compareByDescending<CategoryEntity> { it.id == pad.created }.thenByDescending { it.id == first }.thenByDescending { it.id in marked }.thenByDescending { used[it.id] ?: 0L })
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(44.dp * large).horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(44.dp * large).horizontalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(7.dp)) {
                 @Composable fun chip(c: CategoryEntity) { val on = pad.categoryId == c.id
                     Row(Modifier.fillMaxHeight().clip(round).background(if (on) a.padOn else a.padKey).combinedClickable(role = Role.RadioButton, onLongClickLabel = favourite, onLongClick = { h.done(); onFavourite(c.id) }) { h.pick(); pad.categoryId = c.id }.semantics { selected = on; customActions = listOf(CustomAccessibilityAction(favourite) { onFavourite(c.id); true }) }.padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                         val ink = if (on) a.onPadOn else a.padInk; Icon(if (c.id in marked) Icons.Outlined.StarOutline else categoryIcon(c), null, Modifier.size(18.dp), ink); Text(c.name, color = ink, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1) } }
@@ -299,7 +306,7 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
       }
         // Never scrolled away, however small the screen or large the text.
         Spacer(Modifier.height(8.dp))
-        GoButton(stringResource(if (!adding) R.string.save else if (income) R.string.add_received else R.string.add_expense), !pad.saving, onSave)
+        GoButton(stringResource(if (!adding) R.string.save else if (income) R.string.add_received else R.string.add_expense), !pad.saving, 52.dp, onSave)
     }
 }
 
