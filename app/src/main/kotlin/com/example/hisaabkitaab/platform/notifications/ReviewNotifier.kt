@@ -15,16 +15,18 @@ import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.app.HisaabApp
 import com.example.hisaabkitaab.app.MainActivity
 import com.example.hisaabkitaab.app.OpenResult
+import com.example.hisaabkitaab.domain.capture.BankSender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Quiet prompts with no amount, merchant or account, so nothing leaks onto a lock screen. */
+/** Quiet prompts with no amount, name or account. Who sent the alert shows as a logo, and only on an unlocked phone. */
 object ReviewNotifier {
     private const val CHANNEL = "capture"
     const val EXTRA_DRAFT = "draft"
 
-    fun show(context: Context, draftId: String) {
+    /** [bank] and [app] say whose logo to show. It is left out on a locked screen. */
+    fun show(context: Context, draftId: String, bank: BankSender? = null, app: String? = null) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -37,6 +39,8 @@ object ReviewNotifier {
         val ignore = PendingIntent.getBroadcast(context, 0, Intent(context, IgnoreDraftReceiver::class.java).setData(uri).putExtra(EXTRA_DRAFT, draftId), flags)
         manager.notify(draftId, 1, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.notify_title)).setContentText(context.getString(R.string.notify_text))
+            .setLargeIcon(BankFace.large(context, bank, app))
+            .setPublicVersion(NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(context.getString(R.string.notify_title)).setContentText(context.getString(R.string.notify_text)).build())
             .setContentIntent(review).setAutoCancel(true).setSilent(true).setGroup(CHANNEL).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(0, context.getString(R.string.review), review)
             .addAction(NotificationCompat.Action.Builder(0, context.getString(R.string.ignore), ignore).setAuthenticationRequired(true).build())

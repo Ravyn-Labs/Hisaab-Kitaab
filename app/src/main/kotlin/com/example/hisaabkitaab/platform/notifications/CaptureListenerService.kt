@@ -7,6 +7,8 @@ import androidx.core.app.NotificationCompat
 import com.example.hisaabkitaab.app.HisaabApp
 import com.example.hisaabkitaab.app.OpenResult
 import com.example.hisaabkitaab.data.local.Channel as AlertChannel
+import com.example.hisaabkitaab.data.local.DraftStatus
+import com.example.hisaabkitaab.data.local.bank
 import com.example.hisaabkitaab.data.repository.CaptureResult
 import com.example.hisaabkitaab.domain.capture.BankSenders
 import com.example.hisaabkitaab.domain.capture.SmsSender
@@ -94,7 +96,7 @@ class CaptureListenerService : NotificationListenerService() {
         // There is nothing to wait for when this bank's own number is not read: another bank's SMS is about something else.
         val bank = BankSenders.ofPackage(a.packageName)
         val expected = a.sender == null && (if (bank == null) app.capture.senders.value.isNotEmpty() else bank.senders.any(app.capture::allowsSender))
-        if (expected) { app.capture.owe(r.id, System.currentTimeMillis() + SMS_WAIT); promptLater(r.id, System.currentTimeMillis() + SMS_WAIT) } else ReviewNotifier.show(this, r.id)
+        if (expected) { app.capture.owe(r.id, System.currentTimeMillis() + SMS_WAIT); promptLater(r.id, System.currentTimeMillis() + SMS_WAIT) } else prompt(services, r.id)
     }
 
     /** Asks at [at], unless the alert was dealt with or capture was switched off in the meantime. */
@@ -102,8 +104,10 @@ class CaptureListenerService : NotificationListenerService() {
         delay((at - System.currentTimeMillis()).coerceIn(0, SMS_WAIT))
         if (!app.capture.settle(id) || !app.capture.enabled.value) return@launch // Another run already asked.
         val services = (app.open() as? OpenResult.Ready)?.services ?: return@launch
-        if (services.capture.waiting(id)) ReviewNotifier.show(this@CaptureListenerService, id)
+        prompt(services, id)
     }
+    private suspend fun prompt(services: com.example.hisaabkitaab.app.LedgerServices, id: String) { val d = services.db.capture().draft(id)?.takeIf { it.status == DraftStatus.PENDING } ?: return
+        ReviewNotifier.show(this, id, d.bank, d.source.takeIf { d.channel == AlertChannel.NOTIFICATION }) }
 
     private companion object { const val SMS_WAIT = 120_000L }
 }

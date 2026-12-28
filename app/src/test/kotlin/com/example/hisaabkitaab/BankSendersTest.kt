@@ -11,11 +11,13 @@ class BankSendersTest {
         BankSenders.all.forEach { b -> assertEquals(b, BankSenders.of(b.name)); b.senders.forEach { assertEquals(b, BankSenders.ofSender(it)) } }
     }
     @Test fun accountNamesFindTheirBank() = mapOf("Meezan Bank 2" to "Meezan Bank", "my hbl salary" to "HBL", "HBL Konnect" to "HBL Konnect", "Konnect by HBL" to "HBL Konnect", "Habib Metro" to "HabibMetro", "Bank Al-Habib" to "Bank AL Habib", "Habib Bank" to "HBL",
-        "MCB" to "MCB Bank", "BOP" to "Bank of Punjab", "Jazz Cash" to "JazzCash", "Alfalah card" to "Bank Alfalah").forEach { (account, bank) -> assertEquals(account, bank, BankSenders.of(account)?.name) }
+        "MCB" to "MCB Bank", "BOP" to "Bank of Punjab", "Jazz Cash" to "JazzCash", "Alfalah card" to "Bank Alfalah", "MCB Islamic" to "MCB Islamic Bank", "HBL Microfinance Bank" to "HBL Microfinance Bank", "Bank Islami" to "BankIslami", "UBank" to "U Bank", "JS Bank" to "JS Bank", "DOST by Mobilink" to "Mobilink Bank").forEach { (account, bank) -> assertEquals(account, bank, BankSenders.of(account)?.name) }
     /** A wrong match would read somebody else's messages, or miss the right ones without saying so. */
-    @Test fun similarNamesAreNotGuessed() = listOf("MCB Islamic", "HBL Microfinance Bank", "Cash", "Bank", "", "Habib", "Dubble", "Shopping", "BankIslami").forEach { assertNull(it, BankSenders.of(it)) }
+    @Test fun similarNamesAreNotGuessed() = listOf("HBL Asset", "MCB Funds", "NBP Funds", "Cash", "Bank", "", "Habib", "Dubble", "Shopping", "Samba dance class").forEach { assertNull(it, BankSenders.of(it)) }
     @Test fun aNumberNoBankConfirmedIsNeverOnByItself() {
         assertTrue(BankSenders.all.filter { it.proof == Proof.LISTED }.none { it.byDefault })
         assertEquals(listOf("Meezan Bank", "JazzCash"), BankSenders.among(listOf("Cash", "Meezan Bank", "Meezan Bank 2", "JazzCash")).map { it.name })
     }
+    @Test fun everyAppBelongsToOneBankAndEveryBankHasAMark() { val apps = BankSenders.all.flatMap { it.packages }; assertEquals(apps.size, apps.toSet().size); assertTrue(apps.size >= 35)
+        BankSenders.all.forEach { b -> assertTrue(b.name, b.mark.length in 1..3); b.packages.forEach { assertEquals(b, BankSenders.ofPackage(it)) } } }
 }

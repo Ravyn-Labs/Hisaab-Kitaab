@@ -39,6 +39,12 @@ class CaptureSettings(private val context: Context) {
     /** The user agreed at least once. From then on nothing is ticked for them, and new finds are only shown. */
     val settled get() = prefs.contains("consentAt")
 
+    /** Phone settings the user says are on, because no app can read them, and whether to stop asking on Home. */
+    val cared = MutableStateFlow(prefs.getStringSet("cared", emptySet())!!.toSet())
+    val careLater = MutableStateFlow(prefs.getBoolean("careLater", false))
+    fun setCared(id: String, on: Boolean) { val next = if (on) cared.value + id else cared.value - id; prefs.edit { putStringSet("cared", next) }; cared.value = next }
+    fun setCareLater(v: Boolean) { prefs.edit { putBoolean("careLater", v) }; careLater.value = v }
+
     /** What the user unticked: "app:" and a package, or "sms:" and a number. Never ticked again by itself. */
     val declined = MutableStateFlow(prefs.getStringSet("declined", emptySet())!!.toSet())
     private fun decline(items: Collection<String>, off: Boolean) { val next = if (off) declined.value + items else declined.value - items.toSet(); prefs.edit { putStringSet("declined", next) }; declined.value = next }
@@ -79,7 +85,7 @@ class CaptureSettings(private val context: Context) {
     private fun saveSenders(next: Set<String>) { prefs.edit { putStringSet("senders", next) }; senders.value = next }
 
     fun allows(name: String) = enabled.value && name in packages.value && name != messagingApp()
-    fun clear() { CaptureLink.stop(); prefs.edit { clear() }; enabled.value = false; packages.value = emptySet(); senders.value = emptySet(); hidden.value = false; declined.value = emptySet() }
+    fun clear() { CaptureLink.stop(); prefs.edit { clear() }; enabled.value = false; packages.value = emptySet(); senders.value = emptySet(); hidden.value = false; declined.value = emptySet(); cared.value = emptySet(); careLater.value = false }
 
     /** The SMS app is read only for approved senders, so this is false until there is one. */
     fun readsSmsFrom(name: String) = enabled.value && senders.value.isNotEmpty() && name == messagingApp()

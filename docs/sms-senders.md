@@ -21,3 +21,48 @@ Looked up on 27 December 2026. Numbers change, so report one that is wrong. The 
 **Offered, never on by itself.** Only public lists name them: Askari Bank 8870, Faysal Bank 8757, NayaPay 8729, SadaPay 8890, UPaisa 8011.
 
 **Not found:** Bank of Khyber, BankIslami, Bank Makramah, Dubai Islamic Bank, FINCA, First Women Bank, HBL Microfinance Bank, JS Bank, MCB Islamic, Mobilink Bank, NRSP, Samba, Soneri, U Bank, ZTBL. Type the sender shown in your SMS app.
+
+# Their apps
+
+Each was opened on Google Play on 28 December 2026, and the publisher is the bank itself. The app compares the whole package name.
+
+| Bank | Package |
+| --- | --- |
+| Al Baraka Bank | com.albaraka.pk.digitalapp |
+| Allied Bank | com.ofss.digx.mobile.android.allied, com.abl.digitalbanking |
+| Askari Bank | com.askari |
+| Bank AL Habib | com.alhabib.digitalapp |
+| Bank Alfalah | com.base.bankalfalah |
+| Bank Makramah | com.avanza.ambitwizsummit |
+| Bank of Khyber | com.temenos.bok |
+| BankIslami | com.bi.digitalbanking, com.wallet.bankislami |
+| Dubai Islamic Bank | com.avanza.ambitwizdib |
+| Easypaisa | pk.com.telenor.phoenix |
+| Faysal Bank | com.avanza.ambitwizfbl |
+| First Women Bank | com.avanza.digitalfwbl |
+| HabibMetro | com.avanza.ambitwizhmb |
+| HBL | com.hbl.android.hblmobilebanking |
+| HBL Microfinance Bank | com.fmfb.firstwallet |
+| JazzCash | com.techlogix.mobilinkcustomer |
+| JS Bank | com.JSBL.bank |
+| Khushhali Microfinance Bank | com.kmbl.retail.production |
+| Mashreq Pakistan | com.mashreq.pakistan |
+| MCB Bank | com.mcb.mcblive |
+| MCB Islamic Bank | com.mcbislamicbank.digital |
+| Meezan Bank | invo8.meezan.mb |
+| Mobilink Bank | com.mobilinkbank |
+| National Bank of Pakistan | com.paysys.nbpdigital |
+| NayaPay | com.nayapay.app |
+| NRSP Microfinance Bank | pk.com.nrspbank.superapp |
+| Raqami Islamic Bank | com.raqamidigital.cbt |
+| SadaPay | com.sadapay.app |
+| Samba Bank | com.mobile.samba |
+| Sindh Bank | com.avanza.sindhbanklimited |
+| Soneri Bank | com.p3.soneridigital |
+| Standard Chartered | com.scb.pk.bmw |
+| U Bank | com.ubank.consumerdigital |
+| UBL | app.com.brd |
+| UPaisa | pk.upaisa.com |
+| Zindigi | com.wallet.zindigi |
+
+Left out because the publisher was not clearly the bank: Bank of Punjab (digiBOP) and ZTBL. HBL Konnect's customer app was not found. They can be added under More apps.

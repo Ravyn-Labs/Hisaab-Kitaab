@@ -5,7 +5,7 @@
 - App lock uses the device's biometrics or screen lock and hides the app from screenshots. It protects the screen, not the key.
 - Exported components: the main activity (launcher, plain-text share) and, in debug builds only, the notification listener, which only the system can bind.
 - PDF statements are untrusted input. An isolated process with no permissions reads them, with limits on size (20 MB), pages (120), words and time (60 seconds). It ends with the job.
-- Capture prompts never contain amounts, merchants or accounts.
+- Capture prompts never contain amounts, merchants or accounts. They show the logo of the bank, except on a locked screen.
 
 Limits: no protection on a rooted or compromised device; no independent security review has been done; reference
 hashes are unkeyed and rely on the database encryption.

@@ -90,6 +90,8 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
         }
         if (it.due) regular = true else { reviewing = true; paste = it.sharedText }; external.value = null } }
     val context = LocalContext.current
+    var caring by rememberSaveable { mutableStateOf(false) }; val careMissing = careNeeded(capture)
+    if (caring) CareDialog(capture) { caring = false }
     var budgetEditor by remember { mutableStateOf<Pair<Boolean, BudgetProgress?>>(false to null) }
     var selected by remember { mutableStateOf<ActivityRow?>(null) }
     var undoing by remember { mutableStateOf<ActivityRow?>(null) }
@@ -188,7 +190,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                 bottomBar = { BarSpace() },
             ) { inner ->
                 if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, drafts?.size ?: 0, due, people, HomeActions(
-                    regular = { regular = true }, people = { tab = Tab.WALLETS },
+                    regular = { regular = true }, care = if (careMissing) ({ caring = true }) else null, people = { tab = Tab.WALLETS },
                     hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
                     activity = { f -> vm.filter.value = f; tab = Tab.ACTIVITY },
                     backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },

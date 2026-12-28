@@ -2,12 +2,15 @@
 
 ## Unreleased
 
+- Phones that stop apps in the background are recognised: Xiaomi, Redmi, POCO, Oppo, Realme, OnePlus, Vivo, Huawei, Honor, Samsung, Tecno, Infinix and itel. Right after capture is switched on, the app says which settings to change and opens their page. Home keeps a short reminder until they are done.
+- A review reminder shows the logo of the bank it is about, taken from the bank's app on the phone, or its initials. A locked screen does not show it.
+- The apps of 36 banks, microfinance banks and wallets are known, so they are offered in advance and their logos show in Review.
 - Two payments of the same amount from the same person into two different banks stay two. The bank an alert came from, the account it is about and its reference are compared before anything is called a repeat, joined or matched with an entry. A bank's app and its SMS about one payment still become one.
 - The account ending of the person who paid you is no longer taken for your own.
 - Each alert suggests the account at its own bank, on the card and in the form. When that is not certain you are asked. It never falls back to cash or to another bank, and what you pick stays.
 - Review shows the bank, how it was told, the time, the amount and the person. An ignored alert can be brought back with Undo.
 - First launch and Settings show the apps and SMS numbers of your own banks, ticked and ready to change, before you agree to anything. After that nothing is added for you.
-- Capture says whether it is really connected, asks Android again when the connection was dropped, and has short help for Xiaomi, Redmi and POCO phones. A sender shown with a count, such as 8079 (2), is recognised.
+- Capture says whether it is really connected, asks Android again when the connection was dropped,. A sender shown with a count, such as 8079 (2), is recognised.
 - Bank statements can be imported from PDF, read on the phone in a separate process. Needs Android 15, or an older one with current system modules. Locked files ask for their password. Rows that do not add up are named with their page and row.
 - An imported statement marks an account as checked only when every row was read and every balance follows. Nothing is adjusted unless you tick it.
 - New mark: a book that makes an H. The icon, notifications, launch screen, widgets and themed icon use it.

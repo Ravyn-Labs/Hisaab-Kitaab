@@ -81,7 +81,7 @@
 | 76 | A bank's number is on by default only when the bank itself published it or its alerts were seen; numbers from public lists are offered unticked | A wrong number would read somebody else's messages. |
 | 77 | Two alerts are compared by bank first. Different known banks, different account endings or different references of one bank can never be one payment | An equal amount, name, minute or even reference happens by chance. Joining two real payments loses money from the records; asking costs a tap. |
 | 78 | The bank of an SMS is kept as a suffix of the draft's existing `template` field | Every bank's SMS arrives through one SMS app, so the source cannot tell them apart. This needs no new database version, and drafts are not in backups. Older drafts have no suffix and count as unknown. |
-| 79 | A bank's app is known only by its exact package, and only four are listed | Checked against their Play listings on 28 December 2026. A label can be copied. Other apps can still be chosen by hand. |
+| 79 | A bank's app is known only by its exact package |  A label can be copied. Other apps can still be chosen by hand. |
 | 80 | A renamed account no longer names its bank, so the user is asked once and the answer is remembered by ending | Keeping the link through a rename needs a new column. That waits for a decision. |
 | 81 | Capture sources are suggested, ticked, until the user agrees, and never added afterwards | What is read has to be what was agreed to. An update must not start reading something new. |
 | 82 | A prompt that waits for an SMS leaves the draft's id and the time in the capture settings | Otherwise it is lost when Android ends the process in those two minutes. Nothing about the payment is stored there. |
@@ -90,3 +90,7 @@
 | 85 | A statement's columns are rebuilt from positions, never from the order of the text | The order in a PDF is arbitrary. What does not fit is shown as a problem row. |
 | 86 | Only a statement that was read completely and adds up can mark an account as checked | A closing balance alone proves nothing when rows are missing. |
 | 87 | The left page of the mark runs one unit under the right one | Two edges that only touch show a hairline at some sizes. |
+| 88 | The pages for autostart are opened by their known names, with the app's page in Android's settings behind them | Makers publish no official way and move these pages between versions. Where a name no longer works, the user still lands close by. |
+| 89 | Autostart is confirmed by the user, battery limits are read from Android where that is reliable | No maker lets an app read autostart. Saying it is on without knowing would be worse than asking. |
+| 90 | A reminder shows the bank's logo but no name, amount or person, and nothing of the bank on a locked screen | The owner asked for the logo. The bank's own app supplies it, so none is bundled. |
+| 91 | An app is listed for a bank only when its Play listing names that bank as the publisher | Checked on 28 December 2026. digiBOP and ZTBL were left out because their publisher was not clear. |

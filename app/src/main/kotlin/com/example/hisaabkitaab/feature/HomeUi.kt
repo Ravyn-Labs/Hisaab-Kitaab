@@ -72,7 +72,7 @@ import kotlin.math.sqrt
 /** Where Home can lead. */
 class HomeActions(
     val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val wallets: () -> Unit, val account: (String) -> Unit, /** Activity, already narrowed to what was tapped. */ val activity: (ActivityFilter) -> Unit,
-    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
+    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Opens the phone settings that keep alerts coming, while some are missing. */ val care: (() -> Unit)?, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
 )
 
 /** What makes one weight on a pan. */
@@ -199,6 +199,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                 item(key = "now") {
                     Column(Modifier.padding(horizontal = Edge).padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
                         if (pending > 0) Waiting(Icons.Outlined.Inbox, pluralStringResource(R.plurals.to_review, pending, pending), act.inbox)
+                        if (now && act.care != null) Waiting(Icons.Outlined.BatteryAlert, stringResource(R.string.care_home), act.care, R.string.care_fix)
                         if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
                     }
                 }

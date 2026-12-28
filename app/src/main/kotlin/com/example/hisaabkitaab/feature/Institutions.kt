@@ -29,9 +29,9 @@ fun freeName(name: String, used: List<String>): String { val u = used.map { it.t
 
 @Composable
 fun InstitutionIcon(name: String, kind: AccountKind) = Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(LocalAccents.current.tile).clearAndSetSemantics { }, Alignment.Center) {
-    val mark = Institutions.find { name.trim().startsWith(it.name, true) }?.mark ?: name.trim().split(' ').filter { it.firstOrNull()?.isLetter() == true }.take(2).joinToString("") { it.take(1).uppercase() }.takeIf { kind == AccountKind.BANK || kind == AccountKind.DIGITAL_WALLET }
+    val mark = Institutions.find { name.trim().startsWith(it.name, true) }?.mark ?: com.example.hisaabkitaab.domain.capture.BankSenders.of(name)?.mark?.takeIf { kind == AccountKind.BANK || kind == AccountKind.DIGITAL_WALLET } ?: name.trim().split(' ').filter { it.firstOrNull()?.isLetter() == true }.take(2).joinToString("") { it.take(1).uppercase() }.takeIf { kind == AccountKind.BANK || kind == AccountKind.DIGITAL_WALLET }
     if (mark.isNullOrEmpty()) Icon(when (kind) { AccountKind.CASH -> Icons.Outlined.Payments; AccountKind.CREDIT_CARD -> Icons.Outlined.CreditCard; AccountKind.BROKER -> Icons.AutoMirrored.Outlined.ShowChart; else -> Icons.Outlined.AccountBalance }, null, Modifier.size(20.dp))
-    else CompactText { Text(mark, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+    else CompactText { Text(mark, fontSize = if (mark.length > 2) 12.sp else 14.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
