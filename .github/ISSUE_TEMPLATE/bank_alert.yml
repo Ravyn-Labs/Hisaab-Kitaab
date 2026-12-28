@@ -1,0 +1,29 @@
+name: A bank alert is read wrongly
+description: An SMS or app notification that is missed, or read with the wrong amount, name or account
+labels: [bank alert]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not paste the real message.** Replace every name, amount, account number, date and reference with an invented one. Keep the wording and punctuation."
+  - type: input
+    id: bank
+    attributes: { label: Bank or wallet, placeholder: Meezan Bank }
+    validations: { required: true }
+  - type: dropdown
+    id: channel
+    attributes: { label: Where it came from, options: [SMS, The bank's app, Email] }
+    validations: { required: true }
+  - type: textarea
+    id: text
+    attributes: { label: The message with invented details, placeholder: "PKR 100.00 received from EXAMPLE NAME to your A/C xxx1234 …" }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: What the app showed, and what is right }
+    validations: { required: true }
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you send
+      options:
+        - { label: "Every name, number and reference above is invented", required: true }

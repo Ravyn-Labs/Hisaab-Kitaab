@@ -1,80 +1,146 @@
+<div align="center">
+
+<img src="docs/images/icon.svg" width="104" alt="">
+
 # Hisaab Kitaab
 
-[![Download for Android](docs/download-button.svg)](https://github.com/malikabdulah/HisaabKitaab/releases/latest/download/HisaabKitaab.apk)
+**Your money, weighed on a shop scale.**
 
-Android 8.0 or later.
+A private money tracker for Pakistan. It works fully offline and reads your bank alerts on your own phone.
 
-A local-first personal finance app for Android (PKR, English). No account, no internet permission.
-Working title and package name are provisional. **Not production-ready:** see "Not built yet".
+[![Build](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-A62757?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-682943?logo=kotlin&logoColor=white)
+![No internet permission](https://img.shields.io/badge/internet%20permission-none-04585C)
 
-## Install on a phone
+[<img src="docs/download-button.svg" height="52" alt="Download for Android">](https://github.com/Ravyn-Labs/Hisaab-Kitaab/raw/main/dist/HisaabKitaab.apk)
 
-1. In the phone's browser, tap **Download for Android** above.
-2. Open `HisaabKitaab.apk`. Android asks once to allow installs from that browser.
+[Features](#features) · [Install](#install) · [Privacy](#privacy) · [Build](#build-from-source) · [Contribute](#contributing)
 
-If Play Protect asks to scan the app, let it. The app is not on the Play Store, so Android may say it does not recognise the developer.
+<img src="docs/images/hero.png" alt="Four screens: Home with a scale, adding an expense, a payment, and Home in the dark theme">
 
-Needs Android 8.0 or later. Every version is signed with the same key, so newer ones install over older ones and keep the records.
-Make an encrypted backup first anyway: removing the app also removes its records.
+</div>
 
-## Build
+## Why
 
-Needs JDK 21, and Android SDK `platforms;android-36`, `build-tools;36.0.0`, `platform-tools`.
-Put `sdk.dir=/path/to/sdk` in `local.properties` or set `ANDROID_HOME`.
+Most money apps want an account, an internet connection and access to your bank. Hisaab Kitaab wants none of them. What you earn goes on one pan of a tarazu, what you spend goes on the other, and you see at a glance which way the month is leaning.
 
-    ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
-    ./gradlew testDebugUnitTest lintDebug
-    adb install -r app/build/outputs/apk/debug/app-debug.apk
+It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills split among friends, and money lent to a cousin.
 
-Device tests: `./gradlew connectedDebugAndroidTest`. `PerformanceTest` loads 10,000 synthetic entries and logs timings under `HKPerf`. `CoreJourneyTest` needs cleared app data
-(`adb shell pm clear com.example.hisaabkitaab`). Tests must only ever run on an emulator or spare device.
+## Features
 
-To try capture without a bank, paste a fictional alert in the review inbox, for example
-`Your account ****1234 was debited PKR 1,250.00. Ref TEST-001.`
+| | |
+|---|---|
+| **The scale** | Every payment is a weight that drops onto a pan. While you type an amount, the scale already shows what it would do. |
+| **Bank alerts** | Alerts wait in a review list with the amount, name and account filled in. Nothing is recorded until you say so. |
+| **Two taps to add** | Type the amount and save. A category is already chosen, and can be changed later. |
+| **All your accounts** | Cash, banks, wallets and credit cards in one balance, with the accounts behind it. |
+| **People** | Split bills, money lent and borrowed, instalments, and reminders you send yourself. |
+| **Bank statements** | Import PDF or CSV. They are checked against their own running balance and against what you already have. |
+| **Planning** | Budgets, regular bills, savings funds, events and a monthly review. |
+| **Insights** | Where the money went, what changed since last month, and what is coming. |
 
-## Working
+<details>
+<summary><b>Everything it does</b></summary>
 
-- Accounts: cash, bank, wallet, credit card; rename, archive, restore; balance checks (reconciliation) with explicit adjustments.
-- Transactions: expense, income, transfer with fee, card payment; edit with history kept, reverse, notes.
-- Refunds linked to the original expense, or explicitly unlinked. They lower spending and are never income.
-- Split bills (equal, by amount, by percent), money lent and borrowed, repayments, and bills someone paid for you, tracked per person.
-- Funds: set aside your own money, spend or refund through a fund, move between funds; hold money for someone else without it counting as income or spending.
-- Events that group spending for a trip or occasion, with your own spending, what you paid and what others owe.
-- Monthly review: comparison with the month before, a checklist, and closing that notices later changes.
-- Home screen widgets (quick add, combined balance with amounts hidden until allowed) and launcher shortcuts.
-- Rules that remember a category, account, fund or title for a shop or account number. They fill in forms, alerts and blank import rows, say why, and can be applied to past transactions with a preview and undo.
-- Regular bills and income: due dates, optional reminders, matching to alerts or recorded payments, skipping, and suggestions from history. Nothing is posted until confirmed.
-- Insights: income and spending for six months, each category's share, and cash in and out.
-- One combined balance with the accounts behind it. Available to spend and a per-day figure are in Insights, Reports, with the full calculation shown.
-- Activity: search, and filters by type, account, category, date and amount.
-- Categories: add, rename, archive, subcategories. Monthly budgets. Month can start on day 1–28.
-- Notion/CSV import with column choice, preview, duplicate protection and undo. CSV export. Encrypted backup and restore.
-- Home: a shop scale that weighs the month's income against spending, by category, account or shop. A number pad shows what an amount would do to the month, the budget and the daily figure before it is recorded.
-- Bank statements saved as CSV, money in and out together, checked against their own running balance and against what is already recorded.
-- The same from PDF statements that contain text, on Android 15 and later and on older versions with current system modules. Scans are not supported.
-- Balances your bank reports: start an account from one, or compare it with the records at that moment. Differences are explained before an adjustment is offered.
-- Brokers: money on its way and money that arrived, dividends, charges, dated values and a monthly target, all kept apart from everyday money. "Free to invest" shows every line it takes off. The app never moves money or places orders.
-- Loans one by one: due dates, installments, repayments for one loan, writing off, a statement and a reminder you send yourself.
-- Receipt photos, shrunk and kept in the encrypted database. They are not part of backups.
-- Insights also shows a savings rate, an estimate for the month, unusual amounts, yearly cost of regular bills and price changes, and replays the month on the scale.
-- Backups are opened again after saving to prove they can be read, with a reminder when one is due.
-- Bank messages and emails pasted or shared into a review inbox, matched with what is already there. Every detection needs review. Reading them automatically from the notifications of chosen apps, or of SMS senders you add, is only in builds made from source (`assembleDebug`).
-- App lock, hidden amounts, light/dark theme, delete all.
+<br>
 
-## Not built yet
+**Everyday**
+- Expenses, money received, transfers with fees, card payments and refunds linked to what was bought
+- Editing with the history kept, undo and reversal, notes, and receipt photos
+- Search, and filters by type, account, category, date and amount
+- Calculator on the number pad, favourite categories, home screen widgets and launcher shortcuts
 
-- Backups that make themselves. A backup needs a passphrase, and the app does not store it, so this waits for a decision on how to keep it safe.
-- PDF statements on Android versions without a text reader. That needs a library.
-- Per-row editing in the import preview, selective export, custom ranges in Insights, tablet and foldable layouts, notification digest.
-- Editing split bills, loans and refunds in place (reverse and re-add). Funds: target dates, expected allowances, splitting one payment across funds, and marking a split bill as paid from a fund.
-- Regular transfers and quiet hours for reminders. Automatic confirmation by rule (needs a verified alert format), rules by event or source chosen by hand, a reminder to close the month, and a printable monthly summary.
-- A full Urdu version.
+**People and shared money**
+- Split equally, by amount or by percent, and bills someone else paid for you
+- Loans one by one, with due dates, instalments, write-offs and a statement
+- Funds for your own goals, and money held for someone else that never counts as yours
 
-## Not verified
+**Planning**
+- Budgets for each category, and a month that can start on any day from 1 to 28
+- Subscriptions and bills with optional reminders, matched to alerts when they are paid
+- Rules that remember a category or account for a shop, and say why they did
+- Money sent to a broker, dividends and values, kept apart from everyday money
 
-Tested on emulators running Android 8.0 (API 26) and 16 (API 36). Not tested: physical devices, Android versions in between, TalkBack, real bank alerts, ledgers over 10,000 entries.
+**Your data**
+- Encrypted backups, opened again after saving to prove that they work
+- CSV export, and import from Notion or any CSV with a preview and undo
+- App lock, hidden amounts, light and dark theme
 
-## Docs
+</details>
 
-[Handoff](HANDOFF.md) · [Decisions](DECISIONS.md) · [Ledger invariants](docs/ledger-invariants.md) · [Files format](docs/import-export-format.md) ·
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Supported alerts](SUPPORT_MATRIX.md) · [Test results](docs/qa-2026-12-28.md) · [Play readiness](docs/play-readiness.md) · [Alert formats](docs/alert-formats.md)
+## Install
+
+1. On your phone, tap **Download for Android** above.
+2. Open the file. Android asks once to allow installs from your browser.
+
+The app is not on the Play Store, so Android may say that it does not know the developer. New versions install over old ones and keep your records. Removing the app deletes them, so make a backup first.
+
+> [!NOTE]
+> The download is 0.6.0 until 0.7.0 is signed, so it does not show everything pictured here yet.
+>
+> It reads alerts that you paste or share to it. Reading them automatically from notifications is only in builds made from source, because Play Protect blocks downloaded apps that ask for notification access.
+
+## Privacy
+
+- **No internet permission.** The app cannot send your data anywhere. You can check this in the [manifest](app/src/main/AndroidManifest.xml).
+- **No SMS permission**, no account, no ads and no analytics.
+- **Encrypted on the phone** with SQLCipher and a key held in the Android Keystore.
+- **Messages are thrown away.** Only the facts of a payment are kept, never the text.
+
+Read more in [Privacy](PRIVACY.md) and [Security](SECURITY.md). There has been no independent security review yet.
+
+## Build from source
+
+You need JDK 21 and Android SDK 36.
+
+```bash
+git clone https://github.com/Ravyn-Labs/Hisaab-Kitaab.git
+cd Hisaab-Kitaab
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # rules, parsing and money
+```
+
+`./gradlew connectedDebugAndroidTest` runs the device tests. They delete the app's records, so use an emulator or a spare phone.
+
+To try alerts without a bank, paste this in Review:
+
+```text
+Your account ****1234 was debited PKR 1,250.00. Ref TEST-001.
+```
+
+## How it is built
+
+Kotlin, Jetpack Compose, Material 3, Room and SQLCipher. Underneath the plain words is a double-entry ledger in whole paisa, so every rupee has a place it came from and a place it went.
+
+```text
+domain/      rules without Android: ledger, alerts, budgets, loans, the scale
+data/        database, repositories, statements, backups
+feature/     screens
+platform/    notifications, widgets, reminders, PDF reading
+```
+
+| Read this | For |
+|---|---|
+| [Handoff](HANDOFF.md) | Where things are and what is left |
+| [Decisions](DECISIONS.md) | Why it works the way it does |
+| [Ledger rules](docs/ledger-invariants.md) | What must always be true of the books |
+| [Supported alerts](SUPPORT_MATRIX.md) | Which banks and channels are read |
+| [Test results](docs/qa-2026-12-28.md) | What was tested, and what was not |
+| [Changelog](CHANGELOG.md) | What changed in each version |
+
+## Status
+
+This is an early version. It is tested on emulators with invented data. Only Meezan Bank alerts were measured on real messages; every other bank is read by a general parser, so check each one.
+
+Still to come: Urdu, backups that make themselves, PDF statements on older phones, and tablet layouts.
+
+## Contributing
+
+Ideas, bug reports and bank alert formats are welcome. Start with [Contributing](CONTRIBUTING.md), and never post a real bank message.
+
+Made by [Malik Abdullah](https://github.com/malikabdulah) and [Arham Shakeel](https://github.com/arhamshakeel1).
+
+## Licence
+
+No licence has been chosen yet, so all rights stay with the authors. The Anek Latin font is under the [SIL Open Font License](licenses/AnekLatin-OFL.txt). Bank names and logos belong to their owners; the app is not connected to any bank.

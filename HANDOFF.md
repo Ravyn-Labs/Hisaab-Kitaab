@@ -16,9 +16,9 @@ Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pa
 
 ## Where things stand
 
-- Branch: `arhamshakeel`. It holds all of the work below. `main` belongs to the repository owner.
-- `main` has a different redesign (version 0.4.0, "island"). It clashes with this branch in 13 files, mostly Home, theme and forms. Nobody has decided yet which look wins. Do not merge the two without asking.
-- Database version 12. Versions 1 to 12 upgrade automatically and there is a test for it.
+- Branch: `arhamshakeel`, merged into `main` when the owner asks for it.
+- `main` holds this design too, since 28 December 2026. The island design is kept on the branch `island-design`, and in the older repository.
+- Database version 21. Versions 1 to 12 and the island design's 20 upgrade automatically, and there are tests for both. The column `bank` of a draft comes from the island design and is called `islandBank` in the code; the bank an alert is from is the extension `bank`.
 
 | Restore point | What it brings back |
 |---|---|
@@ -103,7 +103,7 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 ## Tests
 
 - 159 unit tests pass.
-- All 201 device tests ran without a failure on an Android 16 emulator, split over two of them. The layout change after that (spacing on Home, a lower number pad, the scale fitted above it) and the small movements in `feature/Motion.kt` were checked with `HomeTest`, `ReviewScreenTest` and `CoreJourneyTest` (18) and by eye only. The narrow screen fixes after that were checked with `HomeTest` and `CoreJourneyTest`, and by eye on 22 screens at 320 dp wide. Results and gaps are in `docs/qa-2026-12-28.md`.
+- After joining with `main`, every device test ran on an Android 16 emulator, split over two of them. One, `P05_filesThatCannotBeReadChangeNothing`, failed there and then passed three times by itself; the Mac was overloaded at the time. Updating an installed app from database version 12 to 21 kept its records.
 - Turn the on-screen keyboard on first (`settings put secure show_ime_with_hard_keyboard 1`), or the keyboard cases in `PracticalUseTest` fail.
 - SMS delivery was tried with invented messages and a stand-in SMS app: SMS alone, bank app alone, both in either order, and an unknown sender. The bank numbers in `docs/sms-senders.md` were looked up, not tried with each bank.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.

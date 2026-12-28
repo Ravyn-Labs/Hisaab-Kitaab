@@ -29,7 +29,8 @@ jobs:
           if gh release view "v$version" >/dev/null 2>&1; then echo "v$version is already published"; exit 0; fi
           (cd dist && sha256sum -c HisaabKitaab.apk.sha256)
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
-          "$aapt" dump badging dist/HisaabKitaab.apk | grep "versionName='$version'" > /dev/null
+          # A new version is published once its signed APK is in dist. Until then there is nothing to release.
+          if ! "$aapt" dump badging dist/HisaabKitaab.apk | grep "versionName='$version'" > /dev/null; then echo "::notice::v$version waits for its signed APK in dist, see docs/releasing.md"; exit 0; fi
           # Play Protect blocks browser downloads that declare any of these.
           if "$aapt" dump xmltree dist/HisaabKitaab.apk --file AndroidManifest.xml | grep -E 'BIND_NOTIFICATION_LISTENER|BIND_ACCESSIBILITY|READ_SMS|RECEIVE_SMS'; then exit 1; fi
           awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
