@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.domain.ledger.EntryType
 import com.example.hisaabkitaab.data.repository.DraftMatch
 import com.example.hisaabkitaab.data.local.RuleField
 import com.example.hisaabkitaab.core.ui.LocalAccents
@@ -30,6 +31,7 @@ import com.example.hisaabkitaab.core.money.Money
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.data.local.ActivityRow
 import com.example.hisaabkitaab.data.local.CategoryDirection
+import com.example.hisaabkitaab.data.local.CaptureDraftEntity
 import com.example.hisaabkitaab.data.repository.AddType
 import com.example.hisaabkitaab.domain.scale.Tarazu
 import com.example.hisaabkitaab.data.local.BudgetProgress
@@ -48,7 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** A request from outside the UI. Shared text is untrusted and only ever prefills a dialog. */
-data class External(val sharedText: String?, val due: Boolean = false, val add: com.example.hisaabkitaab.data.repository.AddType? = null)
+data class External(val sharedText: String?, val due: Boolean = false, val add: com.example.hisaabkitaab.data.repository.AddType? = null, val widgetSettings: Boolean = false)
 
 private enum class Tab(val label: Int) { HOME(R.string.home), ACTIVITY(R.string.activity), WALLETS(R.string.wallets), INSIGHTS(R.string.insights) }
 
@@ -68,7 +70,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val categories by vm.categories.collectAsStateWithLifecycle()
     val setUp = remember { booleanArrayOf(false) }
     // A reminder tapped during first launch is only a way in. It waits in Review, and setting up ends on Home.
-    if (!onboarded) { setUp[0] = true; return SetupScreen(vm, data, prefs, capture) { external.value?.let { if (it.add == null && !it.due && it.sharedText == null) external.value = null }; onOnboarded() } }
+    if (!onboarded) { setUp[0] = true; return SetupScreen(vm, data, prefs, capture) { external.value?.let { if (it.add == null && !it.due && it.sharedText == null && !it.widgetSettings) external.value = null }; onOnboarded() } }
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -76,6 +78,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     var addingAccount by rememberSaveable { mutableStateOf(false) }
     var accountAt by rememberSaveable { mutableStateOf<String?>(null) } // The bank an account is being added for.
     var settings by rememberSaveable { mutableStateOf(false) }
+    var settingsDestination by rememberSaveable { mutableStateOf<SettingsDestination?>(null) }
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var draftId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -89,6 +92,12 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val request by external.collectAsStateWithLifecycle()
     LaunchedEffect(request, overview != null) { request?.let {
         managing = false; settings = false
+        if (it.widgetSettings) {
+            settingsDestination = SettingsDestination.WIDGET
+            settings = true
+            external.value = null
+            return@LaunchedEffect
+        }
         if (it.add != null) { // Wait for accounts, so the form does not open without any.
             val o = overview ?: return@LaunchedEffect
             if (o.accounts.none { a -> !a.archived }) addingAccount = true else { preset = AddPreset(it.add, null); draftId = null; adding = true }
@@ -99,6 +108,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     var caring by rememberSaveable { mutableStateOf(false) }; val careMissing = careNeeded(capture)
     if (caring) CareDialog(capture) { caring = false }
     var budgetEditor by remember { mutableStateOf<Pair<Boolean, BudgetProgress?>>(false to null) }
+    var splitSummaryId by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<ActivityRow?>(null) }
     var undoing by remember { mutableStateOf<ActivityRow?>(null) }
     val snack = remember { SnackbarHostState() }
@@ -133,15 +143,51 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     var addingEvent by rememberSaveable { mutableStateOf(false) }
     val rules by vm.rules.collectAsStateWithLifecycle()
     var ruling by rememberSaveable { mutableStateOf(false) }
+    NotificationSetupPrompt(
+        prefs, capture, available = !settings && !managing && !reviewing && !adding && !addingAccount && request == null && bar == BarMode.NAV,
+    ) {
+        settingsDestination = SettingsDestination.CAPTURE
+        settings = true
+    }
     if (managing) return CategoriesScreen(vm) { managing = false }
-    if (settings) return SettingsScreen(data, lock, capture, prefs, accounts, categories, { managing = true }, { settings = false; regular = true }, { settings = false; ruling = true }, onDeleteAll) { settings = false }
+    if (settings) return SettingsScreen(data, lock, capture, prefs, accounts, categories, { managing = true }, { settings = false; regular = true }, { settings = false; ruling = true }, onDeleteAll, settingsDestination) { settings = false; settingsDestination = null }
+    val fileMessage by data.message.collectAsStateWithLifecycle()
+    LaunchedEffect(fileMessage) {
+        fileMessage?.let { message ->
+            val text = if (message.arg == null) res.getString(message.text) else res.getString(message.text, message.arg)
+            val file = message.share
+            if (file == null) snack.say(text)
+            else if (snack.say(text, res.getString(file.label), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                if (!shareFile(context, file)) snack.say(res.getString(R.string.err_share_file))
+            }
+            data.message.compareAndSet(message, null)
+        }
+    }
+
 
     val people by vm.people.collectAsStateWithLifecycle()
     var more by remember { mutableStateOf<MoreStart?>(null) }
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
     /** The account an alert belongs to, worked out the same way everywhere. */
     fun own(d: com.example.hisaabkitaab.data.local.CaptureDraftEntity) = suggest(d, vm.matches.value[d.id] ?: com.example.hisaabkitaab.data.repository.DraftMatch(), accounts, rules).pick.accountId
-    val openMore = { m: MoreStart -> if (accounts.isEmpty()) addingAccount = true else more = if (m.draft == null) m else m.copy(accountId = own(m.draft)) }
+    val openMore = { m: MoreStart ->
+        if (accounts.isEmpty() && m.split == null) addingAccount = true
+        else more = if (m.draft != null && m.accountId == null) m.copy(accountId = own(m.draft)) else m
+    }
+    fun splitExisting(id: String, draft: CaptureDraftEntity? = null, show: Boolean = false) {
+        scope.launch {
+            val payment = vm.splitPayment(id)
+            if (payment == null) snack.say(res.getString(R.string.err_split_unavailable))
+            else if (show) splitSummaryId = id
+            else openMore(MoreStart(MoreKind.SPLIT, draft = draft, split = payment))
+        }
+    }
+    fun splitFromReview(draft: CaptureDraftEntity, scheduled: DueItem?) {
+        val suggestion = suggest(draft, vm.matches.value[draft.id] ?: DraftMatch(), accounts, rules)
+        openMore(MoreStart(MoreKind.SPLIT, draft = draft, due = scheduled, amountMinor = draft.effectMinor?.let { -it },
+            accountId = scheduled?.item?.accountId ?: suggestion.pick.accountId,
+            categoryId = scheduled?.item?.categoryId ?: suggestion.categoryId))
+    }
 
     val funds by vm.funds.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
@@ -197,13 +243,16 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
             ) { inner ->
                 if (home) HomeScreen(vm, overview, scale, pad, bar == BarMode.PAD, homeList, inner.calculateBottomPadding(), allCategories, drafts?.size ?: 0, due, people, HomeActions(
                     regular = { regular = true }, care = if (careMissing) ({ caring = true }) else null, people = { tab = Tab.WALLETS },
-                    hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
+                    hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settingsDestination = null; settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
                     activity = { f -> vm.filter.value = f; tab = Tab.ACTIVITY },
                     backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },
                     addAccount = { addingAccount = true }, open = { selected = it },
                                     ))
                 else Box(Modifier.padding(inner)) {
-                    if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
+                    if (reviewing) ReviewScreen(vm, capture, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
+                        split = ::splitFromReview,
+                        splitRecorded = { d, id -> splitExisting(id, draft = d) },
+                        openCapture = { settingsDestination = SettingsDestination.CAPTURE; settings = true },
                         review = { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; preset = null; adding = true } },
                         ignore = { d -> vm.ignoreDraft(d.id) { ok -> ReviewNotifier.cancel(context, d.id)
                             if (ok) scope.launch { if (snack.say(res.getString(R.string.ignored_done), res.getString(R.string.undo), SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unignoreDraft(d.id) } } },
@@ -226,7 +275,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                         Tab.HOME -> Unit
                         Tab.ACTIVITY -> ActivityScreen(vm, rows, overview?.accounts.orEmpty(), allCategories, { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } }) { selected = it }
                         Tab.WALLETS -> WalletsScreen(vm, plan, { brokerId = it }, overview, checks, people, { personId = it }, funds, { fundId = it }, { addingFund = true }, { accountId = it }) { addingAccount = true }
-                        Tab.INSIGHTS -> InsightsScreen(vm, overview, budgets, trend, events, allCategories, { f -> vm.filter.value = f; tab = Tab.ACTIVITY }, { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } }, if (plan != null) ({ planning = true }) else null, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
+                        Tab.INSIGHTS -> InsightsScreen(vm, data, overview, budgets, trend, events, allCategories, { f -> vm.filter.value = f; tab = Tab.ACTIVITY }, { if (accounts.isEmpty()) addingAccount = true else { preset = null; draftId = null; adding = true } }, if (plan != null) ({ planning = true }) else null, { closing = true }, { eventId = it }, { addingEvent = true }) { budgetEditor = true to it }
                     }
                 }
             }
@@ -301,13 +350,27 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val done = { adding = false; draftId = null; preset = null; fullForm = false }
     val clear = draft?.takeIf { preset == null && !fullForm && it.amountMinor != null && it.direction != null && /* A fund changes what the entry is. */ suggest(it, DraftMatch(), accounts, rules).rule[RuleField.FUND] == null }
     if (adding && clear != null) ReviewSheet(vm, clear, accounts, categories, rules, { done() }, { k -> openMore(MoreStart(k, draft = clear)); done() },
+        { start -> openMore(start); done() },
         { val out = clear.direction == Direction.DEBIT; preset = AddPreset(AddType.TRANSFER, null, accountId = own(clear).takeIf { out }, toAccountId = own(clear).takeIf { !out }) }, { fullForm = true }, { accountAt = clear.bank?.name; done(); addingAccount = true }) { id -> ReviewNotifier.cancel(context, clear.id); done(); saved(id) }
-    else if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> openMore(MoreStart(k, draft = draft)); done() }, { done() }, onAccount = { done(); addingAccount = true }) { id ->
+    else if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> openMore(MoreStart(k, draft = draft)); done() }, { done() }, onAccount = { done(); addingAccount = true }, onSplitDue = { start -> openMore(start); done() }) { id ->
         draftId?.let { ReviewNotifier.cancel(context, it) }
         done()
         saved(id)
     }
-    more?.let { m -> MoreSheet(vm, m, accounts, categories, people, funds, events, { more = null }) { id -> m.draft?.let { ReviewNotifier.cancel(context, it.id) }; more = null; saved(id) } }
+    more?.let { m -> MoreSheet(vm, m, accounts, if (m.split != null) allCategories else categories, people, funds, events, { more = null; m.split?.takeIf { it.isSplit && m.draft == null }?.let { splitSummaryId = it.entryId } }) { id ->
+        m.draft?.let { ReviewNotifier.cancel(context, it.id) }
+        more = null
+        if (m.kind == MoreKind.SPLIT) {
+            splitSummaryId = id
+            if (m.split == null) saved(id)
+        } else saved(id)
+    } }
+    splitSummaryId?.let { id ->
+        SplitSummarySheet(vm, data, id, accounts, drafts.orEmpty(), { splitSummaryId = null }) { payment ->
+            splitSummaryId = null
+            openMore(MoreStart(MoreKind.SPLIT, split = payment))
+        }
+    }
     if (addingEvent) EventEditor(vm, null) { addingEvent = false }
     if (addingFund) FundEditor(vm, null) { addingFund = false }
     if (budgetEditor.first) BudgetDialog(vm, categories, budgetEditor.second) { budgetEditor = false to null }
@@ -319,6 +382,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     selected?.let { r ->
         fun shut() { selected = null }
         EntrySheet(vm, r, funds, events, eventLinks, allCategories, EntryActions(edit = { shut(); editing = it }, reverse = { shut(); undoing = r }, refund = { shut(); openMore(MoreStart(MoreKind.REFUND, refund = it)) }, close = ::shut,
+            split = { shut(); splitExisting(r.id, show = r.type == EntryType.SHARED_EXPENSE) },
             // The amount is changed on the scale, wherever the payment was opened from.
             amount = { e, title -> shut(); accountId = null; personId = null; fundId = null; brokerId = null; eventId = null; reviewing = false; tab = Tab.HOME; vm.period.value = com.example.hisaabkitaab.core.time.Period.monthly(java.time.LocalDate.ofEpochDay(e.epochDay), prefs.startDay.value); pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
             changed = { x -> shut(); scope.launch { snack.say(res.getString(if (x is CommandResult.Success) R.string.updated else failure(x))) } }))

@@ -94,7 +94,7 @@ private fun PaymentSheet(close: () -> Unit, content: @Composable ColumnScope.() 
     Column(Modifier.staysInside().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp), content = content) }
 
 /** What the user can do with a recorded payment. */
-class EntryActions(val edit: (EditableEntry) -> Unit, val amount: (EditableEntry, String) -> Unit, val reverse: (Boolean) -> Unit, val refund: (RefundTarget) -> Unit, val changed: (CommandResult) -> Unit, val close: () -> Unit)
+class EntryActions(val edit: (EditableEntry) -> Unit, val amount: (EditableEntry, String) -> Unit, val reverse: (Boolean) -> Unit, val refund: (RefundTarget) -> Unit, val changed: (CommandResult) -> Unit, val split: () -> Unit, val close: () -> Unit)
 
 /** A recorded payment and everything about it, in place of a row of buttons and a dialog. */
 @Composable
@@ -132,6 +132,11 @@ fun EntrySheet(vm: LedgerViewModel, r: ActivityRow, funds: List<FundBalance>, ev
             if (r.notes.isNotBlank() || e != null) fact(stringResource(R.string.notes), r.notes.ifBlank { stringResource(R.string.add) }, quiet = r.notes.isBlank(), onClick = e?.let { x -> { act.edit(x) } })
             if (first) fact(stringResource(R.string.fact_kind), typeLabel(r.type))
         }
+        if (r.type == EntryType.SHARED_EXPENSE || r.type == EntryType.EXPENSE && e != null) {
+            FilledTonalButton(act.split, Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) {
+                Text(stringResource(if (r.type == EntryType.SHARED_EXPENSE) R.string.split_view else R.string.split_convert))
+            }
+        }
         if (receipt.failed || receipt.image != null) Column(Modifier.padding(top = 14.dp)) { ReceiptPicture(receipt) }
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
         if (e != null && e.version > 1) Text(pluralStringResource(R.plurals.times_edited, e.version - 1, e.version - 1), Modifier.padding(start = 16.dp, top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = soft)
@@ -151,7 +156,7 @@ private fun Act(icon: ImageVector, label: Int, modifier: Modifier, strong: Boole
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<AccountBalance>, categories: List<CategoryEntity>, rules: List<RuleEntity>, close: () -> Unit, onMore: (MoreKind) -> Unit, onTransfer: () -> Unit, onDetails: () -> Unit, onAccount: () -> Unit, onSaved: (String) -> Unit) {
+fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<AccountBalance>, categories: List<CategoryEntity>, rules: List<RuleEntity>, close: () -> Unit, onMore: (MoreKind) -> Unit, onSplit: (MoreStart) -> Unit, onTransfer: () -> Unit, onDetails: () -> Unit, onAccount: () -> Unit, onSaved: (String) -> Unit) {
     val income = d.direction == Direction.CREDIT; val matches by vm.matches.collectAsStateWithLifecycle(); val every by vm.allCategories.collectAsStateWithLifecycle(); val use by vm.categoryUse.collectAsStateWithLifecycle()
     val s = remember(d, matches, accounts, rules) { suggest(d, matches[d.id] ?: DraftMatch(), accounts, rules) }
     // What is picked here always wins over a suggestion that arrives later.
@@ -197,9 +202,15 @@ fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<Accou
                 val learn = buildList { if (offerCategory && keepCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(from!!), income = income, categoryId = category.id, createdAt = now))
                     if (offerAccount && keepAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = d.accountHint, source = d.source, accountId = account.id, createdAt = now)) }
                 vm.save(AddForm(if (income) AddType.INCOME else AddType.EXPENSE, d.amountMinor!!, account.id, null, category.id, title, LocalDate.ofEpochDay(day), key, d.id, note, learn = learn)) { r -> saving = false; if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r) } } }
+        if (d.canSplit && matches[d.id]?.entries.orEmpty().isEmpty() && matches[d.id]?.twin == null) {
+            FilledTonalButton({
+                onSplit(MoreStart(MoreKind.SPLIT, draft = d, amountMinor = d.effectMinor?.let { -it },
+                    accountId = account?.id, categoryId = category?.id, title = title, notes = note, day = day))
+            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.split_bill)) }
+        }
         TextButton({ unusual = !unusual }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.not_normal), fontWeight = FontWeight.SemiBold) }
         if (unusual) Group {
-            MoreKind.entries.filter { it != MoreKind.PAID_FOR_ME && it.moneyIn == income }.forEachIndexed { i, k -> Fact(stringResource(k.label), "", i == 0) { onMore(k) } }
+            MoreKind.entries.filter { it != MoreKind.PAID_FOR_ME && it != MoreKind.SPLIT && it.moneyIn == income }.forEachIndexed { i, k -> Fact(stringResource(k.label), "", i == 0) { onMore(k) } }
             Fact(stringResource(R.string.between_mine), "") { onTransfer() }; Fact(stringResource(R.string.all_details), "") { onDetails() }
         }
     }

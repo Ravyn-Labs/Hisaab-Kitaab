@@ -6,6 +6,7 @@ import com.example.hisaabkitaab.core.security.BackupCrypto
 import com.example.hisaabkitaab.core.security.BackupException
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.ledger.AccountKind
+import com.example.hisaabkitaab.domain.ledger.EntryType
 import com.example.hisaabkitaab.domain.ledger.PostingFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -22,6 +23,7 @@ data class BackupContents(
     val rules: List<RuleEntity> = emptyList(),
     val groups: List<EventGroupEntity> = emptyList(), val links: List<EventLinkEntity> = emptyList(), val closes: List<PeriodCloseEntity> = emptyList(),
     val brokerPlans: List<BrokerPlanEntity> = emptyList(), val brokerValues: List<BrokerValueEntity> = emptyList(), val debtTerms: List<DebtTermsEntity> = emptyList(), val debtPayments: List<DebtPaymentEntity> = emptyList(),
+    val recurringSplitShares: List<RecurringSplitShare> = emptyList(), val splitRepayments: List<SplitRepayment> = emptyList(),
 )
 
 class InvalidBackupContents : Exception()
@@ -54,7 +56,7 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
             BackupContents(SCHEMA, now(), dao.allAccounts(), dao.allCategories(), dao.allEntries(), dao.allPostings(), dao.allBudgets(), db.manage().allReconciliations(),
                 db.funds().allFunds(), db.funds().allAllocations(), db.funds().allPlans(), db.recurring().allItems(), db.recurring().allOccurrences(), db.rules().all(),
                 db.events().allGroups(), db.events().allLinks(), db.events().allCloses(),
-                db.extras().allPlans(), db.extras().allValues(), db.extras().allTerms(), db.extras().allPayments())
+                db.extras().allPlans(), db.extras().allValues(), db.extras().allTerms(), db.extras().allPayments(), db.splits().allRemembered(), db.splits().allRepayments())
         }
         return BackupCrypto.encrypt(Json.encodeToString(contents).toByteArray(), passphrase)
     }
@@ -74,6 +76,7 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
         validate(c)
         db.withTransaction {
             db.extras().run { clearPlans(); clearValues(); clearTerms(); clearPayments() }
+            db.splits().clearRepayments()
             db.recurring().clear(); db.rules().clear(); db.events().run { clearGroups(); clearCloses() }
             db.funds().run { clearAllocations(); clearFunds(); clearPlans() }
             db.manage().clearReconciliations(); dao.clearPostings(); dao.clearReversals(); dao.clearEntries(); dao.clearBudgets()
@@ -85,6 +88,7 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
             db.manage().putReconciliations(c.reconciliations)
             db.funds().run { putFunds(c.funds); addAllocations(c.allocations); putPlans(c.plans) }
             db.recurring().run { putItems(c.recurring); putOccurrences(c.occurrences) }
+            db.splits().run { putRemembered(c.recurringSplitShares); putRepayments(c.splitRepayments) }
             db.rules().put(c.rules)
             db.extras().run { putPlans(c.brokerPlans); putValues(c.brokerValues); putTerms(c.debtTerms); putPayments(c.debtPayments) }
             db.events().run { putGroups(c.groups); putLinks(c.links); putCloses(c.closes) }
@@ -157,6 +161,38 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
         need(c.debtTerms.all { t -> t.dueDay?.let(::day); t.eventId in events && t.everyMonths in 1..120 && (t.installmentMinor == null || t.installmentMinor in 1..Money.MAX_MINOR) } && c.debtTerms.map { it.eventId }.toSet().size == c.debtTerms.size)
         need(c.debtPayments.all { it.paymentEventId in events && it.debtEventId in events } && c.debtPayments.map { it.paymentEventId }.toSet().size == c.debtPayments.size)
         need(c.accounts.all { it.kind != AccountKind.TRANSIT || (balances[it.id] ?: 0) >= 0 })
+        need(c.recurringSplitShares.groupBy { it.recurringId }.values.all { rows ->
+            rows.map { it.receivableId }.toSet().size == rows.size &&
+                rows.map { it.position }.sorted() == rows.indices.toList() &&
+                rows.all { it.minor in 1..Money.MAX_MINOR && accounts[it.receivableId]?.kind == AccountKind.RECEIVABLE &&
+                    regular[it.recurringId]?.income == false } &&
+                rows.fold(java.math.BigInteger.ZERO) { total, row -> total + row.minor.toBigInteger() } <= Money.MAX_MINOR.toBigInteger()
+        })
+        val loanRepayments = c.debtPayments.map { it.paymentEventId }.toSet()
+        need(c.splitRepayments.map { it.paymentEventId }.toSet().size == c.splitRepayments.size &&
+            c.splitRepayments.none { it.paymentEventId in loanRepayments })
+        val reversed = c.entries.mapNotNull { it.reversesId }.toSet()
+        val effective = c.entries.filter { it.reversesId == null && it.id !in reversed }.associateBy { it.logicalEventId }
+        val original = c.entries.filter { it.reversesId == null }.groupBy { it.logicalEventId }
+        val allocated = mutableMapOf<Pair<String, String>, java.math.BigInteger>()
+        c.splitRepayments.forEach { link ->
+            val repayments = original[link.paymentEventId].orEmpty()
+            need(accounts[link.receivableId]?.kind == AccountKind.RECEIVABLE &&
+                repayments.any { it.type == EntryType.LOAN_REPAID_TO_USER &&
+                    byEntry.getValue(it.id).any { p -> p.accountId == link.receivableId && p.signedMinor < 0 } } &&
+                original[link.splitEventId].orEmpty().any { it.type == EntryType.SHARED_EXPENSE })
+            effective[link.paymentEventId]?.let { repayment ->
+                val split = effective[link.splitEventId]
+                val paid = byEntry.getValue(repayment.id).singleOrNull { it.accountId == link.receivableId }?.signedMinor ?: 0L
+                need(repayment.type == EntryType.LOAN_REPAID_TO_USER && paid < 0 &&
+                    split?.type == EntryType.SHARED_EXPENSE && repayment.epochDay >= split.epochDay)
+                val share = byEntry.getValue(split!!.id).singleOrNull { it.accountId == link.receivableId }?.signedMinor ?: 0L
+                val key = link.splitEventId to link.receivableId
+                val total = allocated.getOrDefault(key, java.math.BigInteger.ZERO) - paid.toBigInteger()
+                need(total <= share.toBigInteger())
+                allocated[key] = total
+            }
+        }
         val tagged = c.entries.filter { it.fundId != null }.groupBy { it.fundId }
         c.funds.filter { it.kind == FundKind.PERSONAL }.forEach { f ->
             val used = tagged[f.id].orEmpty().flatMap { byEntry.getValue(it.id) }.filter { accounts.getValue(it.accountId).kind.let { k -> k == AccountKind.INCOME || k == AccountKind.EXPENSE } }.sumOf { it.signedMinor }
@@ -177,7 +213,7 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
 
     private companion object {
         /* 2 had no reconciliations; 3 no refund links; 4 no funds; 5 no regular items; 6 no rules; 7 no events or closes; 8 no brokers or loan terms. */
-        const val SCHEMA = 9
+        const val SCHEMA = 10
         private val DAY_MIN = java.time.LocalDate.of(1900, 1, 1).toEpochDay()
         private val DAY_MAX = java.time.LocalDate.of(2200, 1, 1).toEpochDay()
         private val MS_MAX = DAY_MAX * 86_400_000L

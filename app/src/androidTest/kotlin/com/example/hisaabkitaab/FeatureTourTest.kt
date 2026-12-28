@@ -34,11 +34,59 @@ class FeatureTourTest : ScreenTest() {
 
     @Test fun splitBillThenGetPaidBack() {
         openMore("Split bill"); wait("Total bill"); type("Total bill", "1000"); pick("Paid from", "Bank"); type("Person's name", "Ali"); tap("Add"); type("Person's name", "Sara"); tap("Add")
-        pick("Category", "Restaurant"); saved()
+        pick("Category", "Restaurant"); saved(); wait("Split breakdown"); tap("Close")
         assertEquals(setOf(33_333L), people().map { it.owesMe }.toSet()); assertEquals(9_900_000, balance("Bank"))
         messageGone(); tab("Wallets"); reveal("Ali"); tap("Ali"); tap("Paid back to me"); wait("Received in"); type("Amount", "999"); pick("Received in", "Cash"); save(); wait("more than is owed")
         type("Amount", "333.33"); saved(); assertEquals(33_333, balance("Cash")); assertEquals(0L, people().single { it.name == "Ali" }.owesMe)
     }
+    @Test fun recurringSplitReusesSharesAndSettlesFromBreakdown() {
+        val bank = account("Bank")
+        val today = LocalDate.now()
+        val last = today.minusMonths(1)
+        val schedule = RecurringEntity("streaming", "Family streaming", false, 60_000, "bills.subscriptions",
+            accountId = bank.id, cadence = com.example.hisaabkitaab.domain.recurring.Cadence.MONTHLY, anchorDay = today.toEpochDay(),
+            activeFrom = last.toEpochDay(), createdAt = 1)
+        runBlocking {
+            services.db.recurring().save(schedule)
+            services.ledger.saveSplit(SplitRequest(bank.id, 60_000, 30_000, schedule.categoryId,
+                listOf("Ali" to 10_000L, "Sara" to 20_000L), EntryDetails(last, schedule.title), "past-bill",
+                due = DueItem(schedule, last.toEpochDay()), rememberShares = true)) as CommandResult.Success
+            services.db.capture().insert(CaptureDraftEntity("sara-alert", "sara-alert", null, "synthetic",
+                com.example.hisaabkitaab.domain.capture.Direction.CREDIT, 20_000, null, null, "SARA", "",
+                System.currentTimeMillis(), today.toEpochDay(), DraftStatus.PENDING, 1))
+        }
+        icon("Settings")
+        ui.onNodeWithText("Subscriptions and bills").performScrollTo().performClick()
+        wait("Due today")
+        ui.onAllNodes(hasText("Due today", substring = true) and hasClickAction()).onFirst().performClick()
+        tap("Record payment")
+        wait("saved shares available")
+        ui.onNode(hasText("saved shares available", substring = true) and hasClickAction()).press()
+        wait("Use saved people and shares")
+        ui.onNode(hasText("Use saved people and shares") and hasClickAction()).performScrollTo().press()
+        wait("Your share: Rs. 300")
+        saved()
+        wait("Split breakdown")
+
+        ui.onAllNodes(hasText("Mark paid") and hasClickAction()).onFirst().performScrollTo().press()
+        wait("Received in")
+        pick("Received in", "Cash")
+        saved()
+        wait("Paid")
+        assertEquals(10_000, balance("Cash"))
+
+        ui.onNode(hasText("Link bank alert") and hasClickAction()).performScrollTo().press()
+        wait("Incoming bank alert")
+        ui.onNode(hasText("Incoming bank alert") and hasClickAction()).performScrollTo().press()
+        ui.onNode(hasText("Sara", substring = true) and hasClickAction() and hasAnyAncestor(isPopup())).press()
+        pick("Received in", "Bank")
+        val repaymentDialog = isDialog() and hasAnyDescendant(hasText("Incoming bank alert"))
+        ui.onNode(hasText("Link bank alert") and hasClickAction() and hasAnyAncestor(repaymentDialog)).press()
+        gone("Incoming bank alert")
+        assertEquals(9_900_000, balance("Bank"))
+        runBlocking { assertEquals(DraftStatus.CONFIRMED, services.db.capture().draft("sara-alert")?.status) }
+    }
+
     @Test fun borrowRepayAndRefund() {
         openMore("Borrowed"); wait("Received in"); type("Amount", "2000"); pick("Received in", "Cash"); type("Person's name", "Bilal"); saved(); assertEquals(200_000L, people().single().iOwe)
         openMore("I paid back"); type("Amount", "500"); pick("Paid from", "Cash"); type("Person's name", "bilal"); saved(); assertEquals(150_000L, people().single().iOwe)

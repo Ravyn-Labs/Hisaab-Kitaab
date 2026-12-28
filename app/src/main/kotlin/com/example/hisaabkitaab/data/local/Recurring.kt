@@ -47,6 +47,8 @@ fun uncoveredBills(due: List<DueItem>, funds: List<FundBalance>): Long = due.fil
     if (fund == null) total else maxOf(0, total - maxOf(0, funds.find { it.id == fund }?.balanceMinor ?: 0))
 }.sum()
 
+data class ReportPayment(val title: String, val epochDay: Long, val minor: Long)
+
 data class PaidRegular(val recurringId: String, val dueDay: Long, val minor: Long)
 
 @Dao
@@ -66,13 +68,24 @@ interface RecurringDao {
     suspend fun resolvedNow(): List<Resolved>
     /** What was really paid each time, oldest first. */
     @Query("""SELECT o.recurringId AS recurringId, o.dueDay AS dueDay, ABS(p.signedMinor) AS minor FROM recurring_occurrence o JOIN entry e ON e.logicalEventId = o.eventId JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
-        WHERE o.skipped = 0 AND a.kind IN ('EXPENSE','INCOME') AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) ORDER BY o.dueDay""")
+        WHERE o.skipped = 0 AND (e.type != 'SHARED_EXPENSE' AND a.kind IN ('EXPENSE','INCOME') OR e.type = 'SHARED_EXPENSE' AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')) AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) ORDER BY o.dueDay""")
     fun paid(): Flow<List<PaidRegular>>
+    /** Effective recorded expenses linked to a schedule, by the payment's actual date. */
+    @Query("""SELECT r.title, e.epochDay, -SUM(p.signedMinor) AS minor
+        FROM recurring_occurrence o JOIN recurring r ON r.id = o.recurringId
+        JOIN entry e ON e.logicalEventId = o.eventId
+        JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
+        WHERE o.skipped = 0 AND r.income = 0 AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND p.signedMinor < 0
+          AND e.epochDay >= :start AND e.epochDay < :end
+          AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry reversed WHERE reversed.reversesId = e.id)
+        GROUP BY e.id HAVING minor > 0 ORDER BY e.epochDay DESC, r.title""")
+    suspend fun reportPayments(start: Long, end: Long): List<ReportPayment>
+
     @Query("SELECT EXISTS(SELECT 1 FROM recurring_occurrence WHERE eventId = :event)") suspend fun isLinked(event: String): Boolean
     @Upsert suspend fun resolve(rows: List<OccurrenceEntity>)
 
     /** Entries that could be the payment for a due date and are not already tied to another one. */
-    @Query("""SELECT e.id FROM entry e WHERE e.type = CASE WHEN :income THEN 'INCOME' ELSE 'EXPENSE' END AND e.epochDay BETWEEN :from AND :to AND e.reversesId IS NULL
+    @Query("""SELECT e.id FROM entry e WHERE ((:income = 1 AND e.type = 'INCOME') OR (:income = 0 AND e.type IN ('EXPENSE','SHARED_EXPENSE'))) AND e.epochDay BETWEEN :from AND :to AND e.reversesId IS NULL
           AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) AND NOT EXISTS (SELECT 1 FROM recurring_occurrence o WHERE o.eventId = e.logicalEventId)
         ORDER BY ABS(e.epochDay - :due), e.createdAt DESC LIMIT 30""")
     suspend fun candidates(income: Boolean, from: Long, to: Long, due: Long): List<String>

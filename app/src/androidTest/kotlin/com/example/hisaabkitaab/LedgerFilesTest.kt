@@ -43,8 +43,24 @@ class LedgerFilesTest {
 
     @Test fun migrationsKeepRecords() {
         migrations.createDatabase("mig.db", 1).use { it.execSQL("INSERT INTO account VALUES('a','Old','CASH','PKR',NULL,0,1)") }
-        migrations.runMigrationsAndValidate("mig.db", 21, true).use { d ->
+        migrations.runMigrationsAndValidate("mig.db", 22, true).use { d ->
             d.query("SELECT name FROM account").use { c -> assertTrue(c.moveToFirst()); assertEquals("Old", c.getString(0)) }
+        }
+    }
+    @Test fun roseMigrationAddsEmptySplitTables() {
+        val database = "mig-rose-splits.db"
+        migrations.createDatabase(database, 21).use { old ->
+            old.execSQL("INSERT INTO account VALUES('a','Rose checking','BANK','PKR',NULL,0,1)")
+        }
+        migrations.runMigrationsAndValidate(database, 22, true).use { upgraded ->
+            upgraded.query("SELECT name FROM account WHERE id = 'a'").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals("Rose checking", row.getString(0))
+            }
+            upgraded.query("SELECT COUNT(*) FROM recurring_split_share UNION ALL SELECT COUNT(*) FROM split_repayment").use { rows ->
+                assertEquals(2, rows.count)
+                while (rows.moveToNext()) assertEquals(0, rows.getInt(0))
+            }
         }
     }
     @Test fun islandMigrationKeepsDraftsAndLedgerRecords() {
@@ -59,7 +75,7 @@ class LedgerFilesTest {
                         'TOPUP', 1250, 'example', '1234', 'IBFT')
             """.trimIndent())
         }
-        migrations.runMigrationsAndValidate(database, 21, true).use { upgraded ->
+        migrations.runMigrationsAndValidate(database, 22, true).use { upgraded ->
             upgraded.query("SELECT name FROM account WHERE id = 'a'").use { row ->
                 assertTrue(row.moveToFirst())
                 assertEquals("Island checking", row.getString(0))

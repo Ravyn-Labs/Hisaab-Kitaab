@@ -2,6 +2,7 @@ package com.example.hisaabkitaab.feature
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.example.hisaabkitaab.app.LedgerServices
 import com.example.hisaabkitaab.app.UiPrefs
 import com.example.hisaabkitaab.core.time.Period
@@ -127,6 +128,7 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     val budgets: StateFlow<List<BudgetProgress>> = period.flatMapLatest { services.db.data().budgets(it.start.toEpochDay(), until(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val lastBankAlert = services.db.capture().lastBankAlert()
     val drafts: StateFlow<List<CaptureDraftEntity>?> = services.capture.pending.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun ignoreDraft(id: String, done: (Boolean) -> Unit = {}) = viewModelScope.launch { done(services.capture.ignore(id)) }
     fun unignoreDraft(id: String) = viewModelScope.launch { services.capture.unignore(id) }
@@ -321,8 +323,22 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
     fun refundable() = dao.activity("", 100, listOf(EntryType.EXPENSE, EntryType.SHARED_EXPENSE))
     suspend fun refundTarget(entryId: String) = services.db.people().refundTarget(entryId)
 
+    suspend fun splitPayment(entryId: String) = repo.splitPayment(entryId)
+    suspend fun recordedSplitAlerts(share: SplitShare, since: Long) = repo.recordedSplitAlerts(share, since)
+    fun rememberedSplit(id: String) = services.db.splits().remembered(id)
+    fun repaySplit(request: SplitRepaymentRequest, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        done(guard { repo.repaySplit(request) })
+    }
+
     fun saveMore(f: MoreForm, done: (CommandResult) -> Unit) = viewModelScope.launch {
         done(guard {
+            if (f.kind == MoreKind.SPLIT) {
+                return@guard repo.saveSplit(SplitRequest(
+                    f.accountId, f.amountMinor, f.ownShare, f.categoryId, f.people,
+                    EntryDetails(f.date, f.title, f.notes, fundId = f.fundId, eventLink = f.eventId?.let(::EventLink)),
+                    f.key, f.existingEntryId, f.draftId, f.due, f.rememberShares,
+                ))
+            }
             val own = f.accountId?.let { repo.account(it) }
             if (own == null && f.kind != MoreKind.PAID_FOR_ME) return@guard CommandResult.NotFound
             val who = f.people.map { (name, share) -> repo.ensurePerson(name) to share }
@@ -331,7 +347,7 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
             val a = f.amountMinor
             // Zero limits are replaced with the real ones inside the ledger transaction.
             val command = when (f.kind) {
-                MoreKind.SPLIT -> EntryCommand.SharedExpense(own!!, a, f.ownShare, f.categoryId.orEmpty(), who.map { (id, v) -> repo.account(PersonBalance.receivable(id))!! to v })
+                MoreKind.SPLIT -> return@guard CommandResult.Conflict
                 MoreKind.REFUND -> EntryCommand.Refund(own!!, a, f.categoryId.orEmpty(), if (f.refundOfEvent == null) a else 0)
                 MoreKind.LEND -> EntryCommand.Lend(own!!, recv(), a)
                 MoreKind.GOT_BACK -> EntryCommand.RepaidToUser(own!!, recv(), a, 0)
@@ -340,9 +356,16 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
                 MoreKind.PAID_FOR_ME -> EntryCommand.PaidForUser(pay(), a, f.categoryId.orEmpty())
             }
             val details = EntryDetails(f.date, f.title, f.notes, refundOfEvent = f.refundOfEvent, fundId = f.fundId, eventLink = f.eventId?.let(::EventLink))
-            val r = if (f.draftId != null) repo.confirmDraft(f.draftId, command, details) else repo.post(command, details, f.key)
-            if (r is CommandResult.Success && f.loanId != null) dao.entry(r.entryId)?.let { services.db.extras().setPayment(DebtPaymentEntity(it.logicalEventId, f.loanId)) }
-            r
+            suspend fun postPayment() = if (f.draftId != null) repo.confirmDraft(f.draftId, command, details) else repo.post(command, details, f.key)
+            if (f.loanId == null) postPayment() else services.db.withTransaction {
+                val result = postPayment()
+                if (result is CommandResult.Success) {
+                    val event = dao.entry(result.entryId)!!.logicalEventId
+                    if (services.db.splits().allocation(event) != null) return@withTransaction CommandResult.Conflict
+                    services.db.extras().setPayment(DebtPaymentEntity(event, f.loanId))
+                }
+                result
+            }
         })
     }
 

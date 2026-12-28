@@ -41,10 +41,19 @@ object Widgets {
 
     /** Amounts appear only if the user opted in and is not hiding amounts in the app. */
     fun summary(context: Context, figures: WidgetFigures?) = RemoteViews(context.packageName, R.layout.widget_summary).apply {
-        val show = figures != null && mayShow(context)
-        setTextViewText(R.id.per_day, if (show) formatPkr(figures!!.combined) else context.getString(R.string.hidden_amount))
-        setTextViewText(R.id.available, if (show) context.getString(R.string.widget_spent, formatPkr(figures!!.spent)) else context.getString(R.string.widget_open))
-        setOnClickPendingIntent(R.id.root, open(context, 14, null)); setOnClickPendingIntent(R.id.add_expense, open(context, 11, MainActivity.ACTION_ADD, AddType.EXPENSE))
+        val prefs = (context.applicationContext as HisaabApp).ui
+        val enabled = prefs.widgetAmounts.value
+        val visible = figures.takeIf { enabled && !prefs.hideAmounts.value }
+        val details = when {
+            !enabled -> context.getString(R.string.widget_enable_amounts)
+            prefs.hideAmounts.value -> context.getString(R.string.widget_hidden_help)
+            visible == null -> context.getString(R.string.widget_no_accounts)
+            else -> context.getString(R.string.widget_spent, formatPkr(visible.spent))
+        }
+        setTextViewText(R.id.per_day, visible?.let { formatPkr(it.combined) } ?: context.getString(R.string.hidden_amount))
+        setTextViewText(R.id.available, details)
+        setOnClickPendingIntent(R.id.root, open(context, 14, if (enabled) null else MainActivity.ACTION_WIDGET_SETTINGS))
+        setOnClickPendingIntent(R.id.add_expense, open(context, 11, MainActivity.ACTION_ADD, AddType.EXPENSE))
     }
 
     private fun mayShow(context: Context) = (context.applicationContext as HisaabApp).ui.run { widgetAmounts.value && !hideAmounts.value }

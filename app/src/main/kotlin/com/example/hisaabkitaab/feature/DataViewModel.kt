@@ -1,6 +1,12 @@
 package com.example.hisaabkitaab.feature
 
 import android.content.ContentResolver
+import android.content.Context
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import com.example.hisaabkitaab.platform.export.writeSplitImage
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,6 +26,9 @@ import com.example.hisaabkitaab.domain.ledger.EntryCommand
 import androidx.room.withTransaction
 import com.example.hisaabkitaab.platform.pdf.PdfRead
 import com.example.hisaabkitaab.platform.pdf.PdfText
+import com.example.hisaabkitaab.platform.pdf.MonthlyReport
+import com.example.hisaabkitaab.core.time.Period
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +40,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
 
-data class Message(val text: Int, val arg: Int? = null)
+data class Message(val text: Int, val arg: Int? = null, val share: ShareFile? = null)
+data class ShareFile(val uri: Uri, val mime: String, val label: Int)
+data class SplitImageResult(val entryId: String, val file: ShareFile?)
 data class CsvFile(val header: List<String>, val rows: List<List<String>>, val mapping: ColumnMapping?)
 data class ImportDone(val batchId: String, val added: Int, val present: Int, val invalid: Int, val adjusted: Boolean = false)
 
@@ -39,6 +50,7 @@ data class ImportDone(val batchId: String, val added: Int, val present: Int, val
 class DataViewModel(private val services: LedgerServices, private val resolver: ContentResolver, private val pdf: PdfText? = null, private val onBackedUp: () -> Unit = {}) : ViewModel() {
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<Message?>(null)
+    val splitImage = MutableStateFlow<SplitImageResult?>(null)
     val csv = MutableStateFlow<CsvFile?>(null)
     val imported = MutableStateFlow<ImportDone?>(null)
     val pendingRestore = MutableStateFlow<BackupContents?>(null)
@@ -70,6 +82,59 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
         (resolver.openOutputStream(uri, "wt") ?: throw IOException()).use { it.write(bytes) }
 
     fun export(uri: Uri) = work { write(uri, services.files.exportCsv().toByteArray()); Message(R.string.msg_exported) }
+
+    /** The picker remembers the selected accounting month even if the activity is recreated. */
+    fun exportMonthlyReport(uri: Uri, period: Period) = work {
+        val db = services.db
+        val today = LocalDate.now()
+        val start = period.start.toEpochDay()
+        val end = minOf(period.endExclusive, today.plusDays(1)).toEpochDay().coerceAtLeast(start)
+        val report = db.withTransaction {
+            val entries = db.ledger().weights(start, end).first()
+            val categoryNames = db.data().allCategories().associate { it.id to it.name }
+            val regular = db.recurring()
+            val due = com.example.hisaabkitaab.data.local.dueItems(
+                regular.allItems(), regular.resolvedNow(), period.endExclusive.minusDays(1)
+            ).filter { !it.item.income && it.dueDay >= start }
+            MonthlyReport(period, today, entries, categoryNames, regular.reportPayments(start, end), due)
+        }
+        (resolver.openOutputStream(uri, "wt") ?: throw IOException()).use { report.writeTo(it) }
+        Message(R.string.monthly_report_saved, share = ShareFile(uri, "application/pdf", R.string.share_pdf))
+    }
+
+    fun saveSplitImage(context: Context, entryId: String, to: Uri? = null) = work {
+        splitImage.value = null
+        val bill = services.ledger.splitPayment(entryId)
+        if (bill == null || !bill.isSplit) {
+            splitImage.value = SplitImageResult(entryId, null)
+            return@work null
+        }
+        var created: Uri? = null
+        try {
+            val uri = to ?: if (Build.VERSION.SDK_INT >= 29) {
+                resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "hisaab-kitaab-split-${bill.day}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Hisaab Kitaab")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                })?.also { created = it } ?: throw IOException()
+            } else throw IOException()
+            (resolver.openOutputStream(uri, "wt") ?: throw IOException()).use { writeSplitImage(context, bill, it) }
+            if (created != null && Build.VERSION.SDK_INT >= 29) {
+                val visible = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                if (resolver.update(uri, visible, null, null) != 1) throw IOException()
+            }
+            created = null
+            splitImage.value = SplitImageResult(entryId, ShareFile(uri, "image/png", R.string.split_share_image))
+        } catch (_: IOException) {
+            splitImage.value = SplitImageResult(entryId, null)
+        } catch (_: SecurityException) {
+            splitImage.value = SplitImageResult(entryId, null)
+        } finally {
+            created?.let { runCatching { resolver.delete(it, null, null) } }
+        }
+        null
+    }
 
     fun backup(uri: Uri) = work {
         val pass = passphrase ?: throw IOException()

@@ -3,6 +3,8 @@ package com.example.hisaabkitaab.data.repository
 import androidx.room.withTransaction
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.ledger.*
+import com.example.hisaabkitaab.domain.capture.AlertKind
+import com.example.hisaabkitaab.domain.capture.Direction
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.util.UUID
@@ -22,6 +24,34 @@ enum class AddType { EXPENSE, INCOME, TRANSFER }
 data class EditableEntry(
     val id: String, val type: AddType, val amountMinor: Long, val accountId: String, val toAccountId: String?, val categoryId: String?,
     val feeMinor: Long, val feeCategoryId: String?, val title: String, val notes: String, val epochDay: Long, val version: Int, val fundId: String? = null, val logicalEventId: String = "",
+)
+
+data class SplitPayment(
+    val entryId: String, val title: String, val notes: String, val day: LocalDate,
+    val total: Long, val ownShare: Long, val accountId: String, val categoryId: String?,
+    val shares: List<SplitShare>, val isSplit: Boolean, val recurringId: String?,
+) {
+    val people get() = shares.map { it.name to it.originalMinor }
+}
+
+data class SplitShare(val receivableId: String, val name: String, val originalMinor: Long, val paidMinor: Long) {
+    val remaining get() = originalMinor - paidMinor
+}
+
+fun CaptureDraftEntity.splitRepaymentMinor(): Long? = effectMinor?.takeIf {
+    direction == Direction.CREDIT && kind in setOf(AlertKind.PAYMENT, AlertKind.TRANSFER) && it > 0
+}
+
+data class SplitRepaymentRequest(
+    val splitEntryId: String, val receivableId: String, val destinationId: String, val amount: Long,
+    val day: LocalDate, val key: String, val draftId: String? = null, val recordedEntryId: String? = null,
+)
+
+data class SplitRequest(
+    val accountId: String?, val total: Long, val ownShare: Long, val categoryId: String?,
+    val people: List<Pair<String, Long>>, val details: EntryDetails, val key: String,
+    val existingEntryId: String? = null, val draftId: String? = null, val due: DueItem? = null,
+    val rememberShares: Boolean = false,
 )
 
 /** One category change, with what is needed to put it back. */
@@ -129,6 +159,152 @@ class LedgerRepository(
             else -> null
         }
     }
+
+    suspend fun splitPayment(entryId: String): SplitPayment? = db.withTransaction {
+        val entry = dao.entry(entryId)?.takeIf { it.type in listOf(EntryType.EXPENSE, EntryType.SHARED_EXPENSE) }
+            ?: return@withTransaction null
+        if (entry.reversesId != null || dao.isReversed(entryId)) return@withTransaction null
+        val postings = dao.postings(entryId)
+        val classified = postings.mapNotNull { p -> dao.account(p.accountId)?.let { p to it } }
+        val payer = classified.singleOrNull { (p, a) -> p.signedMinor < 0 &&
+            (a.kind.isLiquid || a.kind == AccountKind.CREDIT_CARD) } ?: return@withTransaction null
+        val paid = db.splits().paid(entry.logicalEventId).associate { it.receivableId to it.minor }
+        SplitPayment(
+            entry.id, entry.title, entry.notes, LocalDate.ofEpochDay(entry.epochDay), -payer.first.signedMinor,
+            classified.filter { it.second.kind == AccountKind.EXPENSE }.sumOf { it.first.signedMinor },
+            payer.second.id, postings.firstNotNullOfOrNull { it.categoryId },
+            classified.filter { it.second.kind == AccountKind.RECEIVABLE }.map { (p, a) ->
+                SplitShare(a.id, a.name, p.signedMinor, paid[a.id] ?: 0)
+            },
+            entry.type == EntryType.SHARED_EXPENSE, db.splits().scheduleOf(entry.logicalEventId),
+        )
+    }
+
+    suspend fun recordedSplitAlerts(share: SplitShare, since: Long): List<Pair<CaptureDraftEntity, RecordedSplitAlert>> =
+        db.withTransaction {
+            db.splits().recordedAlerts(share.receivableId, since).mapNotNull { match ->
+                val draft = db.capture().draft(match.draftId)
+                val amount = draft?.splitRepaymentMinor()
+                if (draft != null && amount != null && amount <= share.remaining) draft to match else null
+            }
+        }
+
+    /** Sets aside one repayment for one share, atomically with posting or resolving the bank alert. */
+    suspend fun repaySplit(request: SplitRepaymentRequest): CommandResult = try {
+        db.withTransaction {
+            val split = splitPayment(request.splitEntryId)?.takeIf { it.isSplit }
+                ?: return@withTransaction CommandResult.Conflict
+            val splitEventId = dao.entry(split.entryId)!!.logicalEventId
+            val key = request.draftId?.let { "draft:$it" } ?: request.key
+            dao.entryByKey(key)?.let { prior ->
+                val expected = SplitRepayment(prior.logicalEventId, splitEventId, request.receivableId)
+                val allocation = db.splits().allocation(prior.logicalEventId)
+                if (allocation == expected) return@withTransaction CommandResult.Success(prior.id, alreadyApplied = true)
+                if (request.draftId == null || prior.id != request.recordedEntryId || allocation != null) {
+                    return@withTransaction CommandResult.Conflict
+                }
+            }
+            val share = split.shares.find { it.receivableId == request.receivableId }
+                ?: return@withTransaction CommandResult.NotFound
+            val destination = account(request.destinationId)?.takeIf { it.kind.isLiquid && !it.archived }
+                ?: return@withTransaction CommandResult.NotFound
+            val receivable = account(share.receivableId) ?: return@withTransaction CommandResult.NotFound
+            val draft = request.draftId?.let { db.capture().draft(it) ?: return@withTransaction CommandResult.NotFound }
+            if (draft != null && (draft.splitRepaymentMinor() != request.amount || draft.epochDay != request.day.toEpochDay())) {
+                return@withTransaction CommandResult.Conflict
+            }
+            val existing = request.recordedEntryId?.let { dao.entry(it) ?: return@withTransaction CommandResult.NotFound }
+            val allocation = existing?.let { db.splits().allocation(it.logicalEventId) }
+            val expected = existing?.let { SplitRepayment(it.logicalEventId, splitEventId, share.receivableId) }
+            val day = existing?.let { LocalDate.ofEpochDay(it.epochDay) } ?: request.day
+            if (request.amount <= 0 || (allocation == null && request.amount > share.remaining) || day < split.day) {
+                return@withTransaction CommandResult.Conflict
+            }
+
+            if (existing != null) {
+                val rows = dao.postings(existing.id)
+                val alertFits = when (draft?.status) {
+                    DraftStatus.PENDING -> true
+                    DraftStatus.CONFIRMED -> existing.sourceDraftId == draft.id
+                    DraftStatus.LINKED -> draft.linkedTo == existing.logicalEventId
+                    else -> false
+                }
+                if (draft == null || !alertFits || existing.type != EntryType.LOAN_REPAID_TO_USER || existing.reversesId != null || dao.isReversed(existing.id) ||
+                    rows.none { it.accountId == receivable.id && it.signedMinor == -request.amount } ||
+                    rows.none { it.accountId == destination.id && it.signedMinor == request.amount } ||
+                    allocation != null && allocation != expected || db.splits().appliedToLoan(existing.logicalEventId)
+                ) return@withTransaction CommandResult.Conflict
+                if (draft.status == DraftStatus.PENDING && db.capture().link(draft.id, existing.logicalEventId) != 1) {
+                    throw Rollback(CommandResult.Conflict)
+                }
+                if (allocation == null) db.splits().putRepayments(listOf(expected!!))
+                return@withTransaction CommandResult.Success(existing.id, alreadyApplied = allocation != null)
+            }
+            if (draft != null && draft.status != DraftStatus.PENDING) return@withTransaction CommandResult.Conflict
+            val command = EntryCommand.RepaidToUser(destination, receivable, request.amount, 0)
+            val details = EntryDetails(day, split.title.ifBlank { share.name })
+            val result = if (draft == null) postInTransaction(command, details, key) else confirmDraft(draft.id, command, details)
+            if (result !is CommandResult.Success || result.alreadyApplied) throw Rollback(result)
+            db.splits().putRepayments(listOf(SplitRepayment(dao.entry(result.entryId)!!.logicalEventId, splitEventId, share.receivableId)))
+            result
+        }
+    } catch (r: Rollback) { r.result }
+
+    /** Edits reuse the original payment rather than charging the account again. */
+    suspend fun saveSplit(request: SplitRequest): CommandResult = try {
+        db.withTransaction {
+            val key = if (request.existingEntryId == null && request.draftId != null) "draft:${request.draftId}" else request.key
+            dao.entryByKey(key)?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
+            val previous = request.existingEntryId?.let { id ->
+                splitPayment(id) ?: return@withTransaction CommandResult.Conflict
+            }
+            val old = previous?.let { dao.entry(it.entryId) }
+            val account = (previous?.accountId ?: request.accountId)?.let { account(it) }
+                ?: return@withTransaction CommandResult.NotFound
+            if (!account.kind.isLiquid && account.kind != AccountKind.CREDIT_CARD) {
+                return@withTransaction CommandResult.Invalid(LedgerError.WRONG_ACCOUNT_KIND)
+            }
+            val claims = request.people.map { (name, amount) ->
+                account(PersonBalance.receivable(ensurePerson(name, account.currency)))!! to amount
+            }
+            val category = request.categoryId ?: previous?.categoryId
+            if (category == null || db.data().allCategories().none { it.id == category && it.direction == CategoryDirection.EXPENSE }) {
+                throw Rollback(CommandResult.Invalid(LedgerError.MISSING_CATEGORY))
+            }
+            val command = EntryCommand.SharedExpense(
+                if (previous != null) account.copy(archived = false) else account,
+                previous?.total ?: request.total, request.ownShare, category, claims,
+            )
+            val result = when {
+                old != null && previous != null -> {
+                    val details = EntryDetails(
+                        previous.day, old.title, old.notes, source = old.source.takeUnless { it.startsWith("import:") } ?: "manual",
+                        fundId = old.fundId,
+                    )
+                    correctInTransaction(old.id, command, details, request.key, previous.accountId, old.fundId)
+                }
+                request.due != null -> {
+                    if (request.due.item.income) throw Rollback(CommandResult.Conflict)
+                    postDue(request.due.item.id, request.due.dueDay, command, request.details, request.key, request.draftId)
+                }
+                request.draftId != null -> confirmDraft(request.draftId, command, request.details)
+                else -> postInTransaction(command, request.details, request.key)
+            }
+            if (result !is CommandResult.Success) throw Rollback(result)
+            if (old != null && request.draftId != null && db.capture().link(request.draftId, old.logicalEventId) != 1) {
+                throw Rollback(CommandResult.Conflict)
+            }
+            if (request.rememberShares && claims.isNotEmpty()) {
+                val event = dao.entry(result.entryId)!!.logicalEventId
+                val schedule = db.splits().scheduleOf(event) ?: throw Rollback(CommandResult.Conflict)
+                db.splits().clearRemembered(schedule)
+                db.splits().putRemembered(claims.mapIndexed { position, (person, minor) ->
+                    RecurringSplitShare(schedule, person.id, minor, position)
+                })
+            }
+            result
+        }
+    } catch (r: Rollback) { r.result }
 
     /**
      * Records that [account] matched [balanceMinor] at the end of [day]. A difference is refused unless
@@ -269,7 +445,7 @@ class LedgerRepository(
     suspend fun matchDue(itemId: String, dueDay: Long, entryId: String): Boolean = db.withTransaction {
         val e = dao.entry(entryId)
         val item = db.recurring().item(itemId)
-        if (e == null || item == null || e.reversesId != null || dao.isReversed(entryId) || e.type != (if (item.income) EntryType.INCOME else EntryType.EXPENSE)) return@withTransaction false
+        if (e == null || item == null || e.reversesId != null || dao.isReversed(entryId) || e.type !in (if (item.income) listOf(EntryType.INCOME) else listOf(EntryType.EXPENSE, EntryType.SHARED_EXPENSE))) return@withTransaction false
         if (db.recurring().isLinked(e.logicalEventId) || Resolved(itemId, dueDay) in db.recurring().resolvedNow()) return@withTransaction false
         db.recurring().resolve(listOf(OccurrenceEntity(itemId, dueDay, false, e.logicalEventId)))
         true
@@ -277,18 +453,24 @@ class LedgerRepository(
 
     /** Reverses [entryId] and posts the replacement atomically; a rejected replacement changes nothing. */
     suspend fun correct(entryId: String, command: EntryCommand, details: EntryDetails, idempotencyKey: String): CommandResult = try {
-        db.withTransaction {
-            dao.entryByKey(idempotencyKey)?.let { return@withTransaction CommandResult.Success(it.id, alreadyApplied = true) }
-            val old = dao.entry(entryId) ?: return@withTransaction CommandResult.NotFound
-            val reversal = reverseInTransaction(entryId, "reverse:$entryId")
-            if (reversal !is CommandResult.Success || reversal.alreadyApplied) return@withTransaction CommandResult.Conflict
-            val exact = details.copy(occurredAt = old.occurredAt.takeIf { details.date.toEpochDay() == old.epochDay })
-            val posted = postInTransaction(command, exact, idempotencyKey, old.logicalEventId, old.version + 1)
-            if (posted !is CommandResult.Success) throw Rollback(posted)
-            requireDependentsHold(entryId, old.logicalEventId)
-            posted
-        }
+        db.withTransaction { correctInTransaction(entryId, command, details, idempotencyKey) }
     } catch (r: Rollback) { r.result }
+
+    private suspend fun correctInTransaction(
+        entryId: String, command: EntryCommand, details: EntryDetails, key: String,
+        unchangedArchivedPayer: String? = null, unchangedArchivedFund: String? = null,
+    ): CommandResult {
+        dao.entryByKey(key)?.let { return CommandResult.Success(it.id, alreadyApplied = true) }
+        val old = dao.entry(entryId) ?: return CommandResult.NotFound
+        if (db.splits().allocation(old.logicalEventId) != null) return CommandResult.Dependent
+        val reversal = reverseInTransaction(entryId, "reverse:$entryId")
+        if (reversal !is CommandResult.Success || reversal.alreadyApplied) return CommandResult.Conflict
+        val exact = details.copy(occurredAt = old.occurredAt.takeIf { details.date.toEpochDay() == old.epochDay })
+        val posted = postInTransaction(command, exact, key, old.logicalEventId, old.version + 1, unchangedArchivedPayer, unchangedArchivedFund)
+        if (posted !is CommandResult.Success) throw Rollback(posted)
+        requireDependentsHold(entryId, old.logicalEventId)
+        return posted
+    }
 
     suspend fun reverse(entryId: String): CommandResult = try {
         db.withTransaction {
@@ -306,6 +488,15 @@ class LedgerRepository(
                 AccountKind.TRANSIT -> db.people().balance(id) < 0 // It has already arrived, so sending it cannot be undone first.
                 AccountKind.PAYABLE, AccountKind.CUSTODIAL -> db.people().balance(id) > 0
                 else -> false
+            }
+        }
+        val allocated = db.splits().paid(event)
+        if (allocated.isNotEmpty()) {
+            val replacement = dao.effectiveEntry(event)?.takeIf { it.type == EntryType.SHARED_EXPENSE }
+                ?: throw Rollback(CommandResult.Dependent)
+            val shares = dao.postings(replacement.id).groupBy { it.accountId }
+            if (allocated.any { payment -> shares[payment.receivableId].orEmpty().sumOf { it.signedMinor } < payment.minor }) {
+                throw Rollback(CommandResult.Dependent)
             }
         }
         val fund = dao.entry(entryId)?.fundId?.let { db.funds().load(it).singleOrNull() }
@@ -353,6 +544,7 @@ class LedgerRepository(
 
     private suspend fun postInTransaction(
         command: EntryCommand, details: EntryDetails, key: String, logicalId: String? = null, version: Int = 1,
+        unchangedArchivedPayer: String? = null, unchangedArchivedFund: String? = null,
     ): CommandResult {
         dao.entryByKey(key)?.let { return CommandResult.Success(it.id, alreadyApplied = true) }
         val id = newId()
@@ -362,12 +554,12 @@ class LedgerRepository(
                 // Trust the stored archive flag, not the caller's possibly stale copy.
                 for (p in r.entry.postings) {
                     val stored = dao.account(p.account.id) ?: return CommandResult.NotFound
-                    if (stored.archived) return CommandResult.Invalid(LedgerError.ARCHIVED_ACCOUNT)
+                    if (stored.archived && stored.id != unchangedArchivedPayer) return CommandResult.Invalid(LedgerError.ARCHIVED_ACCOUNT)
                     if (stored.kind != p.account.kind || stored.currency != p.account.currency) return CommandResult.Conflict
                 }
                 details.fundId?.let { fundId ->
                     val fund = db.funds().load(fundId).singleOrNull() ?: return CommandResult.NotFound
-                    if (fund.archived || fund.kind != FundKind.PERSONAL) return CommandResult.Conflict
+                    if ((fund.archived && fundId != unchangedArchivedFund) || fund.kind != FundKind.PERSONAL) return CommandResult.Conflict
                     val change = -r.entry.postings.filter { it.account.kind == AccountKind.INCOME || it.account.kind == AccountKind.EXPENSE }.sumOf { it.signedMinor }
                     if (fund.balanceMinor + change < 0) return CommandResult.Invalid(LedgerError.EXCEEDS_FUND)
                 }

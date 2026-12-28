@@ -92,7 +92,7 @@ internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: @Co
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onAccount: () -> Unit = {}, onSaved: (String) -> Unit) {
+fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: List<CategoryEntity>, draft: CaptureDraftEntity?, edit: EditableEntry?, funds: List<FundBalance>, preset: AddPreset?, rules: List<RuleEntity>, events: List<EventTotal>, currentEvent: String?, onMore: (MoreKind) -> Unit, onDismiss: () -> Unit, onAccount: () -> Unit = {}, onSplitDue: ((MoreStart) -> Unit)? = null, onSaved: (String) -> Unit) {
     var type by rememberSaveable { mutableStateOf(edit?.type ?: preset?.type ?: if (draft?.direction == Direction.CREDIT) AddType.INCOME else AddType.EXPENSE) }
     var amount by rememberSaveable { mutableStateOf((edit?.amountMinor ?: draft?.amountMinor ?: preset?.due?.item?.amountMinor ?: preset?.amountMinor)?.let(Money::toInput).orEmpty()) }
     var chosenTitle by rememberSaveable { mutableStateOf(edit?.title ?: preset?.due?.item?.title ?: preset?.title) }
@@ -242,6 +242,14 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                 }
             }
             Button({ submit(false) }, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = if (edit == null && draft == null && preset?.due == null) 0.dp else 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
+            val scheduled = preset?.due
+            if (scheduled != null && !scheduled.item.income && onSplitDue != null) {
+                val hasSavedShares = rememberedShares(vm, scheduled.item.id).isNotEmpty()
+                TextButton({
+                    onSplitDue(MoreStart(MoreKind.SPLIT, draft = draft, due = scheduled, amountMinor = typedMinor,
+                        accountId = from, categoryId = category, title = title, notes = notes, day = epochDay))
+                }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(if (hasSavedShares) R.string.split_bill_saved_available else R.string.split_bill)) }
+            }
             if (edit == null && draft == null && preset?.due == null) TextButton({ submit(true) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save_and_another)) }
         }
     }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.2
+
+- Split expenses from Review, a recorded transaction, or a recurring bill. Add people now or later, adjust their shares, and save a Hisaab Kitaab split image to share.
+- Remember people and their share amounts for recurring bills. Mark a share paid in full or in part, or link an incoming bank alert to it.
+- Save or share a short PDF report for the month selected in Insights, with spending and income charts and a summary of bills and regular payments.
+- Review shows notification capture status and the time of the last bank alert. If you skip app notifications or bank alert access, you can choose when to be reminded.
+- Refreshed the home-screen widgets, added a setup prompt for the balance widget, and adjusted the date spacing in Home’s Recent activity.
+
 ## 0.7.1
 
 - The signed Android download now supports automatic bank alerts. Turn on Notification capture in Settings and grant Android notification access for alerts from your chosen bank apps and SMS senders.

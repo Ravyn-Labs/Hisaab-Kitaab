@@ -48,6 +48,10 @@ interface LedgerDao {
     @Insert suspend fun insertEntry(entry: EntryEntity)
     @Insert suspend fun insertPostings(postings: List<PostingEntity>)
 
+    @Query("""SELECT * FROM entry e WHERE e.logicalEventId = :eventId AND e.reversesId IS NULL
+        AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) ORDER BY e.version DESC LIMIT 1""")
+    suspend fun effectiveEntry(eventId: String): EntryEntity?
+
     @Query("SELECT * FROM account WHERE id = :id") suspend fun account(id: String): AccountEntity?
     @Query("UPDATE account SET archived = :archived WHERE id = :id") suspend fun setArchived(id: String, archived: Boolean): Int
     @Query("SELECT * FROM category WHERE archived = 0 ORDER BY displayOrder, name") fun categories(): Flow<List<CategoryEntity>>

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.hisaabkitaab.R
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.core.time.Period
+import java.time.LocalDate
 import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.core.ui.WeightShape
 import com.example.hisaabkitaab.data.repository.AddType
@@ -220,10 +221,24 @@ fun WalletsScreen(vm: LedgerViewModel, plan: PlanView?, onBroker: (String) -> Un
 
 /** The three questions first: what came in and went out, where it went, what changed. Everything else is one tap away under its own name. */
 @Composable
-fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgress>, trend: List<MonthBar>, events: List<EventTotal>, categories: List<CategoryEntity>, onActivity: (ActivityFilter) -> Unit, onAdd: () -> Unit, /** Null until there is an account to plan with. */ onPlan: (() -> Unit)?, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
+fun InsightsScreen(vm: LedgerViewModel, data: DataViewModel, o: Overview?, budgets: List<BudgetProgress>, trend: List<MonthBar>, events: List<EventTotal>, categories: List<CategoryEntity>, onActivity: (ActivityFilter) -> Unit, onAdd: () -> Unit, /** Null until there is an account to plan with. */ onPlan: (() -> Unit)?, onReviewMonth: () -> Unit, onEvent: (String) -> Unit, onAddEvent: () -> Unit, onBudget: (BudgetProgress?) -> Unit) {
     val x by vm.insight.collectAsStateWithLifecycle(); val q by vm.insightQuery.collectAsStateWithLifecycle()
     val i = x
     if (o == null || i == null) return Loading()
+    val busy by data.busy.collectAsStateWithLifecycle()
+    var reportStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    var reportEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+    val saveReport = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val start = reportStart
+        val end = reportEnd
+        reportStart = null
+        reportEnd = null
+        if (uri != null && start != null && end != null) {
+            data.exportMonthlyReport(uri, Period(LocalDate.ofEpochDay(start), LocalDate.ofEpochDay(end)))
+        }
+    }
     var filtering by rememberSaveable { mutableStateOf(false) }
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val name = { id: String -> categories.find { it.id == id }?.name.orEmpty() }
@@ -236,6 +251,23 @@ fun InsightsScreen(vm: LedgerViewModel, o: Overview?, budgets: List<BudgetProgre
             Box(Modifier.weight(1f)) { if (custom) Text(dayRange(i.window.start, i.window.endExclusive.minusDays(1)), style = MaterialTheme.typography.titleMedium) else PeriodPicker(o.period, months) { vm.period.value = it } }
             IconButton({ filtering = true }) { BadgedBox({ if (q != InsightQuery()) Badge() }) { Icon(Icons.Outlined.Tune, stringResource(R.string.filter_insights)) } }
         } }
+        item(key = "monthly-pdf") {
+            Column {
+                FilledTonalButton(
+                    onClick = {
+                        reportStart = o.period.start.toEpochDay()
+                        reportEnd = o.period.endExclusive.toEpochDay()
+                        saveReport.launch("hisaab-kitaab-${o.period.start}.pdf")
+                    },
+                    enabled = !busy && reportStart == null,
+                ) {
+                    Icon(Icons.Outlined.FileDownload, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.monthly_report_download))
+                }
+                if (q != InsightQuery()) Text(stringResource(R.string.monthly_report_scope), color = soft, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (q != InsightQuery()) item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             q.accountId?.let { id -> InputChip(true, { vm.insightQuery.value = q.copy(accountId = null) }, { Text(o.accounts.find { it.id == id }?.name.orEmpty()) }, trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.remove)) }) }
             if (custom) InputChip(true, { vm.insightQuery.value = q.copy(from = null, to = null) }, { Text(stringResource(R.string.custom_dates)) }, trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.remove)) })

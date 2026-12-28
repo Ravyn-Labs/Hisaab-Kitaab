@@ -24,6 +24,29 @@ class ReviewScreenTest : ScreenTest() {
     private fun drafts() = runBlocking { services.db.capture().pending().first() }
     private fun review(bank: String) = ui.onAllNodes(hasText("Review") and hasClickAction()).let { val at = if (drafts().first().source == (if (bank == "JazzCash") jz else mz)) 0 else 1; it[at].performScrollTo().press() }
 
+    @Test fun reviewShowsCaptureStatusAndCanDeferSplitParticipants() {
+        icon("Review inbox")
+        wait("No bank alerts captured yet")
+        wait("Nothing to review. Check capture settings")
+        add("Meezan Bank", AccountKind.BANK)
+        tell(mz, "split", "Your account ending 1234 was debited PKR 600.00 at TEST CAFE. Ref HKTEST1234")
+        wait("Last bank alert received")
+        tap("Split bill")
+        wait("Total bill")
+        tap("Save and add people later")
+        wait("Split breakdown")
+        assertEquals(0, drafts().size)
+        assertEquals(-60_000L, balance("Meezan Bank"))
+        tap("Add people")
+        type("Person's name", "Sami")
+        tap("Add")
+        saved()
+        wait("Split breakdown")
+        wait("Sami")
+        assertEquals(-60_000L, balance("Meezan Bank"))
+        assertEquals(30_000L, runBlocking { services.db.people().people().first().single { it.name == "Sami" }.owesMe })
+    }
+
     @Test fun B01_twoCardsTwoBanksTwoAccounts() { add("Meezan Bank", AccountKind.BANK); add("JazzCash", AccountKind.DIGITAL_WALLET); meezan(); Thread.sleep(5); jazz(); icon("Review inbox")
         wait("Received in JazzCash ••3333"); wait("Received in Meezan Bank ••2222"); assertEquals(2, ui.onAllNodesWithText("From Amina Noor").fetchSemanticsNodes().size)
         assertTrue(shown().none { it.contains("same payment", true) || it == "Other" || it.contains("duplicate", true) || it.contains("1111") })

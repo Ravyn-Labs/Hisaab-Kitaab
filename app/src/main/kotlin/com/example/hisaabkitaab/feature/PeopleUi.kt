@@ -24,6 +24,7 @@ import com.example.hisaabkitaab.core.money.Money
 import com.example.hisaabkitaab.core.money.formatPkr
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.data.repository.CommandResult
+import com.example.hisaabkitaab.data.repository.SplitPayment
 import com.example.hisaabkitaab.domain.ledger.EntryType
 import com.example.hisaabkitaab.domain.ledger.SplitCalculator
 import com.example.hisaabkitaab.domain.ledger.SplitMode
@@ -39,12 +40,25 @@ enum class MoreKind(val label: Int, val help: Int) {
 }
 
 /** What to open the sheet with. Every field is only a starting value the user can change. */
-data class MoreStart(val kind: MoreKind, val person: PersonBalance? = null, val refund: RefundTarget? = null, val draft: CaptureDraftEntity? = null, /** The loan a repayment is for, and what is due on it. */ val loanId: String? = null, val amountMinor: Long? = null, /** Where an alert says the money went or came from. */ val accountId: String? = null)
+data class MoreStart(
+    val kind: MoreKind, val person: PersonBalance? = null, val refund: RefundTarget? = null,
+    val draft: CaptureDraftEntity? = null, val loanId: String? = null, val amountMinor: Long? = null,
+    val accountId: String? = null, val split: SplitPayment? = null, val due: DueItem? = null,
+    val categoryId: String? = null, val title: String? = null, val notes: String? = null, val day: Long? = null,
+)
 
 data class MoreForm(
     val kind: MoreKind, val amountMinor: Long, val accountId: String?, val people: List<Pair<String, Long>>, val ownShare: Long,
-    val categoryId: String?, val refundOfEvent: String?, val title: String, val notes: String, val date: LocalDate, val key: String, val draftId: String?, val fundId: String? = null, val eventId: String? = null, val loanId: String? = null,
+    val categoryId: String?, val refundOfEvent: String?, val title: String, val notes: String, val date: LocalDate, val key: String, val draftId: String?, val fundId: String? = null, val eventId: String? = null, val loanId: String? = null, val existingEntryId: String? = null, val due: DueItem? = null, val rememberShares: Boolean = false,
 )
+
+@Composable
+internal fun rememberedShares(vm: LedgerViewModel, recurringId: String?): List<RememberedShare> {
+    if (recurringId == null) return emptyList()
+    val shares by remember(vm, recurringId) { vm.rememberedSplit(recurringId) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    return shares
+}
 
 private val NameList = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })
 
@@ -58,24 +72,28 @@ private fun PersonChips(people: List<PersonBalance>, taken: List<String>, onPick
 @Composable
 fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalance>, categories: List<CategoryEntity>, people: List<PersonBalance>, funds: List<FundBalance>, events: List<EventTotal>, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
     val kind = start.kind
+    val existing = start.split
+    val recurringId = start.due?.item?.id ?: existing?.recurringId
+    val remembered = rememberedShares(vm, recurringId)
+    var rememberShares by rememberSaveable { mutableStateOf(false) }
     val limit = when (kind) { MoreKind.GOT_BACK -> start.person?.owesMe; MoreKind.PAID_BACK -> start.person?.iOwe; else -> null }
-    var amount by rememberSaveable { mutableStateOf((start.draft?.amountMinor ?: start.amountMinor ?: limit ?: start.refund?.remaining)?.let(Money::toInput).orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf((existing?.total ?: start.amountMinor ?: start.draft?.amountMinor ?: start.due?.item?.amountMinor ?: limit ?: start.refund?.remaining)?.let(Money::toInput).orEmpty()) }
     val usable = accounts.filter { kind != MoreKind.BORROW || it.kind.isLiquid }
-    var account by rememberSaveable { mutableStateOf(if (start.draft != null) start.accountId?.takeIf { id -> usable.any { it.id == id } } else usable.singleOrNull()?.id) }
+    var account by rememberSaveable { mutableStateOf(existing?.accountId ?: (start.accountId ?: start.due?.item?.accountId)?.takeIf { id -> usable.any { it.id == id } } ?: usable.singleOrNull()?.id) }
     var person by rememberSaveable { mutableStateOf(start.person?.name.orEmpty()) }
-    val names = rememberSaveable(saver = NameList) { mutableStateListOf() }
-    val values = rememberSaveable(saver = NameList) { mutableStateListOf() }
-    var mode by rememberSaveable { mutableStateOf(SplitMode.EQUAL) }
+    val names = rememberSaveable(saver = NameList) { existing?.people.orEmpty().map { it.first }.toMutableStateList() }
+    val values = rememberSaveable(saver = NameList) { existing?.people.orEmpty().map { Money.toInput(it.second) }.toMutableStateList() }
+    var mode by rememberSaveable { mutableStateOf(if (existing?.people.isNullOrEmpty()) SplitMode.EQUAL else SplitMode.AMOUNTS) }
     var includeMe by rememberSaveable { mutableStateOf(true) }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var category by rememberSaveable { mutableStateOf(existing?.categoryId ?: start.categoryId ?: start.due?.item?.categoryId ?: "other".takeIf { kind == MoreKind.SPLIT && (start.draft != null || existing != null) }) }
     var unlinked by rememberSaveable { mutableStateOf(false) }
     var refund by remember { mutableStateOf(start.refund) }
     val fund = funds.find { it.id == refund?.fundId && !it.archived }
     var event by rememberSaveable { mutableStateOf<String?>(null) }
     var toFund by rememberSaveable { mutableStateOf(true) }
-    var title by rememberSaveable { mutableStateOf(start.draft?.merchant.orEmpty()) }
-    var notes by rememberSaveable { mutableStateOf("") }
-    var day by rememberSaveable { mutableLongStateOf(start.draft?.epochDay ?: LocalDate.now().toEpochDay()) }
+    var title by rememberSaveable { mutableStateOf(existing?.title ?: start.title ?: start.due?.item?.title ?: start.draft?.party().orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(existing?.notes ?: start.notes.orEmpty()) }
+    var day by rememberSaveable { mutableLongStateOf(existing?.day?.toEpochDay() ?: start.day ?: start.draft?.epochDay ?: LocalDate.now().toEpochDay()) }
     val key = rememberSaveable { UUID.randomUUID().toString() }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -86,10 +104,10 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
     val split = if (kind == MoreKind.SPLIT && minor != null) SplitCalculator.split(minor, names.size, mode, includeMe, values.toList()) else null
     val known = people.find { it.name.equals(person.trim(), true) }
     val owed = when (kind) { MoreKind.GOT_BACK -> known?.owesMe ?: 0; MoreKind.PAID_BACK -> known?.iOwe ?: 0; else -> null }
-    val expense = categories.filter { it.direction == CategoryDirection.EXPENSE }
+    val expense = categories.filter { it.direction == CategoryDirection.EXPENSE && (!it.archived || it.id == existing?.categoryId) }
     val ask: @Composable (String, Boolean) -> Unit = { text, show -> if (show) Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
-    val filled = listOf(amount, account.orEmpty(), person, names.joinToString(), values.joinToString(), category.orEmpty(), title, notes, "$day").joinToString("\u001f")
+    val filled = listOf(amount, account.orEmpty(), person, names.joinToString(), values.joinToString(), category.orEmpty(), title, notes, "$day", "$rememberShares").joinToString("\u001f")
     val initially = rememberSaveable { filled }
     FormSheet(filled != initially && !saving, onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
@@ -105,14 +123,29 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     ask(stringResource(R.string.err_refund_choose), tried && refund == null && !unlinked)
                 }
                 val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-                OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (kind == MoreKind.SPLIT) R.string.total_bill else R.string.amount)) }, prefix = { Text("Rs. ") },
+                if (existing != null) {
+                    Text(existing.title.ifBlank { stringResource(R.string.split_bill) }, style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.split_paid_total, formatPkr(existing.total), dayLabel(day)))
+                } else OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (kind == MoreKind.SPLIT) R.string.total_bill else R.string.amount)) }, prefix = { Text("Rs. ") },
                     singleLine = true, isError = bad != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = bad?.let { { Text(stringResource(amountError(it.reason))) } })
-                if (kind != MoreKind.PAID_FOR_ME) Picker(stringResource(if (kind.moneyIn) R.string.received_in else R.string.paid_from), usable, usable.find { it.id == account }, { it.name }, tried && account == null) { account = it.id }
+                if (existing == null && kind != MoreKind.PAID_FOR_ME) Picker(stringResource(if (kind.moneyIn) R.string.received_in else R.string.paid_from), usable, usable.find { it.id == account }, { it.name }, tried && account == null) { account = it.id }
 
                 if (kind == MoreKind.SPLIT) {
                     var fresh by rememberSaveable { mutableStateOf("") }
                     fun addName(n: String) { val c = n.trim(); if (c.isNotEmpty() && names.none { it.equals(c, true) }) { names += c; values += "" }; fresh = "" }
                     Text(stringResource(R.string.split_with), style = MaterialTheme.typography.titleMedium)
+                    if (existing == null && remembered.isNotEmpty()) {
+                        OutlinedButton({
+                            names.clear()
+                            values.clear()
+                            remembered.forEach { share ->
+                                names.add(share.name)
+                                values.add(Money.toInput(share.minor))
+                            }
+                            mode = SplitMode.AMOUNTS
+                        }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.split_use_saved)) }
+                        Text(stringResource(R.string.split_saved_help), style = MaterialTheme.typography.bodySmall)
+                    }
                     names.forEachIndexed { i, n ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(n, Modifier.weight(1f))
@@ -127,14 +160,27 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                         OutlinedTextField(fresh, { fresh = it.take(60) }, Modifier.weight(1f), label = { Text(stringResource(R.string.person_name)) }, singleLine = true)
                         TextButton({ addName(fresh) }, enabled = fresh.isNotBlank()) { Text(stringResource(R.string.add_person)) }
                     }
-                    ask(stringResource(R.string.err_split_people), tried && names.isEmpty())
+                    if (names.isEmpty()) Text(stringResource(R.string.split_add_later_help), style = MaterialTheme.typography.bodyMedium)
                     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                        SplitMode.entries.forEach { m -> FilterChip(mode == m, { mode = m }, { Text(stringResource(when (m) { SplitMode.EQUAL -> R.string.split_equal; SplitMode.AMOUNTS -> R.string.split_amounts; SplitMode.PERCENT -> R.string.split_percent })) }) }
+                        SplitMode.entries.forEach { m -> FilterChip(mode == m, {
+                            if (mode != m && m != SplitMode.EQUAL) {
+                                names.indices.forEach { i -> values[i] = if (m == SplitMode.AMOUNTS) split?.others?.get(i)?.let(Money::toInput).orEmpty() else "" }
+                            }
+                            mode = m
+                        }, { Text(stringResource(when (m) { SplitMode.EQUAL -> R.string.split_equal; SplitMode.AMOUNTS -> R.string.split_amounts; SplitMode.PERCENT -> R.string.split_percent })) }) }
                     }
                     if (mode == SplitMode.EQUAL) Row(Modifier.fillMaxWidth().clickableRow { includeMe = !includeMe }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(includeMe, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.include_me)) }
                     if (split != null) Text(stringResource(R.string.split_summary, formatPkr(split.own), formatPkr(split.others.sum())), style = MaterialTheme.typography.titleMedium)
                     ask(stringResource(R.string.err_split), tried && names.isNotEmpty() && minor != null && split == null)
+                    if (recurringId != null && names.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().clickableRow { rememberShares = !rememberShares }.heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(rememberShares, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(if (remembered.isEmpty()) R.string.split_remember_shares else R.string.split_update_saved))
+                        }
+                    }
                 } else if (kind != MoreKind.REFUND) {
                     if (start.person == null) {
                         OutlinedTextField(person, { person = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.person_name)) }, singleLine = true, isError = tried && person.isBlank(),
@@ -151,13 +197,15 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                     Checkbox(toFund, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.refund_to_fund, fund.name)) }
                 if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME || kind == MoreKind.REFUND && refund == null && unlinked)
                     Picker(stringResource(R.string.category), expense, expense.find { it.id == category }, { it.name }, tried && category == null) { category = it.id }
-                if (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME) EventPick(events, event) { event = it }
-                OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
-                OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
-                EntryNotes(usable.find { it.id == account }.takeIf { kind != MoreKind.PAID_FOR_ME }, if (kind.moneyIn) null else minor, day)
-                // Money cannot come back before it was spent.
-                LaunchedEffect(refund) { refund?.let { if (day < it.epochDay) day = it.epochDay } }
-                DateButton(stringResource(R.string.date_value, shortDate(day)), day, min = refund?.epochDay) { day = it }
+                if (existing == null && (kind == MoreKind.SPLIT || kind == MoreKind.PAID_FOR_ME)) EventPick(events, event) { event = it }
+                if (existing == null) {
+                    OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.title_optional)) }, singleLine = true)
+                    OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes_optional)) }, maxLines = 4)
+                    EntryNotes(usable.find { it.id == account }.takeIf { kind != MoreKind.PAID_FOR_ME }, if (kind.moneyIn) null else minor, day)
+                    // Money cannot come back before it was spent.
+                    LaunchedEffect(refund) { refund?.let { if (day < it.epochDay) day = it.epochDay } }
+                    DateButton(stringResource(R.string.date_value, shortDate(day)), day, min = refund?.epochDay) { day = it }
+                }
             }
             error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             Button({
@@ -169,10 +217,10 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 else if (ready) {
                     saving = true
                     val who = if (kind == MoreKind.SPLIT) names.zip(split!!.others) else if (kind == MoreKind.REFUND) emptyList() else listOf(person.trim() to minor!!)
-                    vm.saveMore(MoreForm(kind, minor!!, account, who, split?.own ?: 0, refund?.categoryId ?: category, refund?.eventId, title, notes, LocalDate.ofEpochDay(day), key, start.draft?.id, fund?.id.takeIf { toFund && kind == MoreKind.REFUND }, event, loanId = start.loanId)) { r ->
+                    vm.saveMore(MoreForm(kind, minor!!, account, who, split?.own ?: 0, refund?.categoryId ?: category, refund?.eventId, title, notes, LocalDate.ofEpochDay(day), key, start.draft?.id, fund?.id.takeIf { toFund && kind == MoreKind.REFUND } ?: start.due?.item?.fundId, event, loanId = start.loanId, existingEntryId = existing?.entryId, due = start.due, rememberShares = rememberShares)) { r ->
                         saving = false; if (r is CommandResult.Success) onSaved(r.entryId) else error = failure(r) }
                 }
-            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(R.string.save)) }
+            }, Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 48.dp), enabled = !saving) { Text(stringResource(if (kind == MoreKind.SPLIT && names.isEmpty() && minor != null && !saving) R.string.split_save_later else R.string.save)) }
         }
     }
 }

@@ -67,7 +67,7 @@ val CaptureDraftEntity.senderId get() = template.substringAfter(SENT_BY, "")
 
 /** An entry that could be the payment an alert is about. */
 data class SameEntry(val id: String, val logicalEventId: String, val title: String, val epochDay: Long, val accountId: String, val accountName: String,
-    /** The alert it was recorded from, if it was. */ val draftId: String? = null)
+    /** The alert it was recorded from, if it was. */ val draftId: String? = null, val expense: Boolean = false)
 /** An account an alert was once recorded in. */
 data class PastAccount(val accountId: String, val source: String, val channel: Channel, val template: String)
 /** [later] is what was posted after that moment on the same day. [unsure] is set when some of that day has no time. */
@@ -75,6 +75,9 @@ data class BalanceAt(val minor: Long, val later: Long, val unsure: Boolean)
 
 @Dao
 interface CaptureDao {
+    @Query("SELECT MAX(receivedAt) FROM capture_draft WHERE channel IN ('SMS','NOTIFICATION')")
+    fun lastBankAlert(): Flow<Long?>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(d: CaptureDraftEntity): Long
     @Query("SELECT * FROM capture_draft WHERE status = 'PENDING' ORDER BY receivedAt DESC") fun pending(): Flow<List<CaptureDraftEntity>>
     @Query("SELECT * FROM capture_draft WHERE id = :id") suspend fun draft(id: String): CaptureDraftEntity?
@@ -85,7 +88,7 @@ interface CaptureDao {
      * could really be the same payment is decided in one place, CaptureRepository, with the bank known.
      */
     @Query("SELECT * FROM capture_draft WHERE amountMinor = :amount AND kind != 'BALANCE' AND ABS(receivedAt - :at) < 129600000 ORDER BY ABS(receivedAt - :at)") suspend fun near(amount: Long, at: Long): List<CaptureDraftEntity>
-    @Query("""SELECT e.id AS id, e.logicalEventId AS logicalEventId, e.title AS title, e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
+    @Query("""SELECT e.id AS id, e.logicalEventId AS logicalEventId, e.title AS title, e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName, e.type IN ('EXPENSE','SHARED_EXPENSE') AS expense FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
           WHERE (p.signedMinor = :signed OR :signed IS NULL AND ABS(p.signedMinor) = :amount) AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND e.epochDay = :day
             AND e.sourceDraftId IS NULL AND e.type != 'OPENING' AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id)""")
     suspend fun enteredByHand(signed: Long?, amount: Long, day: Long): List<SameEntry>
@@ -114,7 +117,7 @@ interface CaptureDao {
      * from somewhere else or was the other side of a transfer: twice from one source is two purchases, not one.
      */
     @Query("""SELECT e.id AS id, e.logicalEventId AS logicalEventId, CASE WHEN e.title != '' THEN e.title ELSE COALESCE((SELECT c.name FROM posting q JOIN category c ON c.id = q.categoryId WHERE q.entryId = e.id LIMIT 1), '') END AS title,
-          e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName, e.sourceDraftId AS draftId
+          e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName, e.sourceDraftId AS draftId, e.type IN ('EXPENSE','SHARED_EXPENSE') AS expense
         FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
         WHERE p.signedMinor = :signed AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD') AND e.epochDay BETWEEN :day - 2 AND :day + 2
           AND (e.sourceDraftId IS NULL OR EXISTS (SELECT 1 FROM capture_draft s WHERE s.id = e.sourceDraftId AND (s.source != :source OR s.direction != :direction) AND ABS(s.receivedAt - :at) < 172800000
@@ -164,7 +167,7 @@ interface CaptureDao {
         FROM posting p JOIN entry e ON e.id = p.entryId WHERE p.accountId = :account AND e.epochDay <= :day""")
     suspend fun balanceAt(account: String, day: Long, at: Long): BalanceAt
     /** Entries that would explain a difference if they were a mistake: recorded twice, or in the wrong account. */
-    @Query("""SELECT e.id AS id, e.logicalEventId AS logicalEventId, e.title AS title, e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
+    @Query("""SELECT e.id AS id, e.logicalEventId AS logicalEventId, e.title AS title, e.epochDay AS epochDay, a.id AS accountId, a.name AS accountName, e.type IN ('EXPENSE','SHARED_EXPENSE') AS expense FROM entry e JOIN posting p ON p.entryId = e.id JOIN account a ON a.id = p.accountId
         WHERE p.accountId = :account AND p.signedMinor = :signed AND e.epochDay BETWEEN :day - 31 AND :day AND e.type != 'OPENING' AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry x WHERE x.reversesId = e.id)
         ORDER BY e.epochDay DESC LIMIT 3""")
     suspend fun couldExplain(account: String, signed: Long, day: Long): List<SameEntry>

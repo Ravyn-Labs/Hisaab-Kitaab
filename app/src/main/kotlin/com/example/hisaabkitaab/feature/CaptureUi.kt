@@ -141,7 +141,7 @@ private fun AppsDialog(settings: CaptureSettings, v: CaptureView, close: () -> U
 private fun Agreement() = Text(stringResource(R.string.capture_agree), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStatus.OFF -> R.string.capture_off; CaptureStatus.NEEDS_ACCESS -> R.string.capture_no_access; CaptureStatus.NO_SOURCES -> R.string.capture_no_apps
+internal fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStatus.OFF -> R.string.capture_off; CaptureStatus.NEEDS_ACCESS -> R.string.capture_no_access; CaptureStatus.NO_SOURCES -> R.string.capture_no_apps
     CaptureStatus.ON -> R.string.capture_on; CaptureStatus.NOT_PASSED -> R.string.capture_not_passed })
 
 /** What to do next when it is on but not working yet. Nothing here is needed to use the rest of the app. */
@@ -201,9 +201,9 @@ private fun Reminders() { val context = LocalContext.current
 
 /** The part of Settings about capture. */
 @Composable
-fun CaptureSection(settings: CaptureSettings, accounts: List<String>) { val context = LocalContext.current
+fun CaptureSection(settings: CaptureSettings, accounts: List<String>, startConsent: Boolean = false) { val context = LocalContext.current
     val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
-    var agreeing by rememberSaveable { mutableStateOf(false) }
+    var agreeing by rememberSaveable { mutableStateOf(startConsent && !on) }
     ListItem({ Text(stringResource(R.string.capture)) }, Modifier.clickableRow { if (on) settings.setEnabled(false)
         // Agreed to before and nothing changed since: one tap is enough.
         else if (settings.settled && settings.hasAccess() && v.sources.any) settings.setEnabled(true) else agreeing = !agreeing }, supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },

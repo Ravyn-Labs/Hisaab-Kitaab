@@ -10,7 +10,8 @@ data class Split(val own: Long, val others: List<Long>)
 object SplitCalculator {
     /** [values] holds one amount or percentage per other person; the user's own share is the remainder. */
     fun split(total: Long, people: Int, mode: SplitMode, includeMe: Boolean = true, values: List<String> = emptyList()): Split? {
-        if (total !in 1..Money.MAX_MINOR || people < 1) return null
+        if (total !in 1..Money.MAX_MINOR || people < 0) return null
+        if (people == 0) return Split(total, emptyList())
         fun parsed() = values.takeIf { it.size == people }?.map { (Money.parse(it) as? Money.ParseResult.Ok)?.minor ?: return null }
         val result = when (mode) {
             SplitMode.EQUAL -> if (includeMe) Money.splitEqually(total, people + 1).let { Split(it[0], it.drop(1)) } else Split(0, Money.splitEqually(total, people))

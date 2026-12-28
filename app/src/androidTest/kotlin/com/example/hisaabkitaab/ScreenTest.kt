@@ -24,6 +24,8 @@ abstract class ScreenTest {
     protected lateinit var services: LedgerServices
     protected lateinit var activity: ActivityScenario<MainActivity>
 
+    protected open val showNotificationPrompts = false
+
     @Before fun open() {
         runBlocking {
             app.deleteEverything()
@@ -32,6 +34,7 @@ abstract class ScreenTest {
             services.ledger.createAccount("Cash", AccountKind.CASH, 0, LocalDate.now()) as CommandResult.Success
         }
         app.getSharedPreferences("ui", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("onboarded", true) }
+        if (!showNotificationPrompts) com.example.hisaabkitaab.app.NotificationPrompt.entries.forEach(app.ui::skipNotificationPrompt)
         activity = ActivityScenario.launch(MainActivity::class.java)
     }
     @After fun close() { activity.close(); runBlocking { app.deleteEverything() } }

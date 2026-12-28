@@ -130,12 +130,12 @@ object PostingFactory {
         }
         is EntryCommand.SharedExpense -> {
             amount(c.total); own(c.from); category(c.categoryId)
-            check(c.ownShare in 0..c.total && c.claims.isNotEmpty(), LedgerError.SPLIT_MISMATCH)
+            check(c.ownShare in 0..c.total && c.claims.map { it.first.id }.distinct().size == c.claims.size, LedgerError.SPLIT_MISMATCH)
             c.claims.forEach { (a, v) -> kind(a, AccountKind.RECEIVABLE); amount(v) }
             check(c.claims.map { it.second }.sumExact() + c.ownShare == c.total, LedgerError.SPLIT_MISMATCH)
             val own = if (c.ownShare == 0L) emptyList()
                 else listOf(Posting(expenseAccount(c.from.currency), c.ownShare, c.categoryId))
-            EntryType.SHARED_EXPENSE to own + c.claims.map { (a, v) -> Posting(a, v) } + Posting(c.from, -c.total)
+            EntryType.SHARED_EXPENSE to own + c.claims.map { (a, v) -> Posting(a, v) } + Posting(c.from, -c.total, c.categoryId.takeIf { c.ownShare == 0L })
         }
         is EntryCommand.PaidForUser -> {
             amount(c.amount); kind(c.payable, AccountKind.PAYABLE); category(c.categoryId)

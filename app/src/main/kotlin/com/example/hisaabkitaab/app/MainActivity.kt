@@ -36,6 +36,7 @@ class MainActivity : FragmentActivity() {
         when (i?.action) {
             ACTION_REVIEW -> external.value = External(null)
             ACTION_ADD -> external.value = External(null, add = com.example.hisaabkitaab.data.repository.AddType.entries.find { it.name == str(EXTRA_TYPE) })
+            ACTION_WIDGET_SETTINGS -> external.value = External(null, widgetSettings = true)
             ACTION_DUE -> external.value = External(null, due = true)
             // Read on the phone as plain text. Links, pictures and attachments are never opened.
             android.content.Intent.ACTION_SEND -> { fun chars(k: String) = try { i.getCharSequenceExtra(k)?.toString() } catch (e: RuntimeException) { null }
@@ -43,6 +44,7 @@ class MainActivity : FragmentActivity() {
         }
     }
     companion object { const val ACTION_REVIEW = "com.example.hisaabkitaab.REVIEW"; const val ACTION_DUE = "com.example.hisaabkitaab.DUE"
+        const val ACTION_WIDGET_SETTINGS = "com.example.hisaabkitaab.WIDGET_SETTINGS"
         const val ACTION_ADD = "com.example.hisaabkitaab.ADD"; const val EXTRA_TYPE = "type" }
 
     override fun onStart() { super.onStart(); (application as HisaabApp).run { lock.onForeground(); checkCapture() } }

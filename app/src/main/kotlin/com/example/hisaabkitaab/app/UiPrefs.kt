@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 
+enum class NotificationPrompt { REMINDERS, CAPTURE }
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Display preferences only; no financial data. */
@@ -43,6 +45,12 @@ class UiPrefs(private val context: Context) {
     /** Nothing was ever set and there are no records yet. */
     private fun isNew() = prefs.all.isEmpty() && !context.getDatabasePath(com.example.hisaabkitaab.data.local.AppDatabase.NAME).exists()
     fun toggleFavourite(id: String) { val next = favourites.value.let { if (id in it) it - id else it + id }; prefs.edit { putStringSet("favourites", next) }; favourites.value = next }
+    val askedForReminderPermission get() = prefs.getBoolean("askedForReminderPermission", false)
+    fun markReminderPermissionRequested() { prefs.edit { putBoolean("askedForReminderPermission", true) } }
+
+    fun skipsNotificationPrompt(prompt: NotificationPrompt) = prefs.getBoolean("skipNotificationPrompt_${prompt.name}", false)
+    fun skipNotificationPrompt(prompt: NotificationPrompt) { prefs.edit { putBoolean("skipNotificationPrompt_${prompt.name}", true) } }
+
     fun setTheme(v: ThemeMode) { prefs.edit { putString("theme", v.name) }; theme.value = v }
     fun setHideAmounts(v: Boolean) { prefs.edit { putBoolean("hideAmounts", v) }; hideAmounts.value = v }
     fun setWidgetAmounts(v: Boolean) { prefs.edit { putBoolean("widgetAmounts", v) }; widgetAmounts.value = v }

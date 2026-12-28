@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,9 +59,11 @@ internal fun SettingRow(title: Int, help: Int?, enabled: Boolean = true, trailin
     { Text(stringResource(title)) }, Modifier.then(if (enabled) Modifier.clickableRow(onClick) else Modifier),
     supportingContent = help?.let { { Text(stringResource(it)) } }, leadingContent = icon?.let { { Icon(it, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } }, trailingContent = trailing, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
 
+enum class SettingsDestination { CAPTURE, WIDGET }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, prefs: UiPrefs, accounts: List<AccountBalance>, categories: List<CategoryEntity>, onCategories: () -> Unit, onRegular: () -> Unit, onRules: () -> Unit, onDeleteAll: () -> Unit, back: () -> Unit) {
+fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, prefs: UiPrefs, accounts: List<AccountBalance>, categories: List<CategoryEntity>, onCategories: () -> Unit, onRegular: () -> Unit, onRules: () -> Unit, onDeleteAll: () -> Unit, destination: SettingsDestination? = null, back: () -> Unit) {
     val activity = LocalActivity.current as FragmentActivity
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -82,9 +86,18 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
     LaunchedEffect(message) { message?.let { m ->
         snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); vm.message.value = null } }
 
+    val scroll = rememberScrollState()
+    var destinationY by remember(destination) { mutableIntStateOf(-1) }
+    LaunchedEffect(destinationY) { if (destinationY >= 0) scroll.scrollTo(destinationY) }
+    fun Modifier.focusDestination(section: SettingsDestination): Modifier = if (destination == section) onGloballyPositioned {
+        if (destinationY < 0) it.parentLayoutCoordinates?.localPositionOf(it, Offset.Zero)?.y?.let { y ->
+            destinationY = y.toInt().coerceAtLeast(0)
+        }
+    } else this
+
     Scaffold(topBar = { ShopBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(if (statement != null) R.string.import_statement else R.string.settings)) },
         navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
-        Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.padding(inner).verticalScroll(scroll).padding(bottom = 24.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = csv
             if (file != null) { ImportForm(vm, file, accounts, categories, busy); return@Column }
@@ -106,12 +119,19 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             SettingRow(R.string.categories, null, icon = Icons.Outlined.Category, onClick = onCategories)
             SettingRow(R.string.regular, null, icon = Icons.Outlined.EventRepeat, onClick = onRegular)
             SettingRow(R.string.rules, null, icon = Icons.Outlined.AutoFixHigh, onClick = onRules)
-            if (com.example.hisaabkitaab.BuildConfig.CAPTURE) { group(R.string.capture_section); CaptureSection(capture, accounts.filter { !it.archived }.map { it.name }) }
+            if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
+                Column(Modifier.focusDestination(SettingsDestination.CAPTURE)) {
+                    group(R.string.capture_section)
+                    CaptureSection(capture, accounts.filter { !it.archived }.map { it.name }, startConsent = destination == SettingsDestination.CAPTURE)
+                }
+            }
             group(R.string.privacy)
             val hidden by prefs.hideAmounts.collectAsStateWithLifecycle()
             SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }, icon = Icons.Outlined.VisibilityOff) { prefs.setHideAmounts(!hidden) }
             val widget by prefs.widgetAmounts.collectAsStateWithLifecycle()
-            SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
+            Column(Modifier.focusDestination(SettingsDestination.WIDGET)) {
+                SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
+            }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
                 { Switch(locked, null, enabled = canLock) }, Icons.Outlined.Fingerprint) { lock.setEnabled(activity, !locked) }
