@@ -11,6 +11,9 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -227,14 +230,16 @@ fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, 
     if (on && !missing) {
         Column(Modifier.weight(1f).verticalScrollable(), Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp), Arrangement.spacedBy(6.dp)) {
-                if (v.status == CaptureStatus.CONNECTED) Icon(Icons.Outlined.CheckCircle, null, Modifier.size(44.dp), LocalAccents.current.income)
+                if (v.status == CaptureStatus.CONNECTED) Icon(Icons.Outlined.CheckCircle, null, Modifier.lands().size(44.dp), LocalAccents.current.income)
                 PageText(stringResource(if (v.status == CaptureStatus.CONNECTED) R.string.all_set else R.string.auto_capture), statusText(v.status)) }
             StatusHelp(settings, v); Reminders()
         }
         return PageButtons(R.string.finish_setup, true, done, null) { }
     }
-    val scroll = rememberScrollState(); LaunchedEffect(page) { scroll.scrollTo(0) }
-    Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp)) {
+    // The next page comes from the side it lies on, and the one before goes back the way it came.
+    AnimatedContent(page, Modifier.weight(1f), { val way = if (targetState > initialState) 1 else -1
+        slideInHorizontally(tween(240)) { way * it / 10 } + fadeIn(tween(200)) togetherWith slideOutHorizontally(tween(160)) { -way * it / 10 } + fadeOut(tween(120)) }, label = "page") { page ->
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp)) {
         if (page == 0) IconButton(back, Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } else Spacer(Modifier.height(32.dp))
         when (page) {
             0 -> { PageText(stringResource(R.string.intro_title), stringResource(R.string.intro_body)); Example()
@@ -243,10 +248,10 @@ fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, 
             else -> { PageText(stringResource(R.string.switch_title), stringResource(R.string.switch_body)); ExampleSwitch(); Text(stringResource(R.string.switch_explain), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Spacer(Modifier.height(4.dp))
-    }
+    } }
     val at = stringResource(R.string.page_of, page + 1, 3)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics { contentDescription = at; liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-        repeat(3) { i -> Box(Modifier.size(if (i == page) 20.dp else 6.dp, 6.dp).background(if (i == page) LocalAccents.current.go else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp))) } }
+        repeat(3) { i -> val wide by animateDpAsState(if (i == page) 20.dp else 6.dp, tween(200), label = "dot"); Box(Modifier.size(wide, 6.dp).background(if (i == page) LocalAccents.current.go else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp))) } }
     when (page) {
         0 -> PageButtons(R.string.intro_set_up, true, { page = 1 }, R.string.not_now, done)
         1 -> PageButtons(if (v.apps == null || v.sources.any) R.string.continue_label else R.string.pick_one, v.apps != null && v.sources.any, { page = 2 }, R.string.back) { page = 0 }

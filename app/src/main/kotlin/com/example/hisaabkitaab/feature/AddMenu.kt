@@ -2,6 +2,7 @@ package com.example.hisaabkitaab.feature
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -64,10 +65,10 @@ fun AddMenu(close: () -> Unit, onType: (AddType) -> Unit, onMore: (MoreKind) -> 
 }
 
 @Composable
-private fun Tile(icon: ImageVector, label: Int, fill: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) =
-    Column(modifier.fillMaxHeight().heightIn(min = 124.dp).clip(RoundedCornerShape(16.dp)).background(fill).clickableRow(onClick).padding(16.dp), Arrangement.SpaceBetween) {
+private fun Tile(icon: ImageVector, label: Int, fill: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) { val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }; val h = haptics()
+    Column(modifier.gives(touch).fillMaxHeight().heightIn(min = 124.dp).clip(RoundedCornerShape(16.dp)).background(fill).clickable(touch, androidx.compose.foundation.LocalIndication.current, role = androidx.compose.ui.semantics.Role.Button) { h.tick(); onClick() }.padding(16.dp), Arrangement.SpaceBetween) {
         Icon(icon, null, Modifier.size(28.dp), ink); Text(stringResource(label), color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-    }
+    } }
 
 @Composable
 private fun Line(icon: ImageVector, label: Int, hint: Int, rule: Boolean, onClick: () -> Unit) = Column {

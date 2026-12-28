@@ -99,3 +99,4 @@
 | 94 | "Other" is the starting category instead of the one used last | The owner wants no choice before saving. The last category was often wrong without being noticed; Other is easy to find and change later. |
 | 95 | The release manifest names the bank apps it may see | Needed to show their logos. Each app is named by itself; asking to see all apps would need a permission Play reviews. |
 | 96 | An alert matched by a rule with a fund opens the full form | A fund can turn a payment into money held for someone else, which the short page cannot show. |
+| 97 | Only large buttons, a refused entry, the pages of first launch and its last tick move. Number keys, rows, lists and tabs do not | What is used many times a day should answer at once. The scale is the one thing meant to be watched. |

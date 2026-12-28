@@ -81,7 +81,10 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
     var editing by mutableStateOf(editing); private set
     var title by mutableStateOf(title); private set
     var key = key; private set
-    var error by mutableStateOf<Int?>(null)
+    private var problem by mutableStateOf<Int?>(null)
+    /** Counts refusals, so the same mistake twice is noticed twice. */
+    var refusals by mutableIntStateOf(0); private set
+    var error: Int? get() = problem; set(v) { problem = v; if (v != null) refusals++ }
     var saving by mutableStateOf(false)
     var epochDay by mutableLongStateOf(epochDay)
     /** What it was for. Saved as the entry's title. */
@@ -249,7 +252,7 @@ private fun PadKeys(pad: Pad, large: Float, accounts: List<AccountBalance>, cate
             }
         }
         val spoken = stringResource(R.string.amount) + ", Rs. " + pad.shown()
-        Row(Modifier.fillMaxWidth().height(46.dp * large).clearAndSetSemantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }, Arrangement.Center, Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(46.dp * large).shakes(pad.refusals).clearAndSetSemantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }, Arrangement.Center, Alignment.CenterVertically) {
             val ink = if (pad.text.isEmpty()) a.padSoft else a.padInk
             Text("Rs.", Modifier.padding(end = 6.dp), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(pad.shown(), Modifier.weight(1f, false), color = ink, autoSize = TextAutoSize.StepBased(18.sp, 42.sp, 1.sp), fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))

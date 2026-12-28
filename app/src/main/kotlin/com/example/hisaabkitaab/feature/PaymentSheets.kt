@@ -85,8 +85,8 @@ private fun Fact(label: String, value: String, first: Boolean = false, warn: Boo
 
 /** The main button of a payment. */
 @Composable
-fun GoButton(text: String, enabled: Boolean = true, height: androidx.compose.ui.unit.Dp = 56.dp, onClick: () -> Unit) { val a = LocalAccents.current
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = height), enabled, RoundedCornerShape(18.dp), ButtonDefaults.buttonColors(a.go, a.onGo)) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) } }
+fun GoButton(text: String, enabled: Boolean = true, height: androidx.compose.ui.unit.Dp = 56.dp, onClick: () -> Unit) { val a = LocalAccents.current; val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Button(onClick, Modifier.fillMaxWidth().gives(touch).heightIn(min = height), enabled, RoundedCornerShape(18.dp), ButtonDefaults.buttonColors(a.go, a.onGo), interactionSource = touch) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) } }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,8 +170,9 @@ fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<Accou
         val clock = d.occurredAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime() }
         Hero({ SourceIcon(d.bank, d.source.takeIf { d.channel == Channel.NOTIFICATION }, 60.dp) }, title.ifEmpty { d.bank?.name ?: stringResource(if (income) R.string.money_received else R.string.expense) }, if (income) "+" else "−", d.amountMinor ?: 0, income,
             stringResource(if (income) R.string.income else R.string.paid) + " " + whenText(day, clock.takeIf { day == d.epochDay }))
+        var refusals by remember { mutableIntStateOf(0) }
         Group {
-            Box { Column { Fact(stringResource(if (income) R.string.fact_into else R.string.fact_from), account?.name ?: stringResource(R.string.choose), true, warn = account == null, leading = account?.let { a -> { InstitutionIcon(a.name, a.kind, 26.dp) } }) { choosing = true } }
+            Box(Modifier.shakes(refusals)) { Column { Fact(stringResource(if (income) R.string.fact_into else R.string.fact_from), account?.name ?: stringResource(R.string.choose), true, warn = account == null, leading = account?.let { a -> { InstitutionIcon(a.name, a.kind, 26.dp) } }) { choosing = true } }
                 DropdownMenu(choosing, { choosing = false }) { usable.forEach { a -> DropdownMenuItem({ Text(a.name) }, { chosenAccount = a.id; choosing = false }, leadingIcon = { InstitutionIcon(a.name, a.kind, 26.dp) }) }
                     DropdownMenuItem({ Text(stringResource(R.string.add_account), color = MaterialTheme.colorScheme.primary) }, { choosing = false; onAccount() }, leadingIcon = { Icon(Icons.Outlined.Add, null) }) } }
             Fact(stringResource(R.string.category), category?.name ?: stringResource(R.string.choose), warn = category == null, leading = category?.let { c -> { Icon(categoryIcon(c), null, Modifier.size(20.dp)) } }) { filing = true }
@@ -191,7 +192,7 @@ fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<Accou
         Column(Modifier.padding(top = 10.dp)) { EntryNotes(account, if (income) null else d.amountMinor, day) }
         error?.let { Text(stringResource(it), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(10.dp))
-        GoButton(stringResource(R.string.save), !saving) { tried = true; error = null
+        GoButton(stringResource(R.string.save), !saving) { tried = true; error = null; if (account == null) refusals++
             if (account != null && category != null && !saving) { saving = true; val now = System.currentTimeMillis()
                 val learn = buildList { if (offerCategory && keepCategory) add(RuleEntity(UUID.randomUUID().toString(), RuleEngine.normalize(from!!), income = income, categoryId = category.id, createdAt = now))
                     if (offerAccount && keepAccount) add(RuleEntity(UUID.randomUUID().toString(), accountHint = d.accountHint, source = d.source, accountId = account.id, createdAt = now)) }
