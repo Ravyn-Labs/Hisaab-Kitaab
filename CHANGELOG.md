@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Phones that stop apps in the background are recognised: Xiaomi, Redmi, POCO, Oppo, Realme, OnePlus, Vivo, Huawei, Honor, Samsung, Tecno, Infinix and itel. Right after capture is switched on, the app says which settings to change and opens their page. Home keeps a short reminder until they are done.
+- Xiaomi, Redmi and POCO phones stop apps in the background. On those, right after capture is switched on, the app says which settings to change and opens their page, and Home keeps a short reminder until they are on. The app checks this by itself, so there is nothing to confirm. Other phones are not asked for anything.
 - A review reminder shows the logo of the bank it is about, taken from the bank's app on the phone, or its initials. A locked screen does not show it.
 - The apps of 36 banks, microfinance banks and wallets are known, so they are offered in advance and their logos show in Review.
 - Two payments of the same amount from the same person into two different banks stay two. The bank an alert came from, the account it is about and its reference are compared before anything is called a repeat, joined or matched with an entry. A bank's app and its SMS about one payment still become one.

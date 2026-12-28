@@ -39,10 +39,10 @@ class CaptureSettings(private val context: Context) {
     /** The user agreed at least once. From then on nothing is ticked for them, and new finds are only shown. */
     val settled get() = prefs.contains("consentAt")
 
-    /** Phone settings the user says are on, because no app can read them, and whether to stop asking on Home. */
+    /** Phone settings whose page was opened from here, for phones that do not say how they are set, and whether to stop asking on Home. */
     val cared = MutableStateFlow(prefs.getStringSet("cared", emptySet())!!.toSet())
     val careLater = MutableStateFlow(prefs.getBoolean("careLater", false))
-    fun setCared(id: String, on: Boolean) { val next = if (on) cared.value + id else cared.value - id; prefs.edit { putStringSet("cared", next) }; cared.value = next }
+    fun careOpened(id: String) { val next = cared.value + id; prefs.edit { putStringSet("cared", next) }; cared.value = next }
     fun setCareLater(v: Boolean) { prefs.edit { putBoolean("careLater", v) }; careLater.value = v }
 
     /** What the user unticked: "app:" and a package, or "sms:" and a number. Never ticked again by itself. */

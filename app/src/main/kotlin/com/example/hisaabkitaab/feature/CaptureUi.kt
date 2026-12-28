@@ -146,7 +146,7 @@ private fun StatusHelp(settings: CaptureSettings, v: CaptureView) { val context 
         val steps = careSteps(settings); val left = steps.count { !it.done }
         // Shown by itself once, right after access was given: that is when it is easiest to finish.
         LaunchedEffect(steps.isNotEmpty()) { if (left > 0 && !settings.careLater.value && settings.cared.value.isEmpty()) open = true }
-        if (steps.isNotEmpty()) ListItem({ Text(stringResource(R.string.care_title)) }, Modifier.clickableRow { open = true }, supportingContent = { Text(if (left == 0) stringResource(R.string.care_all) else androidx.compose.ui.res.pluralStringResource(R.plurals.care_left, left, left)) },
+        if (steps.isNotEmpty()) ListItem({ Text(stringResource(R.string.care_title)) }, Modifier.clickableRow { open = true }, supportingContent = { Text(if (steps.all { it.answer == Answer.ON }) stringResource(R.string.care_all) else if (left == 0) stringResource(R.string.care_silent) else androidx.compose.ui.res.pluralStringResource(R.plurals.care_left, left, left)) },
             leadingContent = { Icon(if (left == 0) Icons.Outlined.CheckCircle else Icons.Outlined.BatteryAlert, null, tint = if (left == 0) LocalAccents.current.income else MaterialTheme.colorScheme.error) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
         if (open) CareDialog(settings) { open = false } }
 }
@@ -154,27 +154,29 @@ private fun StatusHelp(settings: CaptureSettings, v: CaptureView) { val context 
 /** The settings this phone needs, looked at again each time the app comes back from them. */
 @Composable
 fun careSteps(settings: CaptureSettings): List<CareStep> { val context = LocalContext.current; val said by settings.cared.collectAsStateWithLifecycle(); var visit by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) { visit++; onPauseOrDispose { } }
+    var again by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { again++; visit++; onPauseOrDispose { } }
+    LaunchedEffect(again) { kotlinx.coroutines.delay(1_200); visit++ } // Xiaomi may write the change down a moment later.
     return remember(said, visit) { PhoneCare.steps(context, said) } }
 
 /** Something on this phone may stop alerts and the user has not said to leave it. */
 @Composable
 fun careNeeded(settings: CaptureSettings): Boolean { val on by settings.enabled.collectAsStateWithLifecycle(); val later by settings.careLater.collectAsStateWithLifecycle(); val steps = careSteps(settings)
-    return com.example.hisaabkitaab.BuildConfig.CAPTURE && on && settings.hasAccess() && steps.any { !it.done && (!later || it.sure) } }
+    return com.example.hisaabkitaab.BuildConfig.CAPTURE && on && settings.hasAccess() && !later && steps.any { !it.done } }
 
-/** One setting after the other, each with a button to its page. What Android can check is ticked by itself. */
+/** One setting after the other, each with a button to its page. The phone is asked how each is set, so there is nothing to confirm. */
 @Composable
 fun CareDialog(settings: CaptureSettings, close: () -> Unit) { val context = LocalContext.current; val steps = careSteps(settings); val left = steps.any { !it.done }
     AlertDialog(close, { TextButton({ if (left) settings.setCareLater(true); close() }) { Text(stringResource(if (left) R.string.care_later else R.string.done)) } },
         title = { Text(stringResource(R.string.care_title)) }, text = { Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(20.dp)) {
-            Text(PhoneCare.maker?.let { stringResource(R.string.care_intro, it.label) } ?: stringResource(R.string.care_intro_plain))
+            Text(stringResource(R.string.care_intro))
             steps.forEachIndexed { i, s -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (s.done) Icon(Icons.Outlined.CheckCircle, stringResource(R.string.done), tint = LocalAccents.current.income) else Text("${i + 1}", Modifier.width(24.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Text(stringResource(s.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-                Text(stringResource(s.text))
-                if (!s.done) Button({ context.go(*s.open.toTypedArray()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.open_settings)) }
-                if (!s.sure) Row(Modifier.fillMaxWidth().toggleable(s.done, role = Role.Checkbox) { settings.setCared(s.id, it) }.heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Checkbox(s.done, null); Text(stringResource(R.string.care_did)) }
+                    if (s.answer == Answer.ON) Icon(Icons.Outlined.CheckCircle, null, tint = LocalAccents.current.income) else Text("${i + 1}", Modifier.width(24.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(stringResource(s.title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (s.answer != Answer.UNKNOWN) Text(stringResource(if (s.answer == Answer.ON) R.string.care_on else R.string.care_off), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.SemiBold, color = if (s.answer == Answer.ON) LocalAccents.current.income else MaterialTheme.colorScheme.error) }
+                if (s.answer != Answer.ON) { Text(stringResource(s.text)); if (s.done) Text(stringResource(R.string.care_silent), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button({ if (context.go(*s.open.toTypedArray())) settings.careOpened(s.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.open_settings)) } }
             } }
             Text(stringResource(R.string.care_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } })

@@ -91,6 +91,7 @@
 | 86 | Only a statement that was read completely and adds up can mark an account as checked | A closing balance alone proves nothing when rows are missing. |
 | 87 | The left page of the mark runs one unit under the right one | Two edges that only touch show a hairline at some sizes. |
 | 88 | The pages for autostart are opened by their known names, with the app's page in Android's settings behind them | Makers publish no official way and move these pages between versions. Where a name no longer works, the user still lands close by. |
-| 89 | Autostart is confirmed by the user, battery limits are read from Android where that is reliable | No maker lets an app read autostart. Saying it is on without knowing would be worse than asking. |
+| 89 | Xiaomi's autostart is read through its own unofficial class, then through app permission number 10008. A switch nobody touched counts as off | There is no official way, and asking the user to confirm was a needless step. It only reads. A version that does not answer is called unknown, never on, and is asked about once. |
 | 90 | A reminder shows the bank's logo but no name, amount or person, and nothing of the bank on a locked screen | The owner asked for the logo. The bank's own app supplies it, so none is bundled. |
 | 91 | An app is listed for a bank only when its Play listing names that bank as the publisher | Checked on 28 December 2026. digiBOP and ZTBL were left out because their publisher was not clear. |
+| 92 | Only Xiaomi, Redmi and POCO phones are shown the background settings | The owner reports that other phones work without them, and a needless request worries people. A lost connection still shows in Settings on every phone. |

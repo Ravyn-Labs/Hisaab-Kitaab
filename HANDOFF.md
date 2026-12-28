@@ -101,8 +101,8 @@ Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledg
 
 ## Tests
 
-- 157 unit tests pass.
-- Every device test (195) has passed on this version, on an Android 16 emulator. Results and gaps are in `docs/qa-2026-12-28.md`.
+- 158 unit tests pass.
+- Every device test (195) passed just before the last change (reading Xiaomi's switch), which was checked with `PhoneCareTest` only, on an Android 16 emulator. Results and gaps are in `docs/qa-2026-12-28.md`.
 - Turn the on-screen keyboard on first (`settings put secure show_ime_with_hard_keyboard 1`), or the keyboard cases in `PracticalUseTest` fail.
 - SMS delivery was tried with invented messages and a stand-in SMS app: SMS alone, bank app alone, both in either order, and an unknown sender. The bank numbers in `docs/sms-senders.md` were looked up, not tried with each bank.
 - `AcceptanceTest` is a student's whole month: after every step Home, the scale, the widget and Insights must show the same figures.
