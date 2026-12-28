@@ -83,9 +83,10 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
     BackHandler(step > 0 || statement != null) { if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }
     Scaffold(topBar = { Column { Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(LocalAccents.current.sign)); Awning() } }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).consumeWindowInsets(inner).imePadding().fillMaxSize()) {
-            if (step > 0 || statement != null) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (step > 0 || statement != null) IconButton({ if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
-                Text(stringResource(R.string.setup_step, step + 1, 3), Modifier.weight(1f).padding(start = if (step == 0) 16.dp else 0.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The pages about alerts have their own way back and their own dots.
+            if (statement != null || step == 1 || step > 1 && !BuildConfig.CAPTURE) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+                Text(stringResource(R.string.setup_step, step + 1, 3), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (step == 1 && statement == null) TextButton({ prefs.setSetupStep(2) }) { Text(stringResource(R.string.skip)) }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -94,7 +95,7 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
             else when (step) {
                 0 -> Welcome({ prefs.setSetupStep(1) }) { passphrase = true }
                 1 -> Accounts(vm, { csv.launch(StatementTypes) }) { prefs.setSetupStep(2) }
-                else -> CaptureStep(capture, overview?.accounts?.filter { !it.archived }?.map { it.name }, done)
+                else -> CaptureStep(capture, overview?.accounts?.filter { !it.archived }?.map { it.name }, { prefs.setSetupStep(1) }, done)
             }
         }
     }
@@ -211,10 +212,10 @@ private fun PlaceTile(name: String, kind: AccountKind?, on: Boolean, modifier: M
 }
 
 @Composable
-private fun ColumnScope.CaptureStep(capture: CaptureSettings, accounts: List<String>?, done: () -> Unit) {
+private fun ColumnScope.CaptureStep(capture: CaptureSettings, accounts: List<String>?, back: () -> Unit, done: () -> Unit) {
     // Without the accounts it would look as if none of the banks had an app.
     if (accounts == null) return Box(Modifier.weight(1f)) { Loading() }
-    if (BuildConfig.CAPTURE) return CaptureSetup(capture, accounts, { CaptureDemo() }, done)
+    if (BuildConfig.CAPTURE) return CaptureSetup(capture, accounts, back, done)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.no_capture_title), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         listOf(Icons.Outlined.ContentPaste to R.string.no_capture_paste, Icons.Outlined.Share to R.string.no_capture_share, Icons.Outlined.Add to R.string.no_capture_hand).forEach { (icon, text) ->

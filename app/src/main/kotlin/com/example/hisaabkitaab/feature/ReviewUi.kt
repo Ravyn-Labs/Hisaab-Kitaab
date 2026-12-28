@@ -140,10 +140,10 @@ private fun AlertCard(d: CaptureDraftEntity, m: DraftMatch, accounts: List<Accou
             val party = d.party()?.let { stringResource(if (credit) R.string.party_from else if (d.kind == AlertKind.TRANSFER) R.string.party_to else R.string.party_at, it) }
             listOfNotNull(party, what?.let { stringResource(it) } ?: if (d.direction == null) stringResource(R.string.movement_detected) else null).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), style = MaterialTheme.typography.bodyLarge) }
 
-            val s = remember(rules, d, m, accounts) { suggest(d, m, accounts, rules) }; val account = accounts.find { it.id == s.pick.accountId }; val category = categories.find { it.id == s.categoryId }
+            val s = remember(rules, d, m, accounts) { suggest(d, m, accounts, rules) }; val account = accounts.find { it.id == s.pick.accountId }; val category = categories.find { it.id == s.categoryId } ?: d.direction?.let { x -> categories.find { it.id == usualOther(x == Direction.CREDIT, categories) } }
             if (account != null) Text(stringResource(if (credit) R.string.goes_into else R.string.comes_from, account.name) + (d.accountHint?.let { " ••$it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = soft)
             else if (d.direction != null) Text(d.bank?.let { stringResource(if (s.pick.question == AccountQuestion.NONE) R.string.no_bank_account else R.string.which_bank_account, it.name) } ?: stringResource(R.string.which_account), style = MaterialTheme.typography.bodyMedium, color = soft)
-            if (category != null) Text(stringResource(R.string.suggested_category, category.name), style = MaterialTheme.typography.bodyMedium, color = soft)
+            if (s.categoryId != null && category != null) Text(stringResource(R.string.suggested_category, category.name), style = MaterialTheme.typography.bodyMedium, color = soft)
             WhySuggested(s.rule, setOf(RuleField.CATEGORY) + if (s.pick.accountId != null && s.pick.accountId == s.rule[RuleField.ACCOUNT]) setOf(RuleField.ACCOUNT) else emptySet())
             d.feeMinor?.let { Text(stringResource(R.string.fee_noted, money(it)), style = MaterialTheme.typography.bodyMedium) }
             d.balanceMinor?.let { b -> Text(stringResource(balanceName(d.balanceType), money(b)), style = MaterialTheme.typography.bodyMedium) }

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.Image
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,12 +60,12 @@ object AppFaces {
 
 /** The app's own icon when it is on this phone, else the bank's initials, else a plain sign. */
 @Composable
-fun SourceIcon(bank: BankSender?, app: String?) { val context = LocalContext.current
+fun SourceIcon(bank: BankSender?, app: String?, size: androidx.compose.ui.unit.Dp = 36.dp) { val context = LocalContext.current
     val icon by produceState(null as ImageBitmap?, bank, app) { value = withContext(Dispatchers.IO) { BankFace.of(context, bank, app)?.asImageBitmap() } }
     val shown = icon
-    if (shown != null) Image(shown, null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
-    else if (bank != null) InstitutionIcon(bank.name, AccountKind.BANK)
-    else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(LocalAccents.current.tile), Alignment.Center) { Icon(Icons.Outlined.Sms, null, Modifier.size(20.dp)) }
+    if (shown != null) Image(shown, null, Modifier.size(size).clip(RoundedCornerShape(size * .28f)))
+    else if (bank != null) InstitutionIcon(bank.name, AccountKind.BANK, size)
+    else Box(Modifier.size(size).clip(RoundedCornerShape(size * .28f)).background(LocalAccents.current.tile), Alignment.Center) { Icon(Icons.Outlined.Sms, null, Modifier.size(size * .55f)) }
 }
 
 /** Opens a system screen. False where the phone has none. */
@@ -119,12 +121,15 @@ private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
         }
     }
     if (senders) SendersDialog(v.sources.senders, v.banks, settings::setBank, settings::addSender, settings::removeSender) { senders = false }
-    if (choosing) AlertDialog({ choosing = false }, { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
-        Column { Text(stringResource(R.string.capture_unverified), style = MaterialTheme.typography.bodyMedium)
-            LazyColumn(Modifier.heightIn(max = 360.dp)) { items(v.apps.orEmpty(), key = { it.packageName }) { a -> val on = a.packageName in v.sources.apps
-                ListItem({ Text(a.label) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setPackage(a.packageName, it) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
-    })
+    if (choosing) AppsDialog(settings, v) { choosing = false }
 }
+
+@Composable
+private fun AppsDialog(settings: CaptureSettings, v: CaptureView, close: () -> Unit) = AlertDialog(close, { TextButton(close) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.capture_apps)) }, text = {
+    Column { Text(stringResource(R.string.capture_unverified), style = MaterialTheme.typography.bodyMedium)
+        LazyColumn(Modifier.heightIn(max = 360.dp)) { items(v.apps.orEmpty(), key = { it.packageName }) { a -> val on = a.packageName in v.sources.apps
+            ListItem({ Text(a.label) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setPackage(a.packageName, it) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
+})
 
 /** The last thing shown before Android's own question: exactly what will be read and what happens to it. */
 @Composable
@@ -213,25 +218,101 @@ private fun AgreeButtons(v: CaptureView, no: () -> Unit, yes: () -> Unit) = Colu
     TextButton(no, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.not_now)) }
 }
 
-/** The last step of first launch. Everything on it can be skipped. */
+/** The last step of first launch: what it does, whose alerts, and the one switch in Android. One question on each page, and all of it can be left for later. */
 @Composable
-fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, demo: @Composable () -> Unit, done: () -> Unit) { val context = LocalContext.current
-    val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
-    Column(Modifier.weight(1f).verticalScrollable(), Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Text(stringResource(if (on) R.string.auto_capture else R.string.check_sources), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-            Text(if (on) statusText(v.status) else stringResource(if (v.sources.apps.isNotEmpty()) R.string.sources_found else R.string.sources_none), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, back: () -> Unit, done: () -> Unit) { val context = LocalContext.current
+    val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF; val missing = v.status == CaptureStatus.NEEDS_ACCESS
+    var page by rememberSaveable { mutableIntStateOf(if (missing) 2 else 0) }
+    BackHandler(page > 0 && (!on || missing)) { page-- }
+    if (on && !missing) {
+        Column(Modifier.weight(1f).verticalScrollable(), Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp), Arrangement.spacedBy(6.dp)) {
+                if (v.status == CaptureStatus.CONNECTED) Icon(Icons.Outlined.CheckCircle, null, Modifier.size(44.dp), LocalAccents.current.income)
+                PageText(stringResource(if (v.status == CaptureStatus.CONNECTED) R.string.all_set else R.string.auto_capture), statusText(v.status)) }
+            StatusHelp(settings, v); Reminders()
         }
-        if (on) StatusHelp(settings, v)
-        SourcePicker(settings, v)
-        if (on) Reminders() else Agreement()
-        demo()
+        return PageButtons(R.string.finish_setup, true, done, null) { }
     }
-    Column(Modifier.padding(vertical = 8.dp)) {
-        if (on) Button(done, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 52.dp)) { Text(stringResource(R.string.finish_setup)) }
-        else AgreeButtons(v, done) { settings.agree(v.sources); if (!settings.hasAccess()) context.openAccess() }
+    val scroll = rememberScrollState(); LaunchedEffect(page) { scroll.scrollTo(0) }
+    Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp)) {
+        if (page == 0) IconButton(back, Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } else Spacer(Modifier.height(32.dp))
+        when (page) {
+            0 -> { PageText(stringResource(R.string.intro_title), stringResource(R.string.intro_body)); Example()
+                Point(Icons.Outlined.Check, R.string.intro_approve, R.string.intro_approve_help); Point(Icons.Outlined.Lock, R.string.intro_private, R.string.intro_private_help); Point(Icons.Outlined.PowerSettingsNew, R.string.intro_off, R.string.intro_off_help) }
+            1 -> { PageText(stringResource(R.string.banks_title), stringResource(R.string.banks_body)); BankSwitches(settings, v) }
+            else -> { PageText(stringResource(R.string.switch_title), stringResource(R.string.switch_body)); ExampleSwitch(); Text(stringResource(R.string.switch_explain), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+    val at = stringResource(R.string.page_of, page + 1, 3)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics { contentDescription = at; liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        repeat(3) { i -> Box(Modifier.size(if (i == page) 20.dp else 6.dp, 6.dp).background(if (i == page) LocalAccents.current.go else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp))) } }
+    when (page) {
+        0 -> PageButtons(R.string.intro_set_up, true, { page = 1 }, R.string.not_now, done)
+        1 -> PageButtons(if (v.apps == null || v.sources.any) R.string.continue_label else R.string.pick_one, v.apps != null && v.sources.any, { page = 2 }, R.string.back) { page = 0 }
+        // Consent is given here, on the page that says what Android opens up and what is done with it.
+        else -> PageButtons(R.string.switch_open, v.apps != null && v.sources.any, { if (!on) settings.agree(v.sources); if (!settings.hasAccess()) context.openAccess() }, if (missing) R.string.not_now else R.string.back) { if (missing) done() else page = 1 }
     }
 }
+
+@Composable
+private fun PageText(title: String, text: String) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun PageButtons(label: Int, enabled: Boolean, go: () -> Unit, other: Int?, onOther: () -> Unit) = Column(Modifier.padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 8.dp)) {
+    GoButton(stringResource(label), enabled, go); if (other != null) TextButton(onOther, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(other), fontWeight = FontWeight.SemiBold) } }
+
+@Composable
+private fun Point(icon: androidx.compose.ui.graphics.vector.ImageVector, title: Int, text: Int) = Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(40.dp).background(LocalAccents.current.tile, RoundedCornerShape(12.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), LocalAccents.current.go) }
+    Column(Modifier.weight(1f)) { Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold); Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+
+/** What an alert looks like once it is here. Invented, and nothing is recorded. */
+@Composable
+private fun Example() { val example = stringResource(R.string.example)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(14.dp).semantics(mergeDescendants = true) { contentDescription = example }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        SourceIcon(BankSenders.of("Meezan Bank"), null, 40.dp)
+        Column(Modifier.weight(1f)) { Text("Campus Cafe", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium); Text(stringResource(R.string.intro_now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text("−1,250", style = MaterialTheme.typography.bodyLarge.merge(Tabular), fontWeight = FontWeight.SemiBold) } }
+
+/** One switch for each bank, for its app and its messages together. Settings has them apart. */
+@Composable
+private fun BankSwitches(settings: CaptureSettings, v: CaptureView) {
+    var adding by remember { mutableStateOf(false) }; var apps by rememberSaveable { mutableStateOf(false) }; var senders by rememberSaveable { mutableStateOf(false) }
+    if (v.apps == null) return LinearProgressIndicator(Modifier.fillMaxWidth())
+    val here = v.apps.associateBy { it.packageName }; val a = LocalAccents.current; val colors = SwitchDefaults.colors(checkedTrackColor = a.income, checkedThumbColor = a.onIncome)
+    val asked = BankSenders.all.filter { b -> b !in v.banks && b.senders.any { SmsSender.matches(it, v.sources.senders) } }
+    val banks = v.banks + asked; val known = banks.flatMap { it.packages }.toSet()
+    val others = (v.sources.apps - known).sortedBy { here[it]?.label ?: it }; val names = v.sources.senders.filter { BankSenders.ofSender(it) == null }.sorted()
+    @Composable fun row(face: @Composable () -> Unit, name: String, note: String, on: Boolean, enabled: Boolean, first: Boolean, set: (Boolean) -> Unit) { if (!first) HorizontalDivider(Modifier.padding(start = 64.dp), color = a.rule)
+        Row(Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch) { set(it) }.heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { face()
+            Column(Modifier.weight(1f)) { Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium); Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (enabled) Switch(on, null, colors = colors) } }
+    if (banks.isEmpty() && others.isEmpty() && names.isEmpty()) Text(stringResource(R.string.banks_none))
+    else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)) { var first = true
+        banks.forEach { b -> val mine = b.packages.filter { it in here }; val app = mine.any { it in v.sources.apps }; val sms = b.senders.any { SmsSender.matches(it, v.sources.senders) }; val on = app || sms
+            // While it is on this says what is read; while it is off, what would be.
+            val byApp = if (on) app else mine.isNotEmpty(); val bySms = if (on) sms else b.senders.isNotEmpty()
+            row({ SourceIcon(b, mine.firstOrNull(), 40.dp) }, b.name, stringResource(if (byApp && bySms) R.string.bank_app_sms else if (byApp) R.string.bank_app else if (bySms) R.string.bank_sms else R.string.bank_neither), on, mine.isNotEmpty() || b.senders.isNotEmpty(), first) { x -> mine.forEach { settings.setPackage(it, x) }; if (b.senders.isNotEmpty()) settings.setBank(b, x) }; first = false }
+        others.forEach { p -> row({ SourceIcon(null, p, 40.dp) }, here[p]?.label ?: p, stringResource(if (p in here) R.string.bank_app else R.string.app_not_here), true, true, first) { settings.setPackage(p, it) }; first = false }
+        names.forEach { n -> row({ SourceIcon(null, null, 40.dp) }, n, stringResource(R.string.bank_sms), true, true, first) { settings.removeSender(n) }; first = false }
+    }
+    Box { TextButton({ adding = true }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_bank), fontWeight = FontWeight.SemiBold) }
+        DropdownMenu(adding, { adding = false }) { DropdownMenuItem({ Text(stringResource(R.string.add_by_app)) }, { adding = false; apps = true }); DropdownMenuItem({ Text(stringResource(R.string.add_by_sms)) }, { adding = false; senders = true }) } }
+    if (apps) AppsDialog(settings, v) { apps = false }
+    if (senders) SendersDialog(v.sources.senders, v.banks, settings::setBank, settings::addSender, settings::removeSender) { senders = false }
+}
+
+/** What to look for on Android's page. It turns itself on, once, so it is clear that it is only a picture. */
+@Composable
+private fun ExampleSwitch() { var on by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { kotlinx.coroutines.delay(900); on = true }; val example = stringResource(R.string.example)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(16.dp).clearAndSetSemantics { contentDescription = example }, Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.switch_place), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { SourceIcon(null, LocalContext.current.packageName, 40.dp); Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = LocalAccents.current.go, checkedThumbColor = LocalAccents.current.onGo)) } } }
 
 @Composable private fun Modifier.verticalScrollable() = this.then(Modifier.verticalScroll(rememberScrollState()))
 

@@ -38,15 +38,18 @@ object ReceiptImage {
 }
 
 /** The receipt of one entry. It is chosen with the phone's own picker, so the app never asks to see the gallery. */
+class Receipt(val image: Bitmap?, val failed: Boolean, val pick: () -> Unit, val remove: () -> Unit)
 @Composable
-fun ReceiptField(vm: LedgerViewModel, event: String) {
+fun rememberReceipt(vm: LedgerViewModel, event: String): Receipt {
     val resolver = LocalContext.current.contentResolver; val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }; var failed by remember { mutableStateOf(false) }
-    val image by produceState<android.graphics.Bitmap?>(null, event, version) { value = vm.receipt(event)?.image?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size) } } }
+    val image by produceState<Bitmap?>(null, event, version) { value = vm.receipt(event)?.image?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size) } } }
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) scope.launch { val small = withContext(Dispatchers.IO) { ReceiptImage.shrink(resolver, uri) }; failed = small == null; if (small != null) vm.setReceipt(event, small) { version++ } } }
-    image?.let { Image(it.asImageBitmap(), stringResource(R.string.receipt), Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit) }
-    if (failed) Text(stringResource(R.string.receipt_failed), color = MaterialTheme.colorScheme.error)
-    Row { TextButton({ pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) { Text(stringResource(if (image == null) R.string.add_receipt else R.string.change_receipt)) }
-        if (image != null) TextButton({ vm.setReceipt(event, null) { version++ } }) { Text(stringResource(R.string.remove)) } }
-    if (image != null) Text(stringResource(R.string.receipt_note), style = MaterialTheme.typography.bodySmall)
+    return Receipt(image, failed, { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) { vm.setReceipt(event, null) { version++ } }
+}
+@Composable
+fun ReceiptPicture(r: Receipt) {
+    if (r.failed) Text(stringResource(R.string.receipt_failed), color = MaterialTheme.colorScheme.error)
+    r.image?.let { Image(it.asImageBitmap(), stringResource(R.string.receipt), Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+        Text(stringResource(R.string.receipt_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); TextButton(r.remove) { Text(stringResource(R.string.remove_receipt)) } }
 }

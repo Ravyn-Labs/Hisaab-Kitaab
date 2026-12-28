@@ -317,8 +317,6 @@
     <string name="people_refunds">Refunds and people</string>
     <string name="maybe_from">Is this %1$s paying you back?</string>
     <string name="maybe_to">Did you pay %1$s back?</string>
-    <string name="your_share">Your share: %1$s</string>
-    <string name="refunded_so_far">Refunded so far: %1$s</string>
     <string name="add_refund">Add a refund</string>
     <string name="funds">Funds</string>
     <string name="funds_note">Money set aside inside your accounts.</string>
@@ -348,7 +346,6 @@
     <string name="no_fund">No fund</string>
     <string name="put_in_fund">Put into fund</string>
     <string name="pay_from_fund">Pay from fund</string>
-    <string name="fund_value">Fund: %1$s</string>
     <string name="held_in_help">Added to %1$s held. Not your income.</string>
     <string name="held_out_help">Taken from %1$s held. Not your spending.</string>
     <string name="refund_to_fund">Put it back into %1$s</string>
@@ -511,7 +508,6 @@
     <plurals name="to_review"><item quantity="one">%1$d transaction to review</item><item quantity="other">%1$d transactions to review</item></plurals>
     <string name="edit_amount">Edit amount</string>
     <string name="plain_name">%1$s</string>
-    <string name="details">Details</string>
     <string name="from_account_name">from %1$s</string>
     <string name="into_account">into %1$s</string>
 
@@ -674,8 +670,6 @@
 
     <!-- Receipts -->
     <string name="receipt">Receipt</string>
-    <string name="add_receipt">Add receipt photo</string>
-    <string name="change_receipt">Change photo</string>
     <string name="receipt_failed">That picture could not be read.</string>
     <string name="receipt_note">Encrypted. Not included in backups.</string>
 
@@ -863,9 +857,6 @@
     <string name="suggested_category">Suggested category: %1$s</string>
 
     <!-- Capture: sources, status and help -->
-    <string name="check_sources">Check your sources</string>
-    <string name="sources_found">We found apps for your accounts.</string>
-    <string name="sources_none">Choose what may be read. Nothing is read until you agree.</string>
     <string name="more_apps">More apps</string>
     <string name="app_not_here">App not found on this phone</string>
     <string name="app_new">Not read yet. Tap to add</string>
@@ -910,6 +901,62 @@
     <string name="build_with_capture">This version can read alerts from the sources you choose.</string>
     <string name="build_without_capture">This version cannot read notifications. Paste, share or add by hand.</string>
     <string name="about_privacy">No internet access, no account and no ads. Records stay encrypted on this phone.</string>
+
+    <!-- A payment, recorded or waiting -->
+    <string name="paid">Paid</string>
+    <string name="when_today">today</string>
+    <string name="when_yesterday">yesterday</string>
+    <string name="when_on">on %1$s</string>
+    <string name="when_at">%1$s at %2$s</string>
+    <string name="fact_into">Into</string>
+    <string name="fact_from">From</string>
+    <string name="fact_with">With</string>
+    <string name="fact_fund">Fund</string>
+    <string name="fact_fee">Fee</string>
+    <string name="fact_share">Your share</string>
+    <string name="fact_refunded">Refunded so far</string>
+    <string name="fact_kind">Kind</string>
+    <string name="not_included">%1$s, not included</string>
+    <string name="none">None</string>
+    <string name="choose">Choose</string>
+    <string name="note">Note</string>
+    <string name="more">More</string>
+    <string name="remove_receipt">Remove receipt</string>
+    <string name="not_normal">Not a normal payment?</string>
+    <string name="between_mine">Between my own accounts</string>
+    <string name="all_details">All details</string>
+    <string name="add_expense">Add expense</string>
+    <string name="add_received">Add money received</string>
+
+    <!-- First launch, one question at a time -->
+    <string name="intro_title">Let payments add themselves?</string>
+    <string name="intro_body">When your bank sends an alert, it appears here ready to save.</string>
+    <string name="example">Example</string>
+    <string name="intro_now">Just now</string>
+    <string name="intro_approve">You approve each one</string>
+    <string name="intro_approve_help">Nothing is saved without you</string>
+    <string name="intro_private">It stays on this phone</string>
+    <string name="intro_private_help">The app has no internet access</string>
+    <string name="intro_off">Turn it off any time</string>
+    <string name="intro_off_help">In Settings</string>
+    <string name="intro_set_up">Set it up</string>
+    <string name="banks_title">Which banks?</string>
+    <string name="banks_body">Only these are read. Everything else is ignored.</string>
+    <string name="banks_none">Add the bank whose alerts should be read.</string>
+    <string name="bank_app_sms">App and SMS</string>
+    <string name="bank_app">App</string>
+    <string name="bank_sms">SMS</string>
+    <string name="bank_neither">App not on this phone. Add its SMS sender below</string>
+    <string name="add_bank">Add another bank</string>
+    <string name="add_by_app">Choose an app</string>
+    <string name="add_by_sms">Add an SMS sender</string>
+    <string name="switch_title">One switch in Android</string>
+    <string name="switch_body">The next page is Android\'s. Find Hisaab Kitaab and turn it on.</string>
+    <string name="switch_place">Notification access</string>
+    <string name="switch_explain">Android will say this gives access to all notifications. The app uses only the banks you chose, also while it is closed. It throws the message text away and saves nothing until you confirm.</string>
+    <string name="switch_open">Open Android settings</string>
+    <string name="all_set">All set</string>
+    <string name="page_of">Page %1$d of %2$d</string>
 
     <!-- PDF statements -->
     <string name="pdf_old_android">This phone cannot read PDF statements. Ask your bank for a CSV file, which works on every phone.</string>

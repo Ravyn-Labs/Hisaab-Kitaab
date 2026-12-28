@@ -19,6 +19,9 @@ object BankFace {
 
     fun app(context: Context, name: String): Bitmap? = icons.get(name) ?: try { context.packageManager.getApplicationIcon(name).toBitmap(192, 192).also { icons.put(name, it) } } catch (_: PackageManager.NameNotFoundException) { null } catch (_: RuntimeException) { null }
 
+    /** What was asked for before, at once and without the disk. */
+    fun ready(bank: BankSender?): Bitmap? = bank?.packages?.firstNotNullOfOrNull { icons.get(it) }
+
     /** The app that spoke, else any app of that bank. */
     fun of(context: Context, bank: BankSender?, app: String?): Bitmap? = (listOfNotNull(app) + bank?.packages.orEmpty()).firstNotNullOfOrNull { app(context, it) }
 

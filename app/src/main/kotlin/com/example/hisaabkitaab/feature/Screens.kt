@@ -129,17 +129,15 @@ fun signOf(r: ActivityRow) = when (r.type) {
 
 @Composable
 fun EntryRow(r: ActivityRow, onOpen: (ActivityRow) -> Unit, showDate: Boolean = true, /** On an account's own page its name is not repeated. */ withinAccount: String? = null) {
-    val sign = signOf(r)
-    val type = typeLabel(r.type)
     val title = r.title.ifBlank { meaningful(r) ?: plainName(r) }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
-    val accents = LocalAccents.current
-    // The icon says what kind of entry it is; the colour only makes the same kinds easier to spot.
-    FlatRow({ onOpen(r) }, { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supporting = { Text(listOfNotNull(if (showDate) dayLabel(r.epochDay) else null, type.takeIf { it != title }, r.people, r.accountNames.takeIf { it != withinAccount }).joinToString(" · ")) },
-        leading = { Mark(entryIcon(r), if (moneyIn) accents.incomeTint else accents.tile) },
-        trailing = { Text(sign + money(r.amountMinor), style = MaterialTheme.typography.bodyLarge.merge(Tabular), textAlign = TextAlign.End,
-            color = if (moneyIn) accents.income else MaterialTheme.colorScheme.onSurface) })
+    val note = entryNote(r, title)
+    FlatRow({ onOpen(r) }, { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium) },
+        supporting = (if (showDate) listOf(dayLabel(r.epochDay), note).filter { it.isNotEmpty() }.joinToString(", ") else note).takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        // On the account's own page its logo would be the same on every line, so there the kind of entry stands instead.
+        leading = { if (withinAccount == null) EntryFace(r) else Mark(entryIcon(r), if (moneyIn) LocalAccents.current.incomeTint else LocalAccents.current.tile) },
+        trailing = { Text(signOf(r) + money(r.amountMinor).removePrefix("Rs. "), style = MaterialTheme.typography.bodyLarge.merge(Tabular), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold,
+            color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface) })
 }
 
 @Composable

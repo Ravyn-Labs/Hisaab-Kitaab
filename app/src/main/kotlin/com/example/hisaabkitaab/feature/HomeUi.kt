@@ -72,7 +72,7 @@ import kotlin.math.sqrt
 /** Where Home can lead. */
 class HomeActions(
     val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val wallets: () -> Unit, val account: (String) -> Unit, /** Activity, already narrowed to what was tapped. */ val activity: (ActivityFilter) -> Unit,
-    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Opens the phone settings that keep alerts coming, while some are missing. */ val care: (() -> Unit)?, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit, val reverse: (ActivityRow) -> Unit, val editAmount: (EditableEntry, String) -> Unit,
+    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Opens the phone settings that keep alerts coming, while some are missing. */ val care: (() -> Unit)?, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit,
 )
 
 /** What makes one weight on a pan. */
@@ -111,9 +111,8 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
     if (breakdown) BreakdownSheet(vm, o, { breakdown = false; act.account(it) }, { breakdown = false; act.wallets() }) { breakdown = false }
     var side by rememberSaveable { mutableStateOf<Side?>(null) }
     var by by rememberSaveable { mutableStateOf(Grouping.CATEGORY) }
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
-    val close = { opened = null; openGroup = null }
+    val close = { openGroup = null }
     LaunchedEffect(typing) { if (typing) { side = null; close() } }
 
     // Held still while an amount is being saved, so the outline on the pan turns into the weight in one go.
@@ -157,7 +156,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
     LaunchedEffect(side, groups != null) { if (side == null) broughtUp = null else if (groups != null && broughtUp != side) { broughtUp = side; list.animateScrollToItem(1, -near) } }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        CompositionLocalProvider(LocalHomeList provides list) { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom + 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = bottom + 16.dp)) {
             item(key = "scale") {
                 Column(Modifier.fillMaxWidth().background(a.air).statusBarsPadding().padding(top = AwningHeight + 4.dp)) {
                     // Money today, whichever month the scale shows. While typing it is what the balance would become, and says so.
@@ -192,7 +191,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                 val total = groups?.sumOf { it.totalMinor }?.coerceAtLeast(1) ?: 1
                 groups?.forEachIndexed { i, g ->
                     item(key = "g" + g.key) {
-                        GroupRow(vm, g, s, largest, total, counts, i == 0, i == groups.lastIndex, openGroup == g.key, opened, bottom, { opened = null; openGroup = if (openGroup == g.key) null else g.key }, { opened = if (opened == it) null else it }, groupFilter(o.period, by, g), act)
+                        GroupRow(g, s, largest, total, counts, i == 0, i == groups.lastIndex, openGroup == g.key, { openGroup = if (openGroup == g.key) null else g.key }, groupFilter(o.period, by, g), act)
                     }
                 }
             } else {
@@ -203,19 +202,19 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                         if (now && act.backupDays != null && o.recent.size >= 5) Waiting(Icons.Outlined.Save, pluralStringResource(R.plurals.backup_due, act.backupDays, act.backupDays), act.backUp, R.string.back_up)
                     }
                 }
-                if (now) {
-                    item(key = "coming") { ComingUp(due, act) }
-                    if (people.any { it.owesMe > 0 || it.iOwe > 0 }) item(key = "owed") { Owed(people, act.people) }
-                }
                 item(key = "title") { Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named), Modifier.weight(1f)); Months(o.period, months) { vm.period.value = it; side = null; close() } } }
                 if (o.accounts.none { !it.archived }) item { Box(Modifier.padding(20.dp)) { FilledTonalButton(act.addAccount, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } } }
                 else if (o.recent.isEmpty()) item { EmptyCard(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.no_activity)) }
                 o.recent.groupBy { it.epochDay }.forEach { (day, rows) ->
-                    item(key = "d$day") { DayCard(vm, day, rows, opened, bottom, { opened = if (opened == it) null else it }, act) }
+                    item(key = "d$day") { DayCard(day, rows, act) }
                 }
                 if (o.recent.isNotEmpty()) item { LinkText(stringResource(R.string.see_all_activity), Modifier.padding(horizontal = 20.dp)) { act.activity(within(o.period)) } }
+                if (now) {
+                    item(key = "coming") { ComingUp(due, act) }
+                    if (people.any { it.owesMe > 0 || it.iOwe > 0 }) item(key = "owed") { Owed(people, act.people) }
+                }
             }
-        } }
+        }
         // The list passes behind the bar and ends there, rather than showing again underneath it.
         Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((bottom - 46.dp).coerceAtLeast(0.dp)).background(MaterialTheme.colorScheme.background))
         // Keeps the clock readable while the list passes under it.
@@ -352,7 +351,7 @@ private fun Modifier.slice(first: Boolean, last: Boolean): Modifier {
 }
 
 @Composable
-private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, total: Long, counts: Map<String, Long>, first: Boolean, last: Boolean, open: Boolean, opened: String?, bottom: Dp, onToggle: () -> Unit, onOpen: (String) -> Unit, filter: ActivityFilter, act: HomeActions) {
+private fun GroupRow(g: Group, side: Side, largest: Long, total: Long, counts: Map<String, Long>, first: Boolean, last: Boolean, open: Boolean, onToggle: () -> Unit, filter: ActivityFilter, act: HomeActions) {
     val a = LocalAccents.current
     val hidden = LocalHideAmounts.current
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(220), label = "turn")
@@ -370,8 +369,8 @@ private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, t
         }
         AnimatedVisibility(open, enter = expandVertically(tween(220)) + fadeIn(tween(160)), exit = shrinkVertically(tween(180)) + fadeOut(tween(100))) {
             Column(Modifier.padding(start = 72.dp, end = 14.dp)) {
-                if (only != null) RowActions(vm, only, bottom, act)
-                else { g.rows.forEach { r -> EntryLine(vm, r, counts[r.id], opened == r.id, bottom, { onOpen(r.id) }, act, leading = null) }
+                g.rows.forEach { r -> EntryLine(r, counts[r.id], act) }
+                if (only == null) {
                     LinkText(stringResource(R.string.open_in_activity)) { act.activity(filter) } }
             }
         }
@@ -379,12 +378,10 @@ private fun GroupRow(vm: LedgerViewModel, g: Group, side: Side, largest: Long, t
 }
 
 @Composable
-private fun DayCard(vm: LedgerViewModel, day: Long, rows: List<ActivityRow>, opened: String?, bottom: Dp, onOpen: (String) -> Unit, act: HomeActions) = Column(Modifier.padding(horizontal = Edge).padding(bottom = 6.dp)) {
+private fun DayCard(day: Long, rows: List<ActivityRow>, act: HomeActions) = Column(Modifier.padding(horizontal = Edge).padding(bottom = 6.dp)) {
     Text(shortDay(day), Modifier.padding(start = 4.dp, bottom = 2.dp).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-    Column(Modifier.fillMaxWidth()) {
-        rows.forEach { r ->
-            Box(Modifier.padding(horizontal = 4.dp)) { EntryLine(vm, r, null, opened == r.id, bottom, { onOpen(r.id) }, act, leading = { WeightTile(entryIcon(r), if (r.type == EntryType.INCOME || r.type == EntryType.REFUND) LocalAccents.current.incomeTint else LocalAccents.current.tile) }) }
-        }
+    Column(Modifier.fillMaxWidth().card()) {
+        rows.forEachIndexed { i, r -> if (i > 0) Rule(66.dp); EntryLine(r, null, act) }
     }
 }
 
@@ -395,42 +392,17 @@ internal fun shortDay(epochDay: Long): String {
     return if (day == today || day == today.minusDays(1)) dayLabel(epochDay) else day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "d MMM" else "d MMM yyyy"))
 }
 
+/** One payment on one line: whose account, who or what, when, how much. Everything else is a tap away. */
 @Composable
-private fun EntryLine(vm: LedgerViewModel, r: ActivityRow, /** What it adds to the side being shown: a share of a split bill, or the fee of a transfer. */ counts: Long?, open: Boolean, bottom: Dp, onToggle: () -> Unit, act: HomeActions, leading: @Composable (() -> Unit)?) {
-    val type = typeLabel(r.type)
+private fun EntryLine(r: ActivityRow, /** What it adds to the side being shown: a share of a split bill, or the fee of a transfer. */ counts: Long?, act: HomeActions) {
     val title = r.title.ifBlank { meaningful(r) ?: plainName(r) }
     val moneyIn = r.type == EntryType.INCOME || r.type == EntryType.REFUND
-    val plainType = r.type == EntryType.EXPENSE || r.type == EntryType.INCOME || type == title
-    // In a day's card the day is above it, so the category takes its place; inside a group it is the other way round.
-    val note = listOfNotNull(if (counts != null) shortDay(r.epochDay) else meaningful(r)?.takeIf { it != title }, type.takeIf { !plainType }, r.people, r.accountNames).joinToString(", ")
-    Column {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickableRow(onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = if (leading == null) 54.dp else 64.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            leading?.invoke()
-            Column(Modifier.weight(1f)) { Text(title, fontSize = 16.sp, lineHeight = 22.sp); if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp) }
-            val sign = if (counts == null) signOf(r) else if ((counts > 0) == (r.type == EntryType.INCOME)) "+" else "−"
-            Text(sign + money(Math.abs(counts ?: r.amountMinor)).removePrefix("Rs. "), color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
-        }
-        AnimatedVisibility(open, enter = expandVertically(tween(200)) + fadeIn(tween(160)), exit = shrinkVertically(tween(160)) + fadeOut(tween(100))) { Box(Modifier.padding(start = if (leading == null) 0.dp else 58.dp)) { RowActions(vm, r, bottom, act) } }
-    }
-}
-
-private val LocalHomeList = staticCompositionLocalOf<LazyListState?> { null }
-
-@Composable
-private fun RowActions(vm: LedgerViewModel, r: ActivityRow, bottom: Dp, act: HomeActions) {
-    val title = r.title.ifBlank { meaningful(r) ?: plainName(r) }
-    // Only plain entries have just an amount to change, and one that was checked against a statement opens with its warning instead.
-    val edit by produceState<EditableEntry?>(null, r.id) { value = vm.editable(r.id)?.takeIf { (r.type == EntryType.EXPENSE || r.type == EntryType.INCOME) && !vm.touchesReconciled(r.id) } }
-    // Near the bottom these would open behind the bar or a message above it, so the list moves up to show them.
-    val list = LocalHomeList.current; val clear = with(LocalDensity.current) { (bottom + 84.dp).toPx() }; val screen = LocalView.current
-    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    LaunchedEffect(Unit) { delay(210); val c = place?.takeIf { it.isAttached } ?: return@LaunchedEffect
-        val hidden = c.positionInRoot().y + c.size.height - (screen.height - clear); if (hidden > 0) list?.animateScrollBy(hidden) }
-    FlowRow(Modifier.onGloballyPositioned { place = it }.padding(top = 2.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-        @Composable fun action(label: Int, onClick: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(12.dp)).background(LocalAccents.current.tile).clickableRow(onClick).heightIn(min = 48.dp).padding(horizontal = 14.dp), Alignment.Center) { Text(stringResource(label), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-        edit?.let { e -> action(R.string.edit_amount) { act.editAmount(e, title) } }
-        action(R.string.reverse) { act.reverse(r) }
-        action(R.string.details) { act.open(r) }
+    val note = if (counts != null) listOfNotNull(shortDay(r.epochDay), r.clock()?.let { clockText(it) }).joinToString(", ") else entryNote(r, title)
+    Row(Modifier.fillMaxWidth().clickableRow { act.open(r) }.heightIn(min = 62.dp).padding(horizontal = if (counts == null) 14.dp else 0.dp, vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        if (counts == null) EntryFace(r)
+        Column(Modifier.weight(1f)) { Text(title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium); if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 19.sp) }
+        val sign = if (counts == null) signOf(r) else if ((counts > 0) == (r.type == EntryType.INCOME)) "+" else "−"
+        Text(sign + money(Math.abs(counts ?: r.amountMinor)).removePrefix("Rs. "), color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
     }
 }
 

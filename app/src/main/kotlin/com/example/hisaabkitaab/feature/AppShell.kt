@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.data.repository.DraftMatch
+import com.example.hisaabkitaab.data.local.RuleField
 import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.app.AppLock
 import com.example.hisaabkitaab.app.UiPrefs
@@ -32,7 +34,7 @@ import com.example.hisaabkitaab.data.repository.AddType
 import com.example.hisaabkitaab.domain.scale.Tarazu
 import com.example.hisaabkitaab.data.local.BudgetProgress
 import com.example.hisaabkitaab.data.local.DueItem
-import com.example.hisaabkitaab.data.local.EVENT_TYPES
+import com.example.hisaabkitaab.data.local.bank
 import com.example.hisaabkitaab.data.local.RefundTarget
 import com.example.hisaabkitaab.domain.capture.Direction
 import com.example.hisaabkitaab.data.repository.CommandResult
@@ -52,8 +54,8 @@ private enum class Tab(val label: Int) { HOME(R.string.home), ACTIVITY(R.string.
 
 @Composable
 fun AppShell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, capture: CaptureSettings, external: MutableStateFlow<External?>, prefs: UiPrefs, onboarded: Boolean, onOnboarded: () -> Unit, onDeleteAll: () -> Unit) {
-    val all by vm.allCategories.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }, LocalCategoriesById provides remember(all) { all.associateBy { it.id } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, onOnboarded, onDeleteAll) }
+    val all by vm.allCategories.collectAsStateWithLifecycle(); val owned by vm.overview.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalCategories provides remember(all) { all.associateBy { it.name } }, LocalCategoriesById provides remember(all) { all.associateBy { it.id } }, LocalAccountKinds provides remember(owned) { owned?.accounts.orEmpty().associate { it.name to it.kind } }) { Shell(vm, data, lock, capture, external, prefs, onboarded, onOnboarded, onDeleteAll) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +70,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var fullForm by rememberSaveable { mutableStateOf(false) } // An alert opened with every field.
     var addingAccount by rememberSaveable { mutableStateOf(false) }
     var accountAt by rememberSaveable { mutableStateOf<String?>(null) } // The bank an account is being added for.
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -194,9 +197,8 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                     hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
                     activity = { f -> vm.filter.value = f; tab = Tab.ACTIVITY },
                     backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },
-                    addAccount = { addingAccount = true }, open = { selected = it }, reverse = { undoing = it },
-                    editAmount = { e, title -> pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
-                ))
+                    addAccount = { addingAccount = true }, open = { selected = it },
+                                    ))
                 else Box(Modifier.padding(inner)) {
                     if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
                         review = { if (accounts.isEmpty()) addingAccount = true else { draftId = it.id; preset = null; adding = true } },
@@ -246,7 +248,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                 val fits = accounts.filter { t != AddType.INCOME || it.kind.isLiquid }; val last = if (t == AddType.INCOME) lastInto else lastFrom
                 if (fits.isEmpty()) { bar = BarMode.NAV; addingAccount = true; return }
                 val account = (fits.find { it.id == last } ?: fits.first()).id; val options = categories.filter { it.direction == direction }
-                val category = (options.filter { it.id in categoryUse }.maxByOrNull { categoryUse.getValue(it.id) } ?: options.firstOrNull())?.id
+                val category = usualOther(t == AddType.INCOME, options) ?: options.firstOrNull()?.id // Nothing to choose before typing.
                 pad.start(t, account, category); openPad()
             }
             if (choosingCategory) { val way = if (pad.type == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
@@ -293,9 +295,13 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
         }
     }
     val draft = draftId?.let { id -> drafts?.find { it.id == id } }
-    if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> openMore(MoreStart(k, draft = draft)); adding = false; draftId = null; preset = null }, { adding = false; draftId = null; preset = null }, onAccount = { adding = false; draftId = null; preset = null; addingAccount = true }) { id ->
+    val done = { adding = false; draftId = null; preset = null; fullForm = false }
+    val clear = draft?.takeIf { preset == null && !fullForm && it.amountMinor != null && it.direction != null && /* A fund changes what the entry is. */ suggest(it, DraftMatch(), accounts, rules).rule[RuleField.FUND] == null }
+    if (adding && clear != null) ReviewSheet(vm, clear, accounts, categories, rules, { done() }, { k -> openMore(MoreStart(k, draft = clear)); done() },
+        { val out = clear.direction == Direction.DEBIT; preset = AddPreset(AddType.TRANSFER, null, accountId = own(clear).takeIf { out }, toAccountId = own(clear).takeIf { !out }) }, { fullForm = true }, { accountAt = clear.bank?.name; done(); addingAccount = true }) { id -> ReviewNotifier.cancel(context, clear.id); done(); saved(id) }
+    else if (adding && (draftId == null || draft != null)) AddSheet(vm, accounts, categories, draft, null, funds, preset, rules, events, null, { k -> openMore(MoreStart(k, draft = draft)); done() }, { done() }, onAccount = { done(); addingAccount = true }) { id ->
         draftId?.let { ReviewNotifier.cancel(context, it) }
-        adding = false; draftId = null; preset = null
+        done()
         saved(id)
     }
     more?.let { m -> MoreSheet(vm, m, accounts, categories, people, funds, events, { more = null }) { id -> m.draft?.let { ReviewNotifier.cancel(context, it.id) }; more = null; saved(id) } }
@@ -308,39 +314,11 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     editing?.let { e -> AddSheet(vm, accounts, allCategories.filter { !it.archived || it.id == e.categoryId || it.id == e.feeCategoryId }, null, e, funds, null, emptyList(), events, eventLinks[e.logicalEventId], {}, { editing = null }) {
         editing = null; scope.launch { snack.say(res.getString(R.string.updated)) } } }
     selected?.let { r ->
-        // Loaded together so the warning is on screen before any action can be tapped.
-        val refund by produceState<RefundTarget?>(null, r.id) { value = vm.refundTarget(r.id) }
-        var reversing by remember { mutableStateOf(false) }
-        val detail by produceState<Pair<EditableEntry?, Boolean>?>(null, r.id) { value = vm.editable(r.id) to vm.touchesReconciled(r.id) }
-        AlertDialog({ selected = null }, {
-            detail?.first?.let { e -> TextButton({ selected = null; editing = e }) { Text(stringResource(R.string.edit)) } }
-            TextButton({ selected = null }) { Text(stringResource(R.string.close)) }
-        }, dismissButton = {
-            TextButton({ reversing = true }, enabled = detail != null) { Text(stringResource(R.string.reverse)) }
-        }, title = { Text(r.title.ifBlank { typeLabel(r.type) }) }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
-                Text(signOf(r) + money(r.amountMinor), style = MaterialTheme.typography.headlineSmall.merge(Tabular))
-                Text(listOfNotNull(typeLabel(r.type), r.categoryName, r.people, r.accountNames).joinToString(" · "))
-                Text(shortDate(r.epochDay))
-                detail?.first?.let { e ->
-                    funds.find { it.id == e.fundId }?.let { Text(stringResource(R.string.fund_value, it.name)) }
-                    if (e.feeMinor > 0) Text(stringResource(R.string.fee_value, money(e.feeMinor)))
-                    if (e.version > 1) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.times_edited, e.version - 1, e.version - 1))
-                }
-                refund?.let { t ->
-                    if (r.type == com.example.hisaabkitaab.domain.ledger.EntryType.SHARED_EXPENSE) Text(stringResource(R.string.your_share, money(t.spentMinor)))
-                    if (t.refundedMinor > 0) Text(stringResource(R.string.refunded_so_far, money(t.refundedMinor)))
-                    if (t.remaining > 0) OutlinedButton({ selected = null; openMore(MoreStart(MoreKind.REFUND, refund = t)) }) { Text(stringResource(R.string.add_refund)) }
-                }
-                val alerts by produceState(emptyList<com.example.hisaabkitaab.data.local.CaptureDraftEntity>(), r.logicalEventId) { value = vm.linkedAlerts(r.logicalEventId) }
-                alerts.forEach { d -> Text(stringResource(R.string.linked_alert, alertTime(d))); TextButton({ vm.unlinkDraft(d.id); selected = null }) { Text(stringResource(R.string.unlink_alert)) } }
-                if (r.type in EVENT_TYPES) EventPick(events, eventLinks[r.logicalEventId]) { vm.setEvent(r.logicalEventId, it) }
-                if (r.notes.isNotBlank()) Text(r.notes)
-                ReceiptField(vm, r.logicalEventId)
-                if (detail?.second == true) Text(stringResource(R.string.reconciled_warning), color = MaterialTheme.colorScheme.error)
-            }
-        })
-        if (reversing) ReverseDialog({ reversing = false }) { vm.reverse(r.id) { x -> scope.launch { snack.say(res.getString(reverseText(x))) } }; selected = null }
+        fun shut() { selected = null }
+        EntrySheet(vm, r, funds, events, eventLinks, allCategories, EntryActions(edit = { shut(); editing = it }, reverse = { shut(); undoing = r }, refund = { shut(); openMore(MoreStart(MoreKind.REFUND, refund = it)) }, close = ::shut,
+            // The amount is changed on the scale, wherever the payment was opened from.
+            amount = { e, title -> shut(); accountId = null; personId = null; fundId = null; brokerId = null; eventId = null; reviewing = false; tab = Tab.HOME; vm.period.value = com.example.hisaabkitaab.core.time.Period.monthly(java.time.LocalDate.ofEpochDay(e.epochDay), prefs.startDay.value); pad.edit(e, title); bar = BarMode.PAD; scope.launch { homeList.animateScrollToItem(0) } },
+            changed = { x -> shut(); scope.launch { snack.say(res.getString(if (x is CommandResult.Success) R.string.updated else failure(x))) } }))
     }
     undoing?.let { r ->
         val checked by produceState(false, r.id) { value = vm.touchesReconciled(r.id) }

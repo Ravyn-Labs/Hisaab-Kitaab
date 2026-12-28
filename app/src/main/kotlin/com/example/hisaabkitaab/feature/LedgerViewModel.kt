@@ -395,6 +395,13 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
             fund = funds.find { it.id == e.fundId }, eventLink = EventLink(links[e.logicalEventId]).takeIf { e.type == AddType.EXPENSE }), done)
     }
 
+    /** Changes only what an expense or money received was for. */
+    fun changeCategory(id: String, category: String, funds: List<FundBalance>, links: Map<String, String>, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        val e = repo.editable(id)?.takeIf { it.type != AddType.TRANSFER } ?: return@launch done(CommandResult.NotFound)
+        save(AddForm(e.type, e.amountMinor, e.accountId, null, category, e.title, LocalDate.ofEpochDay(e.epochDay), UUID.randomUUID().toString(), notes = e.notes, editingId = e.id,
+            fund = funds.find { it.id == e.fundId }, eventLink = EventLink(links[e.logicalEventId]).takeIf { e.type == AddType.EXPENSE }), done)
+    }
+
     fun reverse(entryId: String, done: (CommandResult) -> Unit) = viewModelScope.launch { done(guard { repo.reverse(entryId) }) }
 
     private suspend fun guard(block: suspend () -> CommandResult): CommandResult = try { block() }

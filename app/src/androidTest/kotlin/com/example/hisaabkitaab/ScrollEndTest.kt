@@ -37,7 +37,12 @@ class ScrollEndTest : ScreenTest() {
     }
     /** Save is pinned under the form, so where it stands is where the sheet stands. Watched on every frame, from the fling until well after it. */
     @Test fun aFormThatReachedItsEndStaysWhereItIs() {
-        alerts(1); icon("Review inbox"); tap("Review"); wait("More details")
+        alerts(1); icon("Review inbox"); tap("Review"); tap("Not a normal payment?"); wait("All details")
+        fun edge() = ui.onNode(hasContentDescription("Drag handle")).fetchSemanticsNode().positionInRoot.y
+        val still = edge(); ui.mainClock.autoAdvance = false
+        repeat(10) { n -> ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("All details"))).performTouchInput { swipe(Offset(centerX, height * .8f), Offset(centerX, height * .1f), 90) }
+            repeat(60) { f -> ui.mainClock.advanceTimeByFrame(); assertTrue("review, fling $n, frame $f: moved from $still to ${edge()}", Math.abs(edge() - still) < 1f) } }
+        ui.mainClock.autoAdvance = true; ui.waitForIdle(); ui.onNodeWithText("All details").performScrollTo().press(); wait("More details")
         fun top() = ui.onNode(hasText("Save") and hasClickAction()).fetchSemanticsNode().positionInRoot.y
         fun flings(what: String) { val rest = top(); ui.mainClock.autoAdvance = false
             repeat(10) { n -> ui.onNode(hasScrollAction() and hasAnyDescendant(hasSetTextAction())).performTouchInput { swipe(Offset(centerX, height * .8f), Offset(centerX, height * .1f), 90) }

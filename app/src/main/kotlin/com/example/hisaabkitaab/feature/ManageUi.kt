@@ -43,9 +43,9 @@ fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(Da
 /** A dated button. Only days between [min] and [max] can be chosen; a day already set stays available. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, onPick: (Long) -> Unit) {
+fun DateButton(text: String, epochDay: Long?, max: Long = DayLimits.entryMax(), min: Long? = null, /** Drawn in place of the button, with what opens the calendar. */ face: (@Composable (() -> Unit) -> Unit)? = null, onPick: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.CalendarToday, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(text) }
+    if (face != null) face { open = true } else TextButton({ open = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.CalendarToday, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(text) }
     if (open) {
         val last = maxOf(max, epochDay ?: max); val first = minOf(min ?: DayLimits.entryMin(), epochDay ?: last, last)
         val years = LocalDate.ofEpochDay(first).year..LocalDate.ofEpochDay(last).year

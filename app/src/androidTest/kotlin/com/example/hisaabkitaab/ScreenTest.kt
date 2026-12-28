@@ -54,6 +54,8 @@ abstract class ScreenTest {
         ui.waitUntilAtLeastOneExists(hasText(option) and hasAnyAncestor(isPopup()), 5_000)
         ui.onNode(hasText(option) and hasClickAction() and hasAnyAncestor(isPopup())).performScrollTo().press(); ui.waitUntilDoesNotExist(isPopup(), 5_000)
     }
+    /** The category on a payment's own page opens the full list. */
+    protected fun file(option: String) { ui.onNode(hasText("Category") and hasClickAction()).performScrollTo().press(); wait("Choose a category"); reveal(option); ui.onAllNodes(hasText(option) and hasClickAction()).onLast().press(); gone("Choose a category") }
     /** Pressed directly, because the keyboard sliding in moves these while a tap by position is on its way. */
     protected fun SemanticsNodeInteraction.press() { performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
     protected fun save() = ui.onNodeWithText("Save").press()

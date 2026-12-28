@@ -33,7 +33,12 @@ data class ActivityRow(
     /** Change across the user's own accounts; tells an upward adjustment from a downward one. */
     val ownNet: Long,
     val people: String?,
-)
+    /** When it happened, or when it was first written down. Only meaningful through [clock]. */
+    val at: Long = 0,
+) {
+    /** The time of day, when it is really known: from a bank's alert, or because it was typed in on the day itself. Null for a file or an older date. */
+    fun clock(zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): java.time.LocalTime? = if (at <= 0 || source.startsWith("import")) null else java.time.Instant.ofEpochMilli(at).atZone(zone).takeIf { it.toLocalDate().toEpochDay() == epochDay }?.toLocalTime()
+}
 
 @Dao
 interface LedgerDao {
@@ -117,6 +122,7 @@ interface LedgerDao {
      * principal; its fee is part of the entry but not of the amount.
      */
     @Query("""SELECT * FROM (SELECT en.id, en.logicalEventId, en.type, en.epochDay, en.title, en.source, en.notes, en.createdAt,
+          COALESCE(en.occurredAt, (SELECT MIN(v.createdAt) FROM entry v WHERE v.logicalEventId = en.logicalEventId)) AS at,
           (SELECT SUM(p.signedMinor) FROM posting p JOIN account a ON a.id = p.accountId WHERE p.entryId = en.id AND p.signedMinor > 0
              AND NOT (en.type IN ('TRANSFER','CARD_PAYMENT') AND a.kind = 'EXPENSE')) AS amountMinor,
           (SELECT COALESCE(SUM(p.signedMinor), 0) FROM posting p JOIN account a ON a.id = p.accountId
@@ -139,7 +145,7 @@ interface LedgerDao {
           AND (:query = '' OR instr(lower(title), lower(:query)) > 0 OR instr(lower(notes), lower(:query)) > 0
             OR instr(lower(accountNames), lower(:query)) > 0 OR instr(lower(categoryName), lower(:query)) > 0
             OR instr(lower(people), lower(:query)) > 0)
-        ORDER BY epochDay DESC, createdAt DESC LIMIT :limit""")
+        ORDER BY epochDay DESC, at DESC, createdAt DESC LIMIT :limit""")
     @RewriteQueriesToDropUnusedColumns
     fun activity(
         query: String, limit: Int, types: List<EntryType> = EntryType.entries, accountId: String? = null, categoryId: String? = null,

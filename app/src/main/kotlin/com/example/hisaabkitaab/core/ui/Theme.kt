@@ -52,23 +52,27 @@ data class AccentColors(
     val bar: Color, val barButton: Color, val barSoft: Color,
     /** The shop: its sign and the darker stripes of the awning, what is written on it, and the light stripes. The bar is its counter. */
     val sign: Color, val onSign: Color, val stripe: Color,
+    /** The one button a payment is finished with. */
+    val go: Color, val onGo: Color,
+    /** The number pad: a light card, so the scale behind it stays the darkest thing on the screen. */
+    val pad: Color, val padKey: Color, val padInk: Color, val padSoft: Color, val padOn: Color, val onPadOn: Color, val padWarn: Color,
 )
-/** On the bar in both themes. */
-object OnBar { val ink = Color(0xFF291719); val go = Color(0xFFF9EDED); val soft = Color(0xFFDCCBCD); val warn = Color(0xFFFFC2B8); val link = Color(0xFFF7CDD1) }
 
 private val LightAccents = AccentColors(
     air = Color(0xFFF7CDD1), airSoft = Color(0xFF5B4345), iron = Color(0xFF291719), thread = Color(0xFF85696C),
     income = Color(0xFF04585C), incomeAlt = Color(0xFF196D71), onIncome = Color.White, incomeTint = Color(0xFFD3EEEF),
     spending = Color(0xFFB22F5E), spendingAlt = Color(0xFFC9496E), onSpending = Color.White, spendingTint = Color(0xFFFDDDE2),
     rule = Color(0xFFE9E0E1), tile = Color(0xFFF2E8E9), bar = Color(0xFF682943), barButton = Color(0xFF87445F), barSoft = Color(0xFFEBCCD5),
-    sign = Color(0xFFA62757), onSign = Color.White, stripe = Color.White,
+    sign = Color(0xFFA62757), onSign = Color.White, stripe = Color.White, go = Color(0xFFA62757), onGo = Color.White,
+    pad = Color(0xFFFDEEF0), padKey = Color.White, padInk = Color(0xFF291719), padSoft = Color(0xFF685657), padOn = Color(0xFF291719), onPadOn = Color.White, padWarn = Color(0xFFAE2518),
 )
 private val DarkAccents = AccentColors(
     air = Color(0xFF371C21), airSoft = Color(0xFFD2BCBE), iron = Color(0xFFEDD8DA), thread = Color(0xFF866D6F),
     income = Color(0xFF7CCED2), incomeAlt = Color(0xFF9EDEE2), onIncome = Color(0xFF06292B), incomeTint = Color(0xFF193C3D),
     spending = Color(0xFFF487A2), spendingAlt = Color(0xFFFBA4B6), onSpending = Color(0xFF3B0A1B), spendingTint = Color(0xFF4F2731),
     rule = Color(0xFF3A2C2E), tile = Color(0xFF382B2C), bar = Color(0xFF5A2440), barButton = Color(0xFF7C3B5B), barSoft = Color(0xFFEBCCD5),
-    sign = Color(0xFF8D2450), onSign = Color.White, stripe = Color(0xFFF0D3DA),
+    sign = Color(0xFF8D2450), onSign = Color.White, stripe = Color(0xFFF0D3DA), go = Color(0xFFF2C1D3), onGo = Color(0xFF2A111C),
+    pad = Color(0xFF3A232A), padKey = Color(0xFF4B3038), padInk = Color(0xFFF7EDEE), padSoft = Color(0xFFC2AFB0), padOn = Color(0xFFF7EDEE), onPadOn = Color(0xFF23191A), padWarn = Color(0xFFFDA293),
 )
 val LocalAccents = staticCompositionLocalOf { LightAccents }
 

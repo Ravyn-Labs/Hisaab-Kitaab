@@ -5,6 +5,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BankSendersTest {
+    /** A bank's icon can only be shown when the manifest names its app, and it should name nothing else. */
+    @Test fun theManifestNamesExactlyTheBankApps() { val named = Regex("<package android:name=\"([^\"]+)\"").findAll(java.io.File("src/main/AndroidManifest.xml").readText()).map { it.groupValues[1] }.toList()
+        org.junit.Assert.assertEquals(BankSenders.all.flatMap { it.packages }.sorted(), named.sorted()) }
     @Test fun everyNumberBelongsToOneBank() {
         val seen = BankSenders.all.flatMap { it.senders }.map(SmsSender::normalize)
         assertEquals(seen.size, seen.toSet().size); assertTrue(seen.all { it.isNotEmpty() && it.length <= SmsSender.MAX })

@@ -117,6 +117,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     // What the user chose last time for this name or account ending. A rule they wrote comes first.
     val known by vm.matches.collectAsStateWithLifecycle(); val usual = draft?.let { known[it.id] }
     val category = chosenCategory ?: ruleCategory ?: usual?.usualCategory?.takeIf { id -> active && categories.any { it.id == id && it.direction == direction } }
+        ?: if (active) usualOther(type == AddType.INCOME, categories) else null
     // An alert goes where its bank says. What the user picks here always wins, and a doubt is a question rather than a guess.
     val pick = draft?.let { d -> remember(d, usual, accounts, rules, type) { suggest(d, usual ?: com.example.hisaabkitaab.data.repository.DraftMatch(), accounts, rules, if (type == AddType.TRANSFER) d.direction == Direction.CREDIT else type == AddType.INCOME).pick } }
     // Money that came in is the far end of a transfer, not where it left from.
@@ -187,7 +188,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                 if (!fundTouched && ruleFund != null && fund != null) add(RuleField.FUND); if (draft != null && chosenTitle == null && rule[RuleField.TITLE] != null) add(RuleField.TITLE) }
             WhySuggested(rule, used)
             val learnable = RuleEngine.normalize(name).isNotEmpty()
-            if (active && !held && learnable && category != null && category != ruleCategory) Row(Modifier.fillMaxWidth().clickableRow { rememberCategory = !rememberCategory }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (active && !held && learnable && chosenCategory != null && category != null && category != ruleCategory) Row(Modifier.fillMaxWidth().clickableRow { rememberCategory = !rememberCategory }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(rememberCategory, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_category, categories.find { it.id == category }?.name.orEmpty(), name.trim())) }
             if (active && draft?.accountHint != null && from != null && from != ruleAccount) Row(Modifier.fillMaxWidth().clickableRow { rememberAccount = !rememberAccount }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(rememberAccount, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_account, accounts.find { it.id == from }?.name.orEmpty(), draft.accountHint)) }

@@ -6,6 +6,47 @@
     <!-- WorkManager asks for these; the daily reminder check needs neither. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <!-- Only to show the icon of a bank whose app is on this phone. No other app can be seen. Keep in step with BankSenders. -->
+    <queries>
+        <package android:name="app.com.brd" />
+        <package android:name="com.JSBL.bank" />
+        <package android:name="com.abl.digitalbanking" />
+        <package android:name="com.albaraka.pk.digitalapp" />
+        <package android:name="com.alhabib.digitalapp" />
+        <package android:name="com.askari" />
+        <package android:name="com.avanza.ambitwizdib" />
+        <package android:name="com.avanza.ambitwizfbl" />
+        <package android:name="com.avanza.ambitwizhmb" />
+        <package android:name="com.avanza.ambitwizsummit" />
+        <package android:name="com.avanza.digitalfwbl" />
+        <package android:name="com.avanza.sindhbanklimited" />
+        <package android:name="com.base.bankalfalah" />
+        <package android:name="com.bi.digitalbanking" />
+        <package android:name="com.fmfb.firstwallet" />
+        <package android:name="com.hbl.android.hblmobilebanking" />
+        <package android:name="com.kmbl.retail.production" />
+        <package android:name="com.mashreq.pakistan" />
+        <package android:name="com.mcb.mcblive" />
+        <package android:name="com.mcbislamicbank.digital" />
+        <package android:name="com.mobile.samba" />
+        <package android:name="com.mobilinkbank" />
+        <package android:name="com.nayapay.app" />
+        <package android:name="com.ofss.digx.mobile.android.allied" />
+        <package android:name="com.p3.soneridigital" />
+        <package android:name="com.paysys.nbpdigital" />
+        <package android:name="com.raqamidigital.cbt" />
+        <package android:name="com.sadapay.app" />
+        <package android:name="com.scb.pk.bmw" />
+        <package android:name="com.techlogix.mobilinkcustomer" />
+        <package android:name="com.temenos.bok" />
+        <package android:name="com.ubank.consumerdigital" />
+        <package android:name="com.wallet.bankislami" />
+        <package android:name="com.wallet.zindigi" />
+        <package android:name="invo8.meezan.mb" />
+        <package android:name="pk.com.nrspbank.superapp" />
+        <package android:name="pk.com.telenor.phoenix" />
+        <package android:name="pk.upaisa.com" />
+    </queries>
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

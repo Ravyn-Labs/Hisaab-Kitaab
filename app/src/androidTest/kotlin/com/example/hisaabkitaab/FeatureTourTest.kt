@@ -71,7 +71,7 @@ class FeatureTourTest : ScreenTest() {
     }
     @Test fun pastedAlertBecomesAnEntryOnlyAfterReview() {
         icon("Review inbox"); tap("Paste bank message"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Read")
-        wait("Rs. 1,250"); assertEquals(10_000_000, balance("Bank")); tap("Review"); wait("Description"); pick("Paid from", "Bank"); pick("Category", "Restaurant"); saved(); assertEquals(9_875_000, balance("Bank"))
+        wait("Rs. 1,250"); assertEquals(10_000_000, balance("Bank")); tap("Review"); wait("Not a normal payment?"); pick("From", "Bank"); file("Restaurant"); saved(); assertEquals(9_875_000, balance("Bank"))
         tap("Paste bank message"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Read"); wait("already"); assertEquals(9_875_000, balance("Bank"))
     }
     @Test fun checkingABalanceRecordsTheDifference() {
