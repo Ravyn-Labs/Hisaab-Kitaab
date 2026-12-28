@@ -19,8 +19,8 @@ Not transactions, and never turned into one: sign-in and payment codes, payment 
 | Source | Needs | In the download |
 |---|---|---|
 | Share or paste | Nothing | Yes |
-| Notifications from apps you choose | Notification access | No, only in builds made from source |
-| SMS from senders you add | Notification access | No, only in builds made from source |
+| Notifications from apps you choose | Notification access | Yes, after opting in |
+| SMS from senders you add | Notification access | Yes, after opting in |
 
 A notification usually shows only the first part of an email, so emails are read when you share them. The app never asks to read SMS or a mailbox.
 

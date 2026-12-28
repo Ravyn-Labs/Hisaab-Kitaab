@@ -76,8 +76,11 @@ It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills 
 
 The app is not on the Play Store, so Android may say that it does not know the developer. New versions install over old ones and keep your records. Removing the app deletes them, so make a backup first.
 
-> [!NOTE]
-> It reads alerts that you paste or share to it. Reading them automatically from notifications is only in builds made from source, because Play Protect blocks downloaded apps that ask for notification access.
+### Automatic bank alerts
+
+In Hisaab Kitaab, open **Settings → Capture and reminders → Notification capture**. Choose your bank apps and SMS senders, then grant **notification access** in Android. New supported alerts appear in **Review** for you to approve. SMS capture needs your default messaging app to show the message in a notification.
+
+Android may restrict notification access for an app installed from a browser. If Android offers **Allow restricted settings** for the official signed APK you trust, follow [Google’s instructions](https://support.google.com/android/answer/12623953) and return to grant notification access. Play Protect may warn or block installation on some devices. You can also paste or share alerts.
 
 ## Privacy
 

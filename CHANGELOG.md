@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- The signed Android download now supports automatic bank alerts. Turn on Notification capture in Settings and grant Android notification access for alerts from your chosen bank apps and SMS senders.
+- Detected payments wait in Review for your approval. SMS alerts are read from your messaging app's notifications, with no direct SMS permission.
+
 ## 0.7.0
 
 - A payment opens on a page of its own: who, how much and when, with Edit, Receipt and Reverse as buttons and everything else in one list. The category, event and note can be changed there. It replaces the row of small buttons and the old dialog.
