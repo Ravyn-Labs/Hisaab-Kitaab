@@ -1,44 +1,72 @@
 <div align="center">
 
-<img src="docs/images/icon.svg" width="104" alt="">
+<img src="docs/images/header.svg" width="100%" alt="Hisaab Kitaab. Your money, weighed on a shop scale. A payment drops onto a pan and the scale moves.">
 
-# Hisaab Kitaab
+<br><br>
 
-**Your money, weighed on a shop scale.**
-
-A private money tracker for Pakistan. It works fully offline and reads your bank alerts on your own phone.
-
-[![Build](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml)
-![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-A62757?logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-682943?logo=kotlin&logoColor=white)
-![No internet permission](https://img.shields.io/badge/internet%20permission-none-04585C)
+**The private money tracker for Pakistan.** It works fully offline and reads your bank alerts on your own phone.
 
 [<img src="docs/download-button.svg" height="52" alt="Download for Android">](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest/download/HisaabKitaab.apk)
 
-[Features](#features) · [Install](#install) · [Privacy](#privacy) · [Build](#build-from-source) · [Contribute](#contributing)
+[![Release](https://img.shields.io/github/v/release/Ravyn-Labs/Hisaab-Kitaab?label=release&color=A62757)](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest)
+[![Build](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-682943?logo=android&logoColor=white)
+![No internet permission](https://img.shields.io/badge/internet%20permission-none-04585C)
+[![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-682943)](LICENSE)
 
-<img src="docs/images/hero.png" alt="Four screens: Home with a scale, adding an expense, a payment, and Home in the dark theme">
+[Film](#the-film) · [How it works](#from-a-bank-message-to-the-scale) · [Features](#features) · [Install](#install) · [Privacy](#privacy) · [Build](#build-from-source) · [Contribute](#contributing)
 
 </div>
 
-## Why
+## The film
 
-Most money apps want an account, an internet connection and access to your bank. Hisaab Kitaab wants none of them. What you earn goes on one pan of a tarazu, what you spend goes on the other, and you see at a glance which way the month is leaning.
+<a href="docs/film/hisaab-kitaab.mp4"><img src="docs/images/film.webp" width="100%" alt="The launch film. A bank message opens into a payment, the payment is approved, and it lands on the scale as a weight."></a>
 
-It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills split among friends, and money lent to a cousin.
+<div align="center"><b><a href="docs/film/hisaab-kitaab.mp4">▶ Watch it with sound</a></b> · 33 seconds · The bank, names and amounts are invented</div>
+
+## Why a scale
+
+Most money apps want an account, an internet connection and access to your bank. Hisaab Kitaab wants none of them.
+
+It works like the *tarazu* on a shop counter. What you earn goes on one pan, what you spend goes on the other, and you see at a glance which way the month is leaning. It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills split among friends, and money lent to a cousin.
+
+<img src="docs/images/hero.png" width="100%" alt="Four screens: Home with a scale, adding an expense, a payment, and Home in the dark theme">
+
+<img src="docs/images/awning.svg" width="100%" alt="">
+
+## From a bank message to the scale
+
+```mermaid
+flowchart LR
+    A["Your bank<br>sends an alert"] --> B["The app reads it<br><b>on your phone</b>"]
+    B --> C["You check it<br>in <b>Review</b>"]
+    C -->|Save| D["It lands<br><b>on the scale</b>"]
+    B -.-> E["The message text<br>is thrown away"]
+    classDef rose fill:#A62757,stroke:#A62757,color:#fff
+    classDef plum fill:#682943,stroke:#682943,color:#fff
+    classDef petrol fill:#04585C,stroke:#04585C,color:#fff
+    classDef quiet fill:#F7CDD1,stroke:#F7CDD1,color:#291719
+    class A quiet
+    class B plum
+    class C rose
+    class D petrol
+    class E quiet
+```
+
+Nothing is recorded until you say so, and nothing leaves the phone.
 
 ## Features
 
 | | |
 |---|---|
 | **The scale** | Every payment is a weight that drops onto a pan. While you type an amount, the scale already shows what it would do. |
-| **Bank alerts** | Alerts wait in a review list with the amount, name and account filled in. Nothing is recorded until you say so. |
+| **Bank alerts** | Alerts wait in Review with the amount, name and account filled in. |
 | **Two taps to add** | Type the amount and save. A category is already chosen, and can be changed later. |
 | **All your accounts** | Cash, banks, wallets and credit cards in one balance, with the accounts behind it. |
-| **People** | Split bills, money lent and borrowed, instalments, and reminders you send yourself. |
+| **People** | Split a bill, share it as a picture, and see who has paid. Money lent and borrowed, instalments, and reminders you send yourself. |
 | **Bank statements** | Import PDF or CSV. They are checked against their own running balance and against what you already have. |
 | **Planning** | Budgets, regular bills, savings funds, events and a monthly review. |
-| **Insights** | Where the money went, what changed since last month, and what is coming. |
+| **Insights** | Where the money went, what changed since last month, what is coming, and a PDF report of the month. |
 
 <details>
 <summary><b>Everything it does</b></summary>
@@ -69,6 +97,8 @@ It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills 
 
 </details>
 
+<img src="docs/images/awning.svg" width="100%" alt="">
+
 ## Install
 
 1. On your phone, tap **Download for Android** above.
@@ -84,12 +114,16 @@ Android may restrict notification access for an app installed from a browser. If
 
 ## Privacy
 
-- **No internet permission.** The app cannot send your data anywhere. You can check this in the [manifest](app/src/main/AndroidManifest.xml).
-- **No SMS permission**, no account, no ads and no analytics.
-- **Encrypted on the phone** with SQLCipher and a key held in the Android Keystore.
-- **Messages are thrown away.** Only the facts of a payment are kept, never the text.
+| | |
+|---|---|
+| **No internet permission** | The app cannot send your data anywhere. You can check this in the [manifest](app/src/main/AndroidManifest.xml). |
+| **No SMS permission** | And no account, no ads and no analytics. |
+| **Encrypted on the phone** | SQLCipher, with a key held in the Android Keystore. |
+| **Messages are thrown away** | Only the facts of a payment are kept, never the text. |
 
 Read more in [Privacy](PRIVACY.md) and [Security](SECURITY.md). There has been no independent security review yet.
+
+<img src="docs/images/awning.svg" width="100%" alt="">
 
 ## Build from source
 
@@ -115,24 +149,18 @@ Your account ****1234 was debited PKR 1,250.00. Ref TEST-001.
 Kotlin, Jetpack Compose, Material 3, Room and SQLCipher. Underneath the plain words is a double-entry ledger in whole paisa, so every rupee has a place it came from and a place it went.
 
 ```text
-domain/      rules without Android: ledger, alerts, budgets, loans, the scale
-data/        database, repositories, statements, backups
-feature/     screens
-platform/    notifications, widgets, reminders, PDF reading
+app/src/main/kotlin/com/example/hisaabkitaab/
+├── domain/      rules without Android: ledger, alerts, budgets, loans, the scale
+├── data/        database, repositories, statements, backups
+├── feature/     screens
+└── platform/    notifications, widgets, reminders, PDF reading
 ```
 
-| Read this | For |
-|---|---|
-| [Handoff](HANDOFF.md) | Where things are and what is left |
-| [Decisions](DECISIONS.md) | Why it works the way it does |
-| [Ledger rules](docs/ledger-invariants.md) | What must always be true of the books |
-| [Supported alerts](SUPPORT_MATRIX.md) | Which banks and channels are read |
-| [Test results](docs/qa-2026-12-28.md) | What was tested, and what was not |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+Start with the [ledger rules](docs/ledger-invariants.md) and the [decisions](docs/decisions.md). Everything else is in the [documentation](docs/README.md), and what changed in each version is in the [changelog](CHANGELOG.md).
 
 ## Status
 
-This is an early version. It is tested on emulators with invented data. Only Meezan Bank alerts were measured on real messages; every other bank is read by a general parser, so check each one.
+This is an early version, tested on emulators with invented data. Only Meezan Bank alerts were measured on real messages. Every other bank is read by a general parser, so check each one. See the [supported alerts](docs/supported-alerts.md).
 
 Still to come: Urdu, backups that make themselves, PDF statements on older phones, and tablet layouts.
 
@@ -140,8 +168,16 @@ Still to come: Urdu, backups that make themselves, PDF statements on older phone
 
 Ideas, bug reports and bank alert formats are welcome. Start with [Contributing](CONTRIBUTING.md), and never post a real bank message.
 
-Made by [Malik Abdullah](https://github.com/malikabdulah) and [Arham Shakeel](https://github.com/arhamshakeel1).
-
 ## Licence
 
-No licence has been chosen yet, so all rights stay with the authors. The Anek Latin font is under the [SIL Open Font License](licenses/AnekLatin-OFL.txt). Bank names and logos belong to their owners; the app is not connected to any bank.
+The code is free software under the [GNU General Public License, version 3](LICENSE). You may use, change and share it, and a version you share must come with its code.
+
+The name, the mark and the launch film stay with the authors, see the [notice](NOTICE.md). Libraries, font and music have [their own licences](licenses/README.md). Bank names and logos belong to their owners, and the app is not connected to any bank.
+
+<img src="docs/images/awning.svg" width="100%" alt="">
+
+<div align="center">
+
+Made by [Malik Abdullah](https://github.com/malikabdulah) and [Arham Shakeel](https://github.com/arhamshakeel1)
+
+</div>
