@@ -1,9 +1,15 @@
 # Security
 
+## Reporting a problem
+
+Please do not describe a security problem in a public issue. Open an [issue](https://github.com/Ravyn-Labs/Hisaab-Kitaab/issues/new/choose) that only says you found one, without details, and we will agree on a private way to talk. Never include real bank messages or records. Only the latest version gets fixes.
+
+## How the app protects records
+
 - SQLCipher database; random 256-bit key wrapped by a non-exportable Android Keystore key.
 - Backups: AES-256-GCM, PBKDF2-HMAC-SHA256 with 600,000 iterations, authenticated header. Restore validates everything before replacing data in one transaction.
 - App lock uses the device's biometrics or screen lock and hides the app from screenshots. It protects the screen, not the key.
-- Exported components: the main activity (launcher, plain-text share) and, in debug builds only, the notification listener, which only the system can bind.
+- Exported components: the main activity (launcher, plain-text share) the notification listener, which only the system can bind, and the page that sets up a widget.
 - PDF statements are untrusted input. An isolated process with no permissions reads them, with limits on size (20 MB), pages (120), words and time (60 seconds). It ends with the job.
 - Capture prompts never contain amounts, merchants or accounts. They show the logo of the bank, except on a locked screen.
 

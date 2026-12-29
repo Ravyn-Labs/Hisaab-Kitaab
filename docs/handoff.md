@@ -4,7 +4,7 @@ Everything a new developer or AI assistant needs to carry on with this app. Writ
 
 **To start in ChatGPT:** attach this file, or connect the GitHub repository and choose the branch `arhamshakeel`. Then paste:
 
-> Read HANDOFF.md first, then README.md, DECISIONS.md and docs/. We are working on the branch `arhamshakeel`. Follow the rules in HANDOFF.md. Before changing anything, tell me in plain words what you understood and what you suggest doing next.
+> Read docs/handoff.md first, then README.md, docs/decisions.md and the rest of docs/. We are working on the branch `arhamshakeel`. Follow the rules in docs/handoff.md. Before changing anything, tell me in plain words what you understood and what you suggest doing next.
 
 ## What this is
 
@@ -73,7 +73,7 @@ Which alerts can be one payment is decided in `data/repository/CaptureRepository
 | `feature/` | Screens. `AppShell.kt` connects them, `HomeUi.kt` is Home, `AddBar.kt` is the bar and number pad |
 | `platform/` | Notifications, widgets, reminders, PDF reading |
 
-Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledger-invariants.md`. Reasons for choices are in `DECISIONS.md`.
+Money rules are in `domain/ledger/PostingFactory.kt` and explained in `docs/ledger-invariants.md`. Reasons for choices are in `docs/decisions.md`.
 
 ## What was built most recently
 
@@ -135,7 +135,7 @@ Needs a JDK (17 was used for this work) and the Android SDK with platform 36 and
 ./gradlew connectedDebugAndroidTest  # device tests, about 5 minutes
 ```
 
-Device tests erase the app's data, so run them only on an emulator. The debug build can read notifications from chosen apps; the release build cannot, on purpose.
+Device tests erase the app's data, so run them only on an emulator. Since 0.7.1 the release build can read notifications from chosen apps too, once the user allows it.
 
 Install on a phone with USB debugging on, keeping its records:
 
