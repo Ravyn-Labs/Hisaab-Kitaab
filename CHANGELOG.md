@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.6
+
+- A red dot on Settings reminds you when an update is available, even after you choose Later or cancel installation.
+- Tap Install update at the top of Settings to resume. The reminder clears after you update.
+- Use Settings → Help → Check for updates to check immediately, even during the 24-hour reminder pause.
+
 ## 0.7.5
 
 - Amounts now show commas as you type, including opening balances, payments, budgets and bill splits. Long pasted amounts are checked without silently dropping digits.

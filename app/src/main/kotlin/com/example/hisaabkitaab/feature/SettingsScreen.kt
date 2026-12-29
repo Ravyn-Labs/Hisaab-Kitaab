@@ -102,6 +102,7 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
             val file = csv
             if (file != null) { ImportForm(vm, file, accounts, categories, busy); return@Column }
             statement?.let { StatementForm(vm, it, accounts, busy); return@Column }
+            PendingUpdateRow()
             imported?.let { r ->
                 Card(Modifier.fillMaxWidth().padding(16.dp)) { Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.import_done, r.added, r.present, r.invalid))
@@ -145,6 +146,7 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
                 Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
             SettingRow(R.string.restore, null, !busy, icon = Icons.Outlined.SettingsBackupRestore) { protect { passphraseFor = false } }
             group(R.string.help)
+            CheckUpdatesRow()
             var about by rememberSaveable { mutableStateOf(false) }
             SettingRow(R.string.about_app, null, icon = Icons.Outlined.Info) { about = true }
             if (about) AlertDialog({ about = false }, { TextButton({ about = false }) { Text(stringResource(R.string.close)) } }, title = { Text(stringResource(R.string.app_name)) },

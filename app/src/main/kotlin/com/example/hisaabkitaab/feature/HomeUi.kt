@@ -289,7 +289,7 @@ private fun Months(p: Period, months: List<Period>, onPick: (Period) -> Unit) {
 private fun TopIcons(hidden: Boolean, pending: Int, act: HomeActions, modifier: Modifier) = Row(modifier.padding(end = 6.dp)) {
     IconButton(act.hide) { Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts)) }
     IconButton(act.inbox) { BadgedBox({ if (pending > 0) CompactText { Badge(containerColor = LocalAccents.current.spending, contentColor = LocalAccents.current.onSpending) { Text("$pending") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
-    IconButton(act.settings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+    SettingsButton(act.settings)
 }
 
 /** The one figure that leads. "Rs." is smaller, and the whole line shrinks before it would wrap. */

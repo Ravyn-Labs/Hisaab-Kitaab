@@ -231,7 +231,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                 modifier = if (bar != BarMode.MENU) Modifier else Modifier.clearAndSetSemantics { },
                 topBar = { if (!home) ShopBar({ Text(stringResource(if (reviewing) R.string.review_inbox else tab.label), Modifier.semantics { heading() }) }, actions = {
                     IconButton({ reviewing = true }) { BadgedBox({ if (!drafts.isNullOrEmpty()) CompactText { Badge(containerColor = LocalAccents.current.onSign, contentColor = LocalAccents.current.sign) { Text("${drafts?.size}") } } }) { Icon(Icons.Outlined.Inbox, stringResource(R.string.review_inbox)) } }
-                    IconButton({ settings = true }) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+                    SettingsButton { settings = true }
                 }) },
                 snackbarHost = { SnackbarHost(snack) { Snackbar(it, shape = RoundedCornerShape(16.dp)) } },
                 bottomBar = { BarSpace() },

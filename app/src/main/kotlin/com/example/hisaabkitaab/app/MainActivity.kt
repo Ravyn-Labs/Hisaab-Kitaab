@@ -101,7 +101,9 @@ class MainActivity : FragmentActivity() {
                     if (covered) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { dark },
                 )
             }
-            CompositionLocalProvider(LocalHideAmounts provides hide) { HisaabTheme(dark) {
+            val update by updates.notice.collectAsStateWithLifecycle()
+            val pending = remember(update) { update?.let { PendingUpdate(it.release.version, updates::install) } }
+            CompositionLocalProvider(LocalHideAmounts provides hide, LocalPendingUpdate provides pending) { HisaabTheme(dark) {
                 val locked by app.lock.locked.collectAsState()
                 val secure by app.lock.enabled.collectAsState()
                 // Hides balances from screenshots and the recents preview while app lock is on.
@@ -109,9 +111,8 @@ class MainActivity : FragmentActivity() {
                 var attempt by remember { mutableIntStateOf(0) }
                 var result by remember { mutableStateOf<OpenResult?>(null) }
                 var opening by remember { mutableStateOf(plays) }
-                val update by updates.notice.collectAsStateWithLifecycle()
                 val requiresUpdate = !opening && update?.required == true
-                val showUpdate = !opening && update != null && (!locked || requiresUpdate)
+                val showUpdate = !opening && update?.hidden == false && (!locked || requiresUpdate)
                 var loaded by remember { mutableStateOf(false) }
                 var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
                 LaunchedEffect(attempt) { result = null; result = app.open(); if (locked || result !is OpenResult.Ready) loaded = true }

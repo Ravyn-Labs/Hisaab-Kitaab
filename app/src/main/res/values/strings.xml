@@ -983,9 +983,15 @@
     <plurals name="rows_left_out"><item quantity="one">%1$d row will be left out</item><item quantity="other">%1$d rows will be left out</item></plurals>
     <string name="not_reconciled">Imported rows are kept, but this account will not be marked as checked.</string>
     <string name="start_with">Start this account with %1$s, as the statement does</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_current">Hisaab Kitaab is up to date.</string>
+    <string name="update_check_failed">Couldn’t check for updates. Check your connection and try again.</string>
+    <string name="update_incompatible">The latest update needs a newer Android version.</string>
+    <string name="update_debug">Updates are disabled in debug builds.</string>
     <string name="update_available">Update %1$s available</string>
     <string name="update_required">Update %1$s required</string>
-    <string name="update_optional_help">Install the latest Hisaab Kitaab release from Ravyn Labs, or come back to it later.</string>
+    <string name="update_optional_help">Install the latest Hisaab Kitaab release from Ravyn Labs, or install it later from Settings.</string>
     <string name="update_required_help">Install the latest Hisaab Kitaab release to continue. Android will ask you to confirm the installation.</string>
     <string name="update_downloading">Downloading and verifying the update…</string>
     <string name="update_download_failed">The download could not be completed or verified. Try again.</string>

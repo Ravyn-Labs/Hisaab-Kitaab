@@ -1,6 +1,13 @@
 package com.example.hisaabkitaab
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.example.hisaabkitaab.feature.*
+import com.example.hisaabkitaab.platform.update.CheckStatus
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -8,7 +15,6 @@ import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.hisaabkitaab.core.ui.HisaabTheme
-import com.example.hisaabkitaab.feature.UpdatePrompt
 import com.example.hisaabkitaab.platform.update.ReleaseUpdate
 import com.example.hisaabkitaab.platform.update.UpdateNotice
 import org.junit.Assert.assertEquals
@@ -55,5 +61,37 @@ class UpdatePromptTest {
             apk.delete()
             outside.delete()
         }
+    }
+
+    @Test fun badgeAndSettingsOfferPersistUntilInstalled() {
+        var installs = 0
+        val pending = mutableStateOf<PendingUpdate?>(PendingUpdate(release.version) { installs++ })
+        ui.setContent {
+            HisaabTheme(false) {
+                CompositionLocalProvider(LocalPendingUpdate provides pending.value) {
+                    Column { SettingsButton {}; PendingUpdateRow() }
+                }
+            }
+        }
+        val badge = hasStateDescription("Update 0.7.5 available")
+        ui.onNode(badge).assertIsDisplayed()
+        ui.onNodeWithText("Install update").performClick()
+        ui.onNode(badge).assertIsDisplayed()
+        ui.runOnIdle { assertEquals(1, installs); pending.value = null }
+        ui.onNode(badge).assertDoesNotExist()
+        ui.onNodeWithText("Install update").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Settings").assertIsDisplayed()
+    }
+
+    @Test fun manualCheckShowsProgressFailureAndSuccessfulRetry() {
+        val status = mutableStateOf(CheckStatus.IDLE)
+        ui.setContent { HisaabTheme(false) { CheckUpdatesRow(status.value) { status.value = CheckStatus.CHECKING } } }
+        ui.onNodeWithText("Check for updates").performClick()
+        ui.onNodeWithText("Checking for updates…").assertIsDisplayed()
+        ui.runOnIdle { status.value = CheckStatus.FAILED }
+        ui.onNodeWithText("Couldn’t check", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Check for updates").performClick()
+        ui.runOnIdle { status.value = CheckStatus.CURRENT }
+        ui.onNodeWithText("Hisaab Kitaab is up to date.").assertIsDisplayed()
     }
 }
