@@ -5,7 +5,7 @@ Thank you for helping. Bug reports, bank alert formats and small fixes are all w
 ## Before you start
 
 - For anything larger than a fix, open an issue first, so the idea can be agreed on before you spend time on it.
-- Read [the promises the app makes](HANDOFF.md#promises-the-app-makes). A change that breaks one of them is not accepted, however useful it is.
+- Read [the promises the app makes](docs/handoff.md#promises-the-app-makes). A change that breaks one of them is not accepted, however useful it is.
 
 ## Never share real financial data
 
@@ -30,4 +30,8 @@ Use invented names, amounts and account numbers in issues, tests and pictures. T
 - Plain, short words in the app. No jargon, no blame.
 - Amounts are whole paisa in a `Long`, never a decimal type.
 - A new table or column needs a new database version and a migration test.
-- A choice that is not obvious gets a line in [DECISIONS.md](DECISIONS.md).
+- A choice that is not obvious gets a line in [docs/decisions.md](docs/decisions.md).
+
+## Licence of your work
+
+The code is under the [GNU GPL, version 3](LICENSE). By opening a pull request you agree that your part is shared under the same licence. Add only libraries, fonts and pictures whose licence allows this, and list them in [licenses](licenses/README.md).
