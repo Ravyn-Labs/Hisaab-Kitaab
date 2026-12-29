@@ -1,6 +1,5 @@
 package com.example.hisaabkitaab.feature
 
-import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -9,8 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -42,10 +39,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hisaabkitaab.R
+import com.example.hisaabkitaab.app.NotificationPrompt
 import com.example.hisaabkitaab.core.ui.LocalAccents
 import com.example.hisaabkitaab.domain.capture.BankSender
 import com.example.hisaabkitaab.domain.capture.BankSenders
@@ -73,8 +70,12 @@ fun SourceIcon(bank: BankSender?, app: String?, size: androidx.compose.ui.unit.D
 
 /** Opens a system screen. False where the phone has none. */
 private fun Context.go(vararg intents: Intent): Boolean = intents.any { try { startActivity(it); true } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false } }
-private fun Context.openAccess() = go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
-private fun Context.openAppSettings() = go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)), Intent(Settings.ACTION_SETTINGS))
+private fun Context.openAccess() {
+    if (Build.VERSION.SDK_INT >= 30 && go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, CaptureSettings.component(this).flattenToString()))) return
+    go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+}
+internal fun Context.openAppSettings() = go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)), Intent(Settings.ACTION_SETTINGS))
 
 /** Everything the two places that show capture need: what is installed, what is ticked, and how it is going. */
 @Stable
@@ -146,12 +147,15 @@ private fun statusText(s: CaptureStatus) = stringResource(when (s) { CaptureStat
 
 /** What to do next when it is on but not working yet. Nothing here is needed to use the rest of the app. */
 @Composable
-private fun StatusHelp(settings: CaptureSettings, v: CaptureView) { val context = LocalContext.current
-    if (v.status == CaptureStatus.NEEDS_ACCESS) SettingRow(R.string.capture_access, R.string.capture_access_help, icon = Icons.Outlined.Key) { context.openAccess() }
+private fun StatusHelp(settings: CaptureSettings, v: CaptureView, autoCare: Boolean) { val context = LocalContext.current
+    if (v.status == CaptureStatus.NEEDS_ACCESS) {
+        SettingRow(R.string.capture_access, R.string.capture_access_help, icon = Icons.Outlined.Key) { context.openAccess() }
+        Column(Modifier.padding(horizontal = 20.dp)) { RestrictedSettingsHelp() }
+    }
     if (v.status != CaptureStatus.OFF && v.status != CaptureStatus.NEEDS_ACCESS) { var open by rememberSaveable { mutableStateOf(false) }
         val steps = careSteps(settings); val left = steps.count { !it.done }
         // Shown by itself once, right after access was given: that is when it is easiest to finish.
-        LaunchedEffect(steps.isNotEmpty()) { if (left > 0 && !settings.careLater.value && settings.cared.value.isEmpty()) open = true }
+        LaunchedEffect(steps.isNotEmpty(), autoCare) { if (autoCare && left > 0 && !settings.careLater.value && settings.cared.value.isEmpty()) open = true }
         if (steps.isNotEmpty()) ListItem({ Text(stringResource(R.string.care_title)) }, Modifier.clickableRow { open = true }, supportingContent = { Text(if (steps.all { it.answer == Answer.ON }) stringResource(R.string.care_all) else if (left == 0) stringResource(R.string.care_silent) else androidx.compose.ui.res.pluralStringResource(R.plurals.care_left, left, left)) },
             leadingContent = { Icon(if (left == 0) Icons.Outlined.CheckCircle else Icons.Outlined.BatteryAlert, null, tint = if (left == 0) LocalAccents.current.income else MaterialTheme.colorScheme.error) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
         if (open) CareDialog(settings) { open = false } }
@@ -188,31 +192,46 @@ fun CareDialog(settings: CaptureSettings, close: () -> Unit) { val context = Loc
         } })
 }
 
-/** Being reminded is separate from reading alerts, and is asked for by itself. Without it alerts simply wait in Review. */
 @Composable
-private fun Reminders() { val context = LocalContext.current
-    fun allowed() = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
-    var on by remember { mutableStateOf(allowed()) }; LifecycleResumeEffect(Unit) { on = allowed(); onPauseOrDispose { } }
-    fun settings() = context.go(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName), Intent(Settings.ACTION_SETTINGS))
-    val ask = rememberLauncherForActivityResult(RequestPermission()) { ok -> on = allowed(); if (!ok) settings() }
-    SettingRow(R.string.capture_prompts, if (on) R.string.reminders_on else R.string.reminders_off, icon = Icons.Outlined.MarkChatUnread) {
-        if (!on && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else settings() }
+private fun RestrictedSettingsHelp() {
+    if (Build.VERSION.SDK_INT < 33) return
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.capture_restricted_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.capture_restricted_help), style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton({ context.openAppSettings() }) { Text(stringResource(R.string.capture_app_info)) }
+    }
+}
+
+@Composable
+private fun CapturePermissions(settings: CaptureSettings, v: CaptureView, reminders: ReminderPermission, offerPrompts: Boolean = true) {
+    val ready = v.status != CaptureStatus.NEEDS_ACCESS && v.status != CaptureStatus.OFF
+    val offerReminders = offerPrompts && ready && reminders.offer
+    if (offerReminders) NotificationChoice(NotificationPrompt.REMINDERS, reminders.open, reminders.defer)
+    StatusHelp(settings, v, autoCare = offerPrompts && !offerReminders && !reminders.opening)
+}
+
+@Composable
+private fun Reminders(reminders: ReminderPermission) {
+    SettingRow(R.string.capture_prompts, if (reminders.allowed) R.string.reminders_on else R.string.reminders_off,
+        enabled = !reminders.opening, icon = Icons.Outlined.MarkChatUnread, onClick = reminders.open)
 }
 
 /** The part of Settings about capture. */
 @Composable
-fun CaptureSection(settings: CaptureSettings, accounts: List<String>, startConsent: Boolean = false) { val context = LocalContext.current
+internal fun CaptureSection(settings: CaptureSettings, accounts: List<String>, reminders: ReminderPermission, startConsent: Boolean = false) { val context = LocalContext.current
     val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
     var agreeing by rememberSaveable { mutableStateOf(startConsent && !on) }
     ListItem({ Text(stringResource(R.string.capture)) }, Modifier.clickableRow { if (on) settings.setEnabled(false)
         // Agreed to before and nothing changed since: one tap is enough.
         else if (settings.settled && settings.hasAccess() && v.sources.any) settings.setEnabled(true) else agreeing = !agreeing }, supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
         leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, trailingContent = { Switch(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
-    if (on) { StatusHelp(settings, v); SourcePicker(settings, v); Reminders() }
+    if (on) { CapturePermissions(settings, v, reminders); SourcePicker(settings, v) }
     else if (agreeing) Column(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(12.dp)) {
         SourcePicker(settings, v); Agreement()
         AgreeButtons(v, { agreeing = false }) { agreeing = false; settings.agree(v.sources); if (!settings.hasAccess()) context.openAccess() }
     }
+    Reminders(reminders)
 }
 
 @Composable
@@ -223,7 +242,7 @@ private fun AgreeButtons(v: CaptureView, no: () -> Unit, yes: () -> Unit) = Colu
 
 /** The last step of first launch: what it does, whose alerts, and the one switch in Android. One question on each page, and all of it can be left for later. */
 @Composable
-fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, back: () -> Unit, done: () -> Unit) { val context = LocalContext.current
+internal fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, reminders: ReminderPermission, offerPrompts: Boolean, back: () -> Unit, done: () -> Unit) { val context = LocalContext.current
     val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF; val missing = v.status == CaptureStatus.NEEDS_ACCESS
     var page by rememberSaveable { mutableIntStateOf(if (missing) 2 else 0) }
     BackHandler(page > 0 && (!on || missing)) { page-- }
@@ -232,7 +251,7 @@ fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, 
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp), Arrangement.spacedBy(6.dp)) {
                 if (v.status == CaptureStatus.ON) Icon(Icons.Outlined.CheckCircle, null, Modifier.lands().size(44.dp), LocalAccents.current.income)
                 PageText(stringResource(if (v.status == CaptureStatus.ON) R.string.all_set else R.string.auto_capture), statusText(v.status)) }
-            StatusHelp(settings, v); Reminders()
+            CapturePermissions(settings, v, reminders, offerPrompts); Reminders(reminders)
         }
         return PageButtons(R.string.finish_setup, true, done, null) { }
     }
@@ -245,7 +264,12 @@ fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, 
             0 -> { PageText(stringResource(R.string.intro_title), stringResource(R.string.intro_body)); Example()
                 Point(Icons.Outlined.Check, R.string.intro_approve, R.string.intro_approve_help); Point(Icons.Outlined.Lock, R.string.intro_private, R.string.intro_private_help); Point(Icons.Outlined.PowerSettingsNew, R.string.intro_off, R.string.intro_off_help) }
             1 -> { PageText(stringResource(R.string.banks_title), stringResource(R.string.banks_body)); BankSwitches(settings, v) }
-            else -> { PageText(stringResource(R.string.switch_title), stringResource(R.string.switch_body)); ExampleSwitch(); Text(stringResource(R.string.switch_explain), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else -> {
+                PageText(stringResource(R.string.switch_title), stringResource(R.string.switch_body))
+                ExampleSwitch()
+                Text(stringResource(R.string.switch_explain), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                RestrictedSettingsHelp()
+            }
         }
         Spacer(Modifier.height(4.dp))
     } }

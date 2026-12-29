@@ -196,7 +196,10 @@
     <string name="capture_no_access">Needs notification access</string>
     <string name="capture_no_apps">No sources selected</string>
     <string name="capture_access">Allow notification access</string>
-    <string name="capture_access_help">Android settings</string>
+    <string name="capture_access_help">Open Hisaab Kitaab’s notification access in Android settings</string>
+    <string name="capture_restricted_title">Is notification access blocked?</string>
+    <string name="capture_restricted_help">If Android says this setting is restricted, open App info. Tap the three-dot menu and choose Allow restricted settings if it’s shown. Then return here and open notification access again.</string>
+    <string name="capture_app_info">Open app info</string>
     <string name="capture_apps">Bank apps</string>
     <string name="capture_senders">Bank SMS senders</string>
     <string name="sender_yours">Your banks</string>
@@ -947,7 +950,7 @@
     <string name="add_by_app">Choose a bank app</string>
     <string name="add_by_sms">Add an SMS sender</string>
     <string name="switch_title">One switch in Android</string>
-    <string name="switch_body">The next page is Android\'s. Find Hisaab Kitaab and turn it on.</string>
+    <string name="switch_body">Turn on notification access for Hisaab Kitaab in Android settings.</string>
     <string name="switch_place">Notification access</string>
     <string name="switch_explain">Android will say this gives access to all notifications. The app uses only the banks you chose, also while it is closed. It throws the message text away and saves nothing until you confirm.</string>
     <string name="switch_open">Open Android settings</string>

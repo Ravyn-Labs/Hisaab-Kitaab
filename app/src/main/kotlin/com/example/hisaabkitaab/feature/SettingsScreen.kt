@@ -63,7 +63,7 @@ enum class SettingsDestination { CAPTURE, WIDGET }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, prefs: UiPrefs, accounts: List<AccountBalance>, categories: List<CategoryEntity>, onCategories: () -> Unit, onRegular: () -> Unit, onRules: () -> Unit, onDeleteAll: () -> Unit, destination: SettingsDestination? = null, back: () -> Unit) {
+internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, prefs: UiPrefs, reminders: ReminderPermission, accounts: List<AccountBalance>, categories: List<CategoryEntity>, onCategories: () -> Unit, onRegular: () -> Unit, onRules: () -> Unit, onDeleteAll: () -> Unit, destination: SettingsDestination? = null, back: () -> Unit) {
     val activity = LocalActivity.current as FragmentActivity
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -122,7 +122,7 @@ fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSettings, p
             if (com.example.hisaabkitaab.BuildConfig.CAPTURE) {
                 Column(Modifier.focusDestination(SettingsDestination.CAPTURE)) {
                     group(R.string.capture_section)
-                    CaptureSection(capture, accounts.filter { !it.archived }.map { it.name }, startConsent = destination == SettingsDestination.CAPTURE)
+                    CaptureSection(capture, accounts.filter { !it.archived }.map { it.name }, reminders, startConsent = destination == SettingsDestination.CAPTURE)
                 }
             }
             group(R.string.privacy)

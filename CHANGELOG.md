@@ -5,6 +5,8 @@
 - A new opening in place of the still screen: a line runs along the mark while the app starts, closes and fills into the H, and the front goes up like a shop shutter until only the awning of Home is left. "Offline and encrypted" is written below. A tap skips it. It plays when the app is started by its icon, not on coming back to it or from a reminder, widget or shortcut, and not when animations are turned off on the phone. It makes no sound.
 - Review shows only what waits for you again, without the capture status on top and the split buttons on every card. A payment is split under "Not a normal payment?" or from its own page after it is saved. Capture status stays in Settings.
 - The questions about reminders and bank alerts wait until the opening is over.
+- If Android blocks bank alert access for an APK install, setup explains where to find Allow restricted settings and opens Hisaab Kitaab’s App info. The notification access button opens the app’s listener page where supported.
+- Setup offers Hisaab Kitaab’s own reminder notifications separately after bank alert access is granted. On Xiaomi, Redmi and POCO, the background autostart and battery guide follows the reminder choice.
 
 ## 0.7.2
 

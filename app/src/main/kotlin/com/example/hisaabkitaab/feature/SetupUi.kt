@@ -71,7 +71,7 @@ private fun wrong(a: SetupAccount) = a.balance.isNotBlank() && (minor(a) == null
 
 /** First launch in three short steps. Only the accounts matter for recording something, and even those can wait. */
 @Composable
-fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, capture: CaptureSettings, done: () -> Unit) {
+internal fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, capture: CaptureSettings, reminders: ReminderPermission, offerPrompts: Boolean, done: () -> Unit) {
     val step by prefs.setupStep.collectAsStateWithLifecycle()
     val statement by data.statement.collectAsStateWithLifecycle(); val overview by vm.overview.collectAsStateWithLifecycle()
     val restore by data.pendingRestore.collectAsStateWithLifecycle(); val busy by data.busy.collectAsStateWithLifecycle(); val message by data.message.collectAsStateWithLifecycle()
@@ -95,7 +95,7 @@ fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, captur
             else when (step) {
                 0 -> Welcome({ prefs.setSetupStep(1) }) { passphrase = true }
                 1 -> Accounts(vm, { csv.launch(StatementTypes) }) { prefs.setSetupStep(2) }
-                else -> CaptureStep(capture, overview?.accounts?.filter { !it.archived }?.map { it.name }, { prefs.setSetupStep(1) }, done)
+                else -> CaptureStep(capture, reminders, overview?.accounts?.filter { !it.archived }?.map { it.name }, offerPrompts, { prefs.setSetupStep(1) }, done)
             }
         }
     }
@@ -218,10 +218,10 @@ private fun PlaceTile(name: String, kind: AccountKind?, on: Boolean, modifier: M
 }
 
 @Composable
-private fun ColumnScope.CaptureStep(capture: CaptureSettings, accounts: List<String>?, back: () -> Unit, done: () -> Unit) {
+private fun ColumnScope.CaptureStep(capture: CaptureSettings, reminders: ReminderPermission, accounts: List<String>?, offerPrompts: Boolean, back: () -> Unit, done: () -> Unit) {
     // Without the accounts it would look as if none of the banks had an app.
     if (accounts == null) return Box(Modifier.weight(1f)) { Loading() }
-    if (BuildConfig.CAPTURE) return CaptureSetup(capture, accounts, back, done)
+    if (BuildConfig.CAPTURE) return CaptureSetup(capture, accounts, reminders, offerPrompts, back, done)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.no_capture_title), Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         listOf(Icons.Outlined.ContentPaste to R.string.no_capture_paste, Icons.Outlined.Share to R.string.no_capture_share, Icons.Outlined.Add to R.string.no_capture_hand).forEach { (icon, text) ->

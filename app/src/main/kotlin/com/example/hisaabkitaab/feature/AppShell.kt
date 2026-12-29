@@ -69,8 +69,9 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val setUp = remember { booleanArrayOf(false) }
+    val reminders = rememberReminderPermission(prefs)
     // A reminder tapped during first launch is only a way in. It waits in Review, and setting up ends on Home.
-    if (!onboarded) { setUp[0] = true; return SetupScreen(vm, data, prefs, capture) { external.value?.let { if (it.add == null && !it.due && it.sharedText == null && !it.widgetSettings) external.value = null }; onOnboarded() } }
+    if (!onboarded) { setUp[0] = true; return SetupScreen(vm, data, prefs, capture, reminders, asks) { external.value?.let { if (it.add == null && !it.due && it.sharedText == null && !it.widgetSettings) external.value = null }; onOnboarded() } }
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -144,13 +145,13 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     val rules by vm.rules.collectAsStateWithLifecycle()
     var ruling by rememberSaveable { mutableStateOf(false) }
     NotificationSetupPrompt(
-        prefs, capture, available = asks && !settings && !managing && !reviewing && !adding && !addingAccount && request == null && bar == BarMode.NAV,
+        prefs, capture, reminders, available = asks && !caring && !settings && !managing && !reviewing && !adding && !addingAccount && request == null && bar == BarMode.NAV,
     ) {
         settingsDestination = SettingsDestination.CAPTURE
         settings = true
     }
     if (managing) return CategoriesScreen(vm) { managing = false }
-    if (settings) return SettingsScreen(data, lock, capture, prefs, accounts, categories, { managing = true }, { settings = false; regular = true }, { settings = false; ruling = true }, onDeleteAll, settingsDestination) { settings = false; settingsDestination = null }
+    if (settings) return SettingsScreen(data, lock, capture, prefs, reminders, accounts, categories, { managing = true }, { settings = false; regular = true }, { settings = false; ruling = true }, onDeleteAll, settingsDestination) { settings = false; settingsDestination = null }
     val fileMessage by data.message.collectAsStateWithLifecycle()
     LaunchedEffect(fileMessage) {
         fileMessage?.let { message ->

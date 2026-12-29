@@ -24,6 +24,12 @@ Not transactions, and never turned into one: sign-in and payment codes, payment 
 
 A notification usually shows only the first part of an email, so emails are read when you share them. The app never asks to read SMS or a mailbox.
 
+## When Android blocks notification access
+
+Some phones restrict notification access for apps installed from an APK. If Android says the setting is restricted, open Hisaab Kitaab’s **App info**, use the three-dot menu to select **Allow restricted settings** if it appears, and return to **Notification access** to turn it on. Only do this for an app you trust. The menu can vary by phone. [Android Help](https://support.google.com/android/answer/12623953)
+
+Hisaab Kitaab’s own reminder notifications use a separate permission. After enabling bank alert access, you can allow reminders for items in Review and upcoming bills or choose to be reminded later. On Xiaomi, Redmi and POCO, setup also offers the existing background autostart and battery settings.
+
 ## Adding a format
 
 1. Invent an example with the same punctuation, order and line breaks. Use made-up names, numbers and shops. Never paste a real message into the project.
