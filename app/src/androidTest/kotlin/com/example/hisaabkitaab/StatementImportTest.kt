@@ -60,6 +60,27 @@ class StatementImportTest {
         assertEquals(2, import(plan(open(csv), a), a).added); assertEquals(14_180_000L, balances().single().balanceMinor); assertEquals("Coffee", db.ledger().activity("coffee", 5).first().single().title)
         val next = plan(open("$csv 2026-03-12,EXAMPLE FUEL,\"1,000\",,\"140,800.00\"\n"), a); assertEquals(1, import(next, a).added); assertEquals(14_080_000L, balances().single().balanceMinor)
     }
+    @Test fun invalidMappingCannotApplyStaleBalanceOnlyChoice() = runBlocking {
+        val bad = plan(open(csv.replace("142,500.00", "unknown")), "")
+        assertFalse(bad.verified)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            vm.importStatement(bad, emptyList(), "", "New", bad.closing)
+        }
+        idle()
+        assertEquals(R.string.import_failed, vm.message.value?.text)
+        assertTrue(balances().isEmpty())
+    }
+
+    @Test fun replacedAndCancelledPassphrasesAreErased() {
+        val old = "synthetic backup password".toCharArray()
+        val next = old.copyOf()
+        vm.passphrase = old
+        vm.passphrase = next
+        assertArrayEquals(CharArray(old.size), old)
+        vm.passphrase = null
+        assertArrayEquals(CharArray(next.size), next)
+    }
+
     @Test fun onlyTheBalance() = runBlocking {
         val a = (services.ledger.createAccount("Bank", AccountKind.BANK, 1_000, LocalDate.of(2026, 3, 1)) as CommandResult.Success).entryId
         import(plan(open(csv), a), a, only = true); assertEquals(14_180_000L, balances().single().balanceMinor); assertEquals(PeriodTotals(0, 0, 0, 0), totals())

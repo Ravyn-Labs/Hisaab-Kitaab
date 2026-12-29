@@ -37,7 +37,18 @@ object RecurrenceDetector {
             }
             // Within about 10% of each other, compared without floating point.
             if (s.maxOf { it.amountMinor } * 10 > s.minOf { it.amountMinor } * 11) return@mapNotNull null
-            val next = if (cadence == Cadence.MONTHLY) s.last().day.plusMonths(1) else s.last().day.plusWeeks(1)
+            val next = when (cadence) {
+                Cadence.WEEKLY -> s.last().day.plusWeeks(1)
+                Cadence.MONTHLY -> {
+                    // Restore the scheduled day after a short month when the whole series agrees.
+                    val day = s.maxOf { it.day.dayOfMonth }
+                    val following = s.last().day.plusMonths(1)
+                    if (s.all { it.day.dayOfMonth == minOf(day, it.day.lengthOfMonth()) })
+                        following.withDayOfMonth(minOf(day, following.lengthOfMonth()))
+                    else following
+                }
+                else -> return@mapNotNull null
+            }
             if (next < today.minusDays(10)) null else Suggestion(s.last(), cadence, s.size, next) // A lapsed pattern has probably ended.
         }.sortedBy { it.next }
 }

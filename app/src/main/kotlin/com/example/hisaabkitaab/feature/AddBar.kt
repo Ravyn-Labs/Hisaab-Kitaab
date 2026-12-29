@@ -122,7 +122,7 @@ class Pad private constructor(type: AddType, text: String, accountId: String?, c
         val done = text.substring(0, text.indexOfLast { it in PadCalculator.OPERATORS } + 1); val number = text.substring(done.length)
         if (k == ".") { if ('.' !in number) text = done + number.ifEmpty { "0" } + "."; return }
         val next = (number + k).let { if ('.' in it) it else it.trimStart('0').ifEmpty { "0" } }
-        if (next.substringAfter('.', "").length <= 2 && next.substringBefore('.').length <= 10 && done.length + next.length <= 40) text = done + next
+        if (next.substringAfter('.', "").length <= 2 && next.substringBefore('.').length <= 18 && done.length + next.length <= 40) text = done + next
     }
 
     /** What was typed, with the thousands separated as they will be once saved. */

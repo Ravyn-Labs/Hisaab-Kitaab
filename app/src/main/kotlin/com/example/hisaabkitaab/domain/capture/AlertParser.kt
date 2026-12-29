@@ -122,7 +122,7 @@ object AlertParser {
             val value = (Money.parse(t.amount.replace("/-", "")) as? Money.ParseResult.Ok)?.minor
             if (value != null) return ParseResult.Candidate(Observation(value, t.direction, t.hint, reference(text), t.party, t.fee?.let { (Money.parse(it) as? Money.ParseResult.Ok)?.minor },
                 buildSet { add(ReviewReason.UNVERIFIED_FORMAT); if (unclearDate) add(ReviewReason.UNCLEAR_DATE); if (refund) add(ReviewReason.REFUND_OR_REVERSAL) },
-                kind(text, t.direction, refund), t.balance?.let { (Money.parse(it) as? Money.ParseResult.Ok)?.minor }, t.balance?.let { t.balanceType }, date, time, t.id))
+                kind(text, t.direction, refund), t.balance?.let { (Money.parseSigned(it) as? Money.ParseResult.Ok)?.minor }, t.balance?.let { t.balanceType }, date, time, t.id))
         }
 
         val main = LinkedHashSet<Long>()
@@ -136,8 +136,9 @@ object AlertParser {
             previousEnd = m.range.last + 1
             val currency = (m.groupValues[1] + m.groupValues[4]).uppercase()
             val number = (m.groupValues[2] + m.groupValues[3]).trimEnd('.', ',')
-            val cutOff = text.startsWith("…", previousEnd) || text.startsWith("*", previousEnd) || m.value.endsWith("..")
-            val value = (Money.parse(number) as? Money.ParseResult.Ok)?.minor ?: 0L.takeIf { number.all { c -> c == '0' || c == '.' } }
+            val cutOff = text.getOrNull(previousEnd)?.isDigit() == true || text.startsWith("…", previousEnd) || text.startsWith("*", previousEnd) || m.value.endsWith("..")
+            // Context still identifies a fee or balance when the figure itself is unusable.
+            val value = if (cutOff || currency !in LOCAL) null else (Money.parseSigned(number) as? Money.ParseResult.Ok)?.minor
             when {
                 LIMIT.containsMatchIn(context) -> balances += BalanceType.AVAILABLE_CREDIT to value
                 PLAIN_LIMIT.containsMatchIn(context) -> limit = true
@@ -147,7 +148,7 @@ object AlertParser {
                 CURRENT.containsMatchIn(context) -> balances += (if (Regex("""\b(current|new|remaining|updated)\b""", I).containsMatchIn(context)) BalanceType.CURRENT else BalanceType.UNKNOWN) to value
                 FEE.containsMatchIn(context) || FEE_AFTER.containsMatchIn(after) -> if (value != null && value > 0) fee = (fee ?: 0) + value
                 currency !in LOCAL -> foreign = true
-                value == null || value == 0L || cutOff -> unreadable = true
+                value == null || value == 0L -> unreadable = true
                 else -> main += value
             }
         }

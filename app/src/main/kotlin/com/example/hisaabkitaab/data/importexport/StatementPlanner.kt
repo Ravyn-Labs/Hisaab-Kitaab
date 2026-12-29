@@ -78,13 +78,18 @@ object StatementPlanner {
             fun cell(n: Int?) = n?.let { r.getOrNull(it) }.orEmpty().trim()
             val number = i + 2 + file.skipped
             val title = cell(c.title).replace(Regex("\\s+"), " ").take(120)
-            val balance = if (c.balance == null || cell(c.balance).isEmpty()) null else money(cell(c.balance))?.let { if (owed) -it else it }
+            val balanceText = cell(c.balance)
+            val balance = balanceText.takeUnless { it.isEmpty() || it == "-" || it == "–" }
+                ?.let(::money)?.let { if (owed) -it else it }
+            val badBalance = balance == null && balanceText !in listOf("", "-", "–")
             val signed = if (c.debit != null && c.credit != null) { val out = money(cell(c.debit)); val into = money(cell(c.credit)); if (out == null || into == null || out != 0L && into != 0L) null else Math.abs(into) - Math.abs(out) }
                 else money(cell(c.amount))?.let { v -> if (c.type == null) v else { val t = cell(c.type).lowercase()
                     when { Regex("""^(dr|d|debit|withdrawal|purchase|out)\b""").containsMatchIn(t) -> -Math.abs(v); Regex("""^(cr|c|credit|deposit|in)\b""").containsMatchIn(t) -> Math.abs(v); v < 0 -> v; else -> null } } }
             // Opening and closing lines are figures, not payments.
             if ((signed == null || signed == 0L) && balance != null && CARRIED.containsMatchIn(title)) { if (Regex("""(?i)\b(opening|brought|b/?f)\b""").containsMatchIn(title)) { if (printedOpening == null) printedOpening = balance } else { printedClosing = balance; closingRow = number }; return@forEachIndexed }
-            if (r.all { it.isBlank() } || cell(c.date).isEmpty() && (signed == null || signed == 0L)) return@forEachIndexed // A wrapped description or a footer
+            // A continuation has no financial cells. A malformed amount must never vanish as a footer.
+            if (cell(c.date).isEmpty() && signed == 0L && balanceText.isEmpty()) return@forEachIndexed
+            if (badBalance) problems += number to StatementProblem.BALANCE
             val date = style.parse(cell(c.date))
             when {
                 date == null || date > latest -> problems += number to StatementProblem.DATE
@@ -92,22 +97,29 @@ object StatementPlanner {
                 else -> lines += Line(number, date, title, signed, balance)
             }
         }
-        // Banks print either end first. Whichever order makes the balances follow is the right one.
+        // Balances can break a tie between same-day rows, but cannot overrule dates.
         fun breaks(l: List<Line>) = l.zipWithNext().filter { (a, b) -> a.balance != null && b.balance != null && a.balance + b.signed != b.balance }.map { it.second.row }
         val newestFirst = lines.size > 1 && lines.first().date > lines.last().date
         val given = if (newestFirst) lines.asReversed() else lines
-        val ordered = if (breaks(given).isNotEmpty() && breaks(given.asReversed()).isEmpty()) given.asReversed() else given
+        val sameDay = given.all { it.date == given.first().date }
+        val ordered = if (sameDay && breaks(given).isNotEmpty() && breaks(given.asReversed()).isEmpty()) given.asReversed() else given
+        ordered.zipWithNext { a, b -> if (b.date < a.date) problems += b.row to StatementProblem.DATE }
         // Every balance is followed from the start, the first and the last included. After one that is wrong, the next may follow either from
         // what was printed or from what it should have been, so a single misprint is named once.
         val gaps = LinkedHashMap<Int, Pair<Long, Long>>(); var from = listOfNotNull(printedOpening)
         for (l in ordered) { val due = from.map { it + l.signed }; from = if (l.balance == null) due else if (due.isEmpty() || l.balance in due) listOf(l.balance) else { gaps[l.row] = l.balance to due.last(); listOf(l.balance, due.last()) } }
         printedClosing?.let { c -> if (from.isNotEmpty() && c !in from) gaps[closingRow] = c to from.last() }
         gaps.keys.forEach { problems += it to StatementProblem.BALANCE }
-        val shown = ordered.count { it.balance != null } > 1 || ordered.size == 1 && ordered[0].balance != null
+        val anchors = ordered.count { it.balance != null } + listOfNotNull(printedOpening, printedClosing).size
+        val checked = when {
+            problems.any { it.second == StatementProblem.BALANCE } -> false
+            problems.isNotEmpty() || ordered.isEmpty() || anchors < 2 -> null
+            else -> true
+        }
         val seen = HashMap<String, Int>()
         // The bank's wording can change between exports, so a day, an amount and the words with only letters make up a row's identity.
         val rows = ordered.map { l -> val content = listOf("statement", accountKey, l.date, l.signed, l.title.lowercase().filter { it.isLetterOrDigit() }).joinToString("\u001f"); StatementRow(l.row, l.date, l.title, l.signed, l.balance, sha256("$content\u001f${seen.merge(content, 1, Int::plus)}")) }
-        return StatementPlan(rows, problems.sortedBy { it.first }, printedOpening ?: ordered.firstOrNull()?.let { f -> f.balance?.minus(f.signed) }, printedClosing ?: ordered.lastOrNull()?.balance, if (!shown) null else gaps.isEmpty(), gaps)
+        return StatementPlan(rows, problems.sortedBy { it.first }, printedOpening ?: ordered.firstOrNull()?.let { f -> f.balance?.minus(f.signed) }, printedClosing ?: ordered.lastOrNull()?.balance, checked, gaps)
     }
 
     /** Pairs each row with at most one entry already in the account: the same amount within two days, nearest first. */

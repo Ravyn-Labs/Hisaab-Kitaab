@@ -75,12 +75,13 @@ class HisaabApp : Application() {
         withContext(Dispatchers.IO) {
             var db: AppDatabase? = null
             try {
-                db = AppDatabase.open(this@HisaabApp, DatabaseKeyStore(this@HisaabApp).getOrCreate())
+                val key = DatabaseKeyStore(this@HisaabApp).getOrCreate()
+                db = try { AppDatabase.open(this@HisaabApp, key) } finally { key.fill(0) }
                 val opened = LedgerServices(db)
                 opened.ledger.ensureDefaults()
                 services = opened
                 widgetJob = scope.launch {
-                    combine(figuresFlow(opened.db, ui.startDay), ui.widgetAmounts, ui.hideAmounts) { p, _, _ -> p }.debounce(1_000).collect { Widgets.update(this@HisaabApp, it) }
+                    combine(figuresFlow(opened.db, ui.startDay).debounce(1_000), ui.widgetAmounts, ui.hideAmounts, lock.enabled) { p, _, _, _ -> p }.collect { Widgets.update(this@HisaabApp, it) }
                 }
                 DueReminders.sync(this@HisaabApp, db) // Also covers a restored backup.
                 OpenResult.Ready(opened)

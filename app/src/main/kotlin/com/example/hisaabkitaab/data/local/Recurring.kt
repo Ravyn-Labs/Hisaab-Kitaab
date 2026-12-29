@@ -36,7 +36,7 @@ data class HistoryRow(val title: String, val income: Boolean, val categoryId: St
 fun dueItems(items: List<RecurringEntity>, resolved: List<Resolved>, until: LocalDate): List<DueItem> {
     val done = resolved.toHashSet()
     return items.filter { it.status == RecurringStatus.ACTIVE }.flatMap { r ->
-        Recurrence.dueDates(LocalDate.ofEpochDay(r.anchorDay), r.cadence, r.every, LocalDate.ofEpochDay(r.activeFrom), until)
+        Recurrence.dueDates(LocalDate.ofEpochDay(r.anchorDay), r.cadence, r.every, LocalDate.ofEpochDay(r.activeFrom), until, limit = Int.MAX_VALUE)
             .map { it.toEpochDay() }.filter { Resolved(r.id, it) !in done }.map { DueItem(r, it) }
     }.sortedWith(compareBy({ it.dueDay }, { it.item.title }))
 }

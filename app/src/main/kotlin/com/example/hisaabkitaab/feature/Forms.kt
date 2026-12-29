@@ -167,8 +167,8 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
                     .forEach { k -> AssistChip({ onMore(k) }, { Text(stringResource(k.label)) }) }
             }
             val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-            OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(R.string.amount)) },
-                prefix = { Text("Rs. ") }, singleLine = true, isError = invalid != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            OutlinedTextField(amount, { amount = it.amountInput() }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(R.string.amount)) },
+                prefix = { Text("Rs. ") }, singleLine = true, isError = invalid != null, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 supportingText = invalid?.let { { Text(stringResource(amountError(it.reason))) } })
             Picker(stringResource(when (type) { AddType.EXPENSE -> R.string.paid_from; AddType.INCOME -> R.string.received_in; else -> R.string.from_account }),
                 accounts.filter { type != AddType.INCOME || it.kind.isLiquid }, accounts.find { it.id == from }, { it.name }, tried && accounts.none { it.id == from }, leading = accounts.find { it.id == from }?.let { a -> { InstitutionIcon(a.name, a.kind) } } ?: { Icon(Icons.Outlined.AccountBalanceWallet, null) }) { chosenFrom = it.id }
@@ -193,8 +193,8 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             if (active && draft?.accountHint != null && from != null && from != ruleAccount) Row(Modifier.fillMaxWidth().clickableRow { rememberAccount = !rememberAccount }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(rememberAccount, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.remember_account, accounts.find { it.id == from }?.name.orEmpty(), draft.accountHint)) }
             if (type == AddType.TRANSFER) {
-                OutlinedTextField(fee, { fee = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.fee_optional)) }, prefix = { Text("Rs. ") }, singleLine = true,
-                    isError = feeMinor == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(optionalProblem(fee) ?: stringResource(R.string.err_amount_invalid)) }) else null)
+                OutlinedTextField(fee, { fee = it.amountInput() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.fee_optional)) }, prefix = { Text("Rs. ") }, singleLine = true,
+                    isError = feeMinor == null, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = if (feeMinor == null) ({ Text(optionalProblem(fee) ?: stringResource(R.string.err_amount_invalid)) }) else null)
                 if (feeMinor != null && feeMinor > 0) Picker(stringResource(R.string.fee_category), categories.filter { it.direction == CategoryDirection.EXPENSE }, categories.find { it.id == feeCategory }, { it.name }, false) { feeCategory = it.id }
             }
             if (epochDay > LocalDate.now().toEpochDay()) Text(stringResource(R.string.future_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -285,9 +285,9 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.account_name)) }, singleLine = true,
             isError = tried && name.isBlank() || taken && !saving, supportingText = if (taken && !saving) ({ Text(stringResource(R.string.name_taken)) }) else if (tried && name.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
         val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-        OutlinedTextField(opening, { opening = it.take(24) }, Modifier.fillMaxWidth(), prefix = { Text("Rs. ") }, singleLine = true, isError = bad != null,
+        OutlinedTextField(opening, { opening = it.amountInput() }, Modifier.fillMaxWidth(), prefix = { Text("Rs. ") }, singleLine = true, isError = bad != null,
             label = { Text(stringResource(if (kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = { Text(stringResource(bad?.let { amountError(it.reason) } ?: if (kind == AccountKind.BANK) R.string.opening_help_bank else R.string.opening_help)) })
+            visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = { Text(stringResource(bad?.let { amountError(it.reason) } ?: if (kind == AccountKind.BANK) R.string.opening_help_bank else R.string.opening_help)) })
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         Button({
             tried = true; error = null

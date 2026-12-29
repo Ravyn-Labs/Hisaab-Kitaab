@@ -126,13 +126,20 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                 if (existing != null) {
                     Text(existing.title.ifBlank { stringResource(R.string.split_bill) }, style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.split_paid_total, formatPkr(existing.total), dayLabel(day)))
-                } else OutlinedTextField(amount, { amount = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (kind == MoreKind.SPLIT) R.string.total_bill else R.string.amount)) }, prefix = { Text("Rs. ") },
-                    singleLine = true, isError = bad != null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = bad?.let { { Text(stringResource(amountError(it.reason))) } })
+                } else OutlinedTextField(amount, { amount = it.amountInput() }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (kind == MoreKind.SPLIT) R.string.total_bill else R.string.amount)) }, prefix = { Text("Rs. ") },
+                    singleLine = true, isError = bad != null, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), supportingText = bad?.let { { Text(stringResource(amountError(it.reason))) } })
                 if (existing == null && kind != MoreKind.PAID_FOR_ME) Picker(stringResource(if (kind.moneyIn) R.string.received_in else R.string.paid_from), usable, usable.find { it.id == account }, { it.name }, tried && account == null) { account = it.id }
 
                 if (kind == MoreKind.SPLIT) {
                     var fresh by rememberSaveable { mutableStateOf("") }
-                    fun addName(n: String) { val c = n.trim(); if (c.isNotEmpty() && names.none { it.equals(c, true) }) { names += c; values += "" }; fresh = "" }
+                    fun addName(n: String) {
+                        val c = n.trim()
+                        if (c.isNotEmpty() && names.none { it.equals(c, true) }) {
+                            names += c
+                            values += ""
+                        }
+                        fresh = ""
+                    }
                     Text(stringResource(R.string.split_with), style = MaterialTheme.typography.titleMedium)
                     if (existing == null && remembered.isNotEmpty()) {
                         OutlinedButton({
@@ -150,8 +157,8 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(n, Modifier.weight(1f))
                             if (mode == SplitMode.EQUAL) split?.let { Text(formatPkr(it.others[i]), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) }
-                            else OutlinedTextField(values[i], { values[i] = it.take(16) }, Modifier.width(140.dp), singleLine = true, label = { Text(stringResource(if (mode == SplitMode.PERCENT) R.string.percent else R.string.amount)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            else OutlinedTextField(values[i], { values[i] = it.amountInput() }, Modifier.width(140.dp), singleLine = true, label = { Text(stringResource(if (mode == SplitMode.PERCENT) R.string.percent else R.string.amount)) },
+                                visualTransformation = if (mode == SplitMode.PERCENT) androidx.compose.ui.text.input.VisualTransformation.None else AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                             IconButton({ names.removeAt(i); values.removeAt(i) }) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_person, n)) }
                         }
                     }

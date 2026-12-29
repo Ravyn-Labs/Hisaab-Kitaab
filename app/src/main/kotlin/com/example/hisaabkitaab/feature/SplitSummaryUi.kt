@@ -206,8 +206,8 @@ private fun SplitRepaymentDialog(
                         error = null
                     }
                 } else {
-                    OutlinedTextField(amount, { amount = it; error = null }, label = { Text(stringResource(R.string.amount)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                    OutlinedTextField(amount, { amount = it.amountInput(); error = null }, label = { Text(stringResource(R.string.amount)) },
+                        visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
                         isError = minor != null && minor > share.remaining, enabled = !saving)
                     DateButton(stringResource(R.string.date_value, shortDate(day)), day, min = start) { day = it }
                 }

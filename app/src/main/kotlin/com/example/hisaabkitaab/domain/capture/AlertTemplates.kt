@@ -25,6 +25,7 @@ object AlertTemplates {
         val amount = figure(value("amount", "transaction amount", "txn amount", "amount paid", "amount (pkr)")) ?: return null
         val type = value("type", "transaction type", "txn type", "dr/cr", "nature")?.lowercase().orEmpty()
         val direction = when {
+            type == "payment received" || type == "received payment" -> Direction.CREDIT
             type == "dr" || Regex("""\b(debit|purchase|withdrawal|payment|transfer out|sent)\b""").containsMatchIn(type) -> Direction.DEBIT
             type == "cr" || Regex("""\b(credit|deposit|salary|refund|received|transfer in)\b""").containsMatchIn(type) -> Direction.CREDIT
             else -> return null

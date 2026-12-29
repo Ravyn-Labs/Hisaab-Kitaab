@@ -61,6 +61,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as HisaabApp
+        if (app.lock.enabled.value) window.addFlags(FLAG_SECURE)
         // Before anything is drawn, so the first frame and the bars already have the chosen theme and not the phone's.
         val startDark = when (app.ui.theme.value) { ThemeMode.SYSTEM -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (startDark) 0xFF130C0D.toInt() else 0xFFF8F2F2.toInt()))

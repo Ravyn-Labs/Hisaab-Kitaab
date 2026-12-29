@@ -16,4 +16,4 @@
 - Android cloud backup and device transfer are disabled for this app.
 - Optional bill reminders are checked once a day on the device. They never show names or amounts.
 - Rules you create store shop names and the last digits of accounts on the device, and are included in encrypted backups.
-- Widgets show amounts only if you turn that on. Anyone who can see your home screen can then read them, even with app lock on.
+- Widgets show amounts only if you turn that on. Anyone who can see your home screen can then read them. App lock and Hide amounts both hide widget balances.

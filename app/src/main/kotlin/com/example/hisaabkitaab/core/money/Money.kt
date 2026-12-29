@@ -7,7 +7,7 @@ object Money {
     /** Largest amount accepted for one entry: 10 billion major units at scale 2. */
     const val MAX_MINOR = 1_000_000_000_000L
     private val PLAIN = Regex("""\d{1,40}(\.\d{0,40})?|\.\d{1,40}""") // ".5" and "5." are natural on a keypad. Bounded; longer input is reported as too large, not as malformed.
-    private val GROUPED = Regex("""\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,6})?""") // 1,234,567 and 12,34,567
+    private val GROUPED = Regex("""(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,40})?""") // 1,234,567 and 12,34,567
 
     sealed interface ParseResult {
         data class Ok(val minor: Long) : ParseResult
@@ -15,7 +15,7 @@ object Money {
     }
     enum class Reason { EMPTY, MALFORMED, NEGATIVE, TOO_PRECISE, NOT_POSITIVE, TOO_LARGE }
 
-    private fun isNumber(text: String) = PLAIN.matches(text) || GROUPED.matches(text)
+    private fun isNumber(text: String) = text.length <= 100 && (PLAIN.matches(text) || GROUPED.matches(text))
 
     /** Parses a positive user amount. Excess precision is rejected, never rounded. */
     fun parse(input: String, scale: Int = 2): ParseResult {
@@ -35,7 +35,7 @@ object Money {
         val text = input.trim()
         val negative = text.startsWith("-") || text.startsWith("−")
         val digits = if (negative) text.drop(1).trim() else text
-        if (PLAIN.matches(digits) && digits.all { it == '0' || it == '.' }) return ParseResult.Ok(0)
+        if (isNumber(digits) && digits.all { it == '0' || it == '.' || it == ',' }) return ParseResult.Ok(0)
         if (digits.startsWith("-") || digits.startsWith("−")) return ParseResult.Invalid(Reason.MALFORMED)
         return when (val r = parse(digits, scale)) { is ParseResult.Ok -> ParseResult.Ok(if (negative) -r.minor else r.minor); else -> r }
     }

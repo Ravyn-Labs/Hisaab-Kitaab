@@ -220,24 +220,72 @@ private fun Reminders(reminders: ReminderPermission) {
 /** The part of Settings about capture. */
 @Composable
 internal fun CaptureSection(settings: CaptureSettings, accounts: List<String>, reminders: ReminderPermission, startConsent: Boolean = false) { val context = LocalContext.current
-    val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF
-    var agreeing by rememberSaveable { mutableStateOf(startConsent && !on) }
-    ListItem({ Text(stringResource(R.string.capture)) }, Modifier.clickableRow { if (on) settings.setEnabled(false)
-        // Agreed to before and nothing changed since: one tap is enough.
-        else if (settings.settled && settings.hasAccess() && v.sources.any) settings.setEnabled(true) else agreeing = !agreeing }, supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-        leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, trailingContent = { Switch(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background))
-    if (on) { CapturePermissions(settings, v, reminders); SourcePicker(settings, v) }
-    else if (agreeing) Column(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(12.dp)) {
-        SourcePicker(settings, v); Agreement()
-        AgreeButtons(v, { agreeing = false }) { agreeing = false; settings.agree(v.sources); if (!settings.hasAccess()) context.openAccess() }
+    val v = captureView(settings, accounts)
+    val active = v.status != CaptureStatus.OFF && v.status != CaptureStatus.NEEDS_ACCESS
+    var agreeing by rememberSaveable { mutableStateOf(false) }
+    var requested by rememberSaveable { mutableStateOf(startConsent) }
+
+    fun enable() {
+        if (!settings.settled || !v.sources.any) {
+            agreeing = true
+            return
+        }
+        if (!settings.enabled.value) settings.setEnabled(true)
+        if (!settings.hasAccess()) context.openAccess()
+    }
+
+    // Consume the Home prompt once. Returning from Android without granting must not reopen it.
+    LaunchedEffect(requested) {
+        if (requested) {
+            requested = false
+            if (!active) enable()
+        }
+    }
+    ListItem(
+        { Text(stringResource(R.string.capture)) },
+        Modifier.toggleable(active, role = Role.Switch) { if (it) enable() else settings.setEnabled(false) },
+        supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+        leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Switch(active, null) },
+        colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background)
+    )
+    if (v.status != CaptureStatus.OFF) {
+        CapturePermissions(settings, v, reminders)
+        if (!active) {
+            TextButton({ settings.setEnabled(false) }, Modifier.padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.capture_stop))
+            }
+        }
+        SourcePicker(settings, v)
+    }
+    if (agreeing) {
+        val canContinue = v.apps != null && v.sources.any
+        AlertDialog(
+            onDismissRequest = { agreeing = false },
+            title = { Text(stringResource(R.string.prompt_capture_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Agreement()
+                    SourcePicker(settings, v)
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    agreeing = false
+                    settings.agree(v.sources)
+                    if (!settings.hasAccess()) context.openAccess()
+                }, enabled = canContinue) {
+                    Text(stringResource(when {
+                        v.apps != null && !v.sources.any -> R.string.pick_one
+                        settings.hasAccess() -> R.string.prompt_turn_on
+                        else -> R.string.switch_open
+                    }))
+                }
+            },
+            dismissButton = { TextButton({ agreeing = false }) { Text(stringResource(R.string.not_now)) } }
+        )
     }
     Reminders(reminders)
-}
-
-@Composable
-private fun AgreeButtons(v: CaptureView, no: () -> Unit, yes: () -> Unit) = Column(Modifier.padding(horizontal = 20.dp)) {
-    Button(yes, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = v.apps != null && v.sources.any) { Text(stringResource(if (v.apps == null || v.sources.any) R.string.to_access else R.string.pick_one)) }
-    TextButton(no, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.not_now)) }
 }
 
 /** The last step of first launch: what it does, whose alerts, and the one switch in Android. One question on each page, and all of it can be left for later. */

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.5
+
+- Amounts now show commas as you type, including opening balances, payments, budgets and bill splits. Long pasted amounts are checked without silently dropping digits.
+- Turn notification capture back on from Settings after skipping setup or denying access. If Android needs permission, Hisaab Kitaab opens notification access settings.
+- Review handles more incoming payments correctly and leaves incomplete or foreign balance and fee figures out of rupee amounts.
+- Statement imports flag unreadable balances and dates. Changing the column mapping clears earlier balance adjustments.
+- Fixed monthly bill suggestions after short months, long-running weekly bills, savings percentages and spending forecasts after refunds.
+- App lock hides widget balances. Backup verification checks the entire saved file, and cancelling the file picker clears the pending passphrase.
+
 ## 0.7.4
 
 - Review now recognizes incoming wallet payments such as NayaPay Bill Split repayments, even when the notification title says “paid”. It filters out more requests and reminders and leaves conflicting directions open for you to check.

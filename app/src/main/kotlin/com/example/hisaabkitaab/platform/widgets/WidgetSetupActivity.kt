@@ -50,7 +50,7 @@ class WidgetSetupActivity : ComponentActivity() {
                 finish()
             }
         }
-        if (app.ui.widgetAmounts.value) {
+        if (app.ui.widgetAmounts.value || app.lock.enabled.value) {
             add(false)
             return
         }

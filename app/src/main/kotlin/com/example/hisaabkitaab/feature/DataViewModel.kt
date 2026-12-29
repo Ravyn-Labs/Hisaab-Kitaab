@@ -56,6 +56,16 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     val pendingRestore = MutableStateFlow<BackupContents?>(null)
     /** Held only between the passphrase dialog and the file picker result, then cleared. */
     var passphrase: CharArray? = null
+        set(value) {
+            if (field !== value) field?.fill('\u0000')
+            field = value
+        }
+
+    override fun onCleared() {
+        passphrase = null
+        pendingRestore.value = null
+        super.onCleared()
+    }
 
     private var job: kotlinx.coroutines.Job? = null
     /** A PDF is being read, which can take a while and can be stopped. */
@@ -139,10 +149,12 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     fun backup(uri: Uri) = work {
         val pass = passphrase ?: throw IOException()
         try {
-            write(uri, services.files.backup(pass))
-            // Opened again from where it was saved. A backup that cannot be read is worse than none, so it is not counted as one.
-            val back = (resolver.openInputStream(uri) ?: throw IOException()).use { it.readBytes() }
-            val whole = try { services.files.read(back, pass).entries.size == services.db.data().allEntries().size } catch (e: BackupException) { false } catch (e: InvalidBackupContents) { false }
+            val saved = services.files.backup(pass)
+            write(uri, saved)
+            // Verify the exact bytes written before counting this backup. Never read beyond its size plus one.
+            val matches = (resolver.openInputStream(uri) ?: throw IOException()).use { backupMatches(it, saved) }
+            if (!matches) return@work Message(R.string.backup_unreadable)
+            val whole = try { services.files.read(saved, pass).entries.size == services.db.data().allEntries().size } catch (e: BackupException) { false } catch (e: InvalidBackupContents) { false }
             if (!whole) return@work Message(R.string.backup_unreadable)
         } finally { pass.fill('\u0000'); passphrase = null }
         onBackedUp()
@@ -244,6 +256,8 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
      * back all of it. A new account and everything in it are saved together or not at all.
      */
     fun importStatement(p: StatementPlan, rows: List<StatementRow>, account: String, name: String, adjust: Long?) = work {
+        if (p.rows.isEmpty() || (adjust != null && (p.closing == null || p.checked == false || p.problems.isNotEmpty())))
+            return@work Message(R.string.import_failed)
         val rules = services.db.rules().all(); val known = services.db.ledger().categories().first()
         val first = p.rows.minOf { it.date }; val last = p.rows.maxOf { it.date }
         val done = try { services.db.withTransaction {
@@ -264,4 +278,16 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     private class Refused : Exception(null, null, false, false)
 
     fun undoImport(id: String) = work { val n = services.ledger.undoImport(id); imported.value = null; Message(R.string.msg_undone, n) }
+}
+
+internal fun backupMatches(input: java.io.InputStream, expected: ByteArray): Boolean {
+    val buffer = ByteArray(8192)
+    var offset = 0
+    while (offset < expected.size) {
+        val n = input.read(buffer, 0, minOf(buffer.size, expected.size - offset))
+        if (n <= 0) return false
+        for (i in 0 until n) if (buffer[i] != expected[offset + i]) return false
+        offset += n
+    }
+    return input.read() == -1
 }

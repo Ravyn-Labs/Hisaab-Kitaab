@@ -1,5 +1,7 @@
 package com.example.hisaabkitaab.platform.notifications
 
+import android.app.NotificationManager
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.provider.Telephony
@@ -25,7 +27,9 @@ class CaptureSettings(private val context: Context) {
     val hidden = MutableStateFlow(prefs.getBoolean("hidden", false))
     fun noteHidden(value: Boolean) { if (hidden.value != value) { prefs.edit { putBoolean("hidden", value) }; hidden.value = value } }
 
-    fun hasAccess() = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+    fun hasAccess(): Boolean = if (Build.VERSION.SDK_INT >= 27) {
+        context.getSystemService(NotificationManager::class.java)?.isNotificationListenerAccessGranted(component(context)) == true
+    } else context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 
     /** Takes effect immediately, whatever the system access setting says. */
     fun setEnabled(value: Boolean) {

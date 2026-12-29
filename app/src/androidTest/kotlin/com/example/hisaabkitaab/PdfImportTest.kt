@@ -60,10 +60,12 @@ class PdfImportTest {
         assertEquals(false, p.checked); val n = p.problems.single().first; assertEquals(157_451L to 157_450L, p.gaps[n]); assertEquals(RowPlace(2, 1), f.place(n))
         assertEquals(5, import(p, a)); assertEquals(0, db.manage().latest().first().size); assertEquals(155_000L, balance()); assertTrue(db.data().allEntries().none { it.type == EntryType.ADJUSTMENT }) }
     @Test fun P05_filesThatCannotBeReadChangeNothing() = runBlocking { account(); val before = count(); val good = month()
+        fun cachedPdfs() = context.cacheDir.listFiles().orEmpty().filter { !it.name.startsWith("t-") && it.name.contains("pdf", true) }.toSet()
+        val existing = cachedPdfs()
         suspend fun says(b: ByteArray): Int? { vm.message.value = null; assertNull(open(b)); return vm.message.value?.text }
         assertEquals(R.string.pdf_no_text, says(pdf(emptyList(), text = false))); assertEquals(R.string.pdf_bad, says("%PDF-1.7 nothing".toByteArray())); assertEquals(R.string.pdf_bad, says(good.copyOf(good.size / 3)))
         assertEquals(R.string.err_not_csv, says(byteArrayOf(0x50, 0x4B, 3, 4, 0, 0, 0, 0, 0))); assertEquals(R.string.pdf_large, says("%PDF-1.7".toByteArray() + ByteArray(21_000_000)))
-        assertEquals(before, count()); assertEquals(0, context.cacheDir.listFiles().orEmpty().count { !it.name.startsWith("t-") && it.name.contains("pdf", true) }) }
+        assertEquals(before, count()); assertTrue((cachedPdfs() - existing).isEmpty()) }
     @Test fun P05_aStopEndsTheReadAndLeavesNothing() = runBlocking { val f = save(month()); inst.runOnMainSync { vm.openCsv(Uri.fromFile(f)); vm.reading.value = true; vm.stopReading() }; idle(); delay(300); assertNull(vm.statement.value); assertFalse(vm.reading.value); assertNotNull(open(month())) }
     @Test fun P05_aReadThatTakesTooLongIsStopped() = runBlocking { assertEquals(PdfRead.TooSlow, PdfText(context).read(month().inputStream(), null, 1)); assertTrue(PdfText(context).read(month().inputStream(), null) is PdfRead.Words) }
     @Test fun P06_twoTapsImportOnceAndItCanBeUndoneAndDoneAgain() = runBlocking { val a = account(); val p = plan(open(month())!!, a)

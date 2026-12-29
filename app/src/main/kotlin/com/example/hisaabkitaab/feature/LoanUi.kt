@@ -71,7 +71,7 @@ private fun TermsDialog(vm: LedgerViewModel, l: Loan, close: () -> Unit) {
         dismissButton = { if (l.terms.due != null) TextButton({ vm.setTerms(l.id, null, null, 1); close() }) { Text(stringResource(R.string.clear)) }; TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.loan_terms)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 DateButton(due?.let { stringResource(R.string.first_due, shortDate(it)) } ?: stringResource(R.string.choose_due), due, LocalDate.now().plusYears(10).toEpochDay()) { due = it }
-                OutlinedTextField(part, { part = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.installment)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = bad, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(part, { part = it.amountInput() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.installment)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = bad, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (part.isNotBlank()) Picker(stringResource(R.string.installment_every), (1..12).toList(), every, { pluralStringResource(R.plurals.months_n, it, it) }, false) { every = it }
             }
         })

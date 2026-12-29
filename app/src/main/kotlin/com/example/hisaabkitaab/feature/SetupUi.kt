@@ -77,7 +77,7 @@ internal fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPref
     val restore by data.pendingRestore.collectAsStateWithLifecycle(); val busy by data.busy.collectAsStateWithLifecycle(); val message by data.message.collectAsStateWithLifecycle()
     var passphrase by remember { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }; val res = LocalResources.current
-    val open = rememberLauncherForActivityResult(OpenDocument()) { it?.let(data::openBackup) }
+    val open = rememberLauncherForActivityResult(OpenDocument()) { if (it == null) data.passphrase = null else data.openBackup(it) }
     val csv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(data::openCsv) }
     LaunchedEffect(message) { message?.let { m -> if (m.text == R.string.msg_restored) { data.message.value = null; done(); return@LaunchedEffect }; snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); data.message.value = null } }
     BackHandler(step > 0 || statement != null) { if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }
@@ -163,8 +163,8 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
                     // On a narrow screen, or with large text, the balance goes under the name, which would otherwise be left a letter wide.
                     @Composable fun balance(modifier: Modifier) {
                         val label = a.name + ", " + stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.amount_owed_now else R.string.balance_now)
-                        OutlinedTextField(a.balance, { v -> edit(i) { copy(balance = v.take(18)) } }, modifier.semantics { contentDescription = label }, placeholder = { Text(stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.owed else R.string.account_hint)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = wrong(a), shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (i < list.lastIndex) ImeAction.Next else ImeAction.Done), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onDone = { focus.clearFocus() }))
+                        OutlinedTextField(a.balance, { v -> edit(i) { copy(balance = v.amountInput()) } }, modifier.semantics { contentDescription = label }, placeholder = { Text(stringResource(if (a.kind == AccountKind.CREDIT_CARD) R.string.owed else R.string.account_hint)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = wrong(a), shape = RoundedCornerShape(12.dp),
+                            visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (i < list.lastIndex) ImeAction.Next else ImeAction.Done), keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }, onDone = { focus.clearFocus() }))
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, bottom = if (narrow) 0.dp else 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         InstitutionIcon(a.name, a.kind)

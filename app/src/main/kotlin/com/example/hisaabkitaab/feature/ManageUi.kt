@@ -147,8 +147,8 @@ private fun CheckBalanceDialog(vm: LedgerViewModel, a: AccountBalance, pendingDr
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             DateButton(stringResource(R.string.date_value, shortDate(day)), day, today) { day = it }
             recorded?.let { Text(stringResource(R.string.recorded_value, money(if (card) -it else it))) }
-            OutlinedTextField(actual, { actual = it.take(24) }, label = { Text(stringResource(if (card) R.string.actual_owed else R.string.actual_balance)) }, prefix = { Text("Rs. ") }, singleLine = true,
-                isError = actual.isNotBlank() && typed == null, supportingText = (Money.parseSigned(actual) as? Money.ParseResult.Invalid)?.takeIf { actual.isNotBlank() }?.let { { Text(stringResource(amountError(it.reason))) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(actual, { actual = it.amountInput() }, label = { Text(stringResource(if (card) R.string.actual_owed else R.string.actual_balance)) }, prefix = { Text("Rs. ") }, singleLine = true,
+                isError = actual.isNotBlank() && typed == null, supportingText = (Money.parseSigned(actual) as? Money.ParseResult.Invalid)?.takeIf { actual.isNotBlank() }?.let { { Text(stringResource(amountError(it.reason))) } }, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             if (difference == 0L) Text(stringResource(R.string.balances_match), color = MaterialTheme.colorScheme.primary)
             if (difference != null && difference != 0L) {
                 // Phrase in terms of what the user typed, which for a card is the amount owed.
@@ -225,9 +225,9 @@ fun FilterDialog(f: ActivityFilter, accounts: List<AccountBalance>, categories: 
                 Picker(stringResource(R.string.category), listOf<String?>(null) + categories.map { it.id }, category, { id -> categories.find { it.id == id }?.name ?: any }, false) { category = it }
                 DateButton(stringResource(R.string.from_date, from?.let(::shortDate) ?: any), from) { from = it }
                 DateButton(stringResource(R.string.to_date, to?.let(::shortDate) ?: any), to) { to = it }
-                OutlinedTextField(min, { min = it.take(24) }, label = { Text(stringResource(R.string.min_amount)) }, singleLine = true, isError = optionalProblem(min) != null, supportingText = optionalProblem(min)?.let { { Text(it) } }, keyboardOptions = number)
-                OutlinedTextField(max, { max = it.take(24) }, label = { Text(stringResource(R.string.max_amount)) }, singleLine = true, isError = optionalProblem(max) != null || amountsCrossed,
-                    supportingText = (optionalProblem(max) ?: if (amountsCrossed) stringResource(R.string.err_range) else null)?.let { { Text(it) } }, keyboardOptions = number)
+                OutlinedTextField(min, { min = it.amountInput() }, label = { Text(stringResource(R.string.min_amount)) }, singleLine = true, isError = optionalProblem(min) != null, supportingText = optionalProblem(min)?.let { { Text(it) } }, visualTransformation = AmountGrouping, keyboardOptions = number)
+                OutlinedTextField(max, { max = it.amountInput() }, label = { Text(stringResource(R.string.max_amount)) }, singleLine = true, isError = optionalProblem(max) != null || amountsCrossed,
+                    supportingText = (optionalProblem(max) ?: if (amountsCrossed) stringResource(R.string.err_range) else null)?.let { { Text(it) } }, visualTransformation = AmountGrouping, keyboardOptions = number)
                 if (datesCrossed) Text(stringResource(R.string.err_dates), color = MaterialTheme.colorScheme.error)
             }
         })

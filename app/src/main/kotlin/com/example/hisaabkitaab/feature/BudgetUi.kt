@@ -43,8 +43,8 @@ fun BudgetDialog(vm: LedgerViewModel, categories: List<CategoryEntity>, current:
             if (current == null) Picker(stringResource(R.string.budget_for), options, scope, { id -> categories.find { it.id == id }?.name ?: overall }, false) { scope = it }
             else Text(current.name ?: overall)
             val bad = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
-            OutlinedTextField(limit, { limit = it.take(24) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.monthly_limit)) }, prefix = { Text("Rs. ") }, singleLine = true,
-                isError = bad != null, supportingText = bad?.let { { Text(stringResource(amountError(it.reason))) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(limit, { limit = it.amountInput() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.monthly_limit)) }, prefix = { Text("Rs. ") }, singleLine = true,
+                isError = bad != null, supportingText = bad?.let { { Text(stringResource(amountError(it.reason))) } }, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Text(stringResource(R.string.budget_note), style = MaterialTheme.typography.bodySmall)
         }
     })

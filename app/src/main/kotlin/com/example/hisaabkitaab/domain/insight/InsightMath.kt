@@ -1,6 +1,8 @@
 package com.example.hisaabkitaab.domain.insight
 
 import com.example.hisaabkitaab.domain.recurring.Cadence
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -47,12 +49,18 @@ object InsightMath {
         val list = spending.filter { it.day in start..today }; val spent = list.sumOf { it.minor }
         if (elapsed < MIN_DAYS || elapsed > days || spent <= 0) return null
         val once = list.filter { it.minor * 2 > spent }.sumOf { it.minor }
-        val perDay = (spent - once) / elapsed
+        val perDay = (spent - once).coerceAtLeast(0) / elapsed
         return Pace(spent, perDay, spent + perDay * (days - elapsed), elapsed, days)
     }
 
     /** Percent of income kept, below zero when more was spent. Null without income: a share of nothing says nothing. */
-    fun savingsRate(income: Long, spending: Long): Int? = if (income <= 0) null else Math.floorDiv((income - spending) * 100, income).toInt().coerceIn(-999, 100)
+    fun savingsRate(income: Long, spending: Long): Int? {
+        if (income <= 0) return null
+        val earned = BigDecimal.valueOf(income)
+        return (earned - BigDecimal.valueOf(spending)).movePointRight(2)
+            .divide(earned, 0, RoundingMode.FLOOR)
+            .coerceIn(BigDecimal.valueOf(-999), BigDecimal.valueOf(100)).toInt()
+    }
 
     /** At least three times the middle of the category's earlier entries, and only when there are enough of them to say what is usual. */
     fun unusual(now: List<SpendEntry>, history: List<SpendEntry>, enough: Int = 5): List<Unusual> {

@@ -39,8 +39,8 @@ private fun fundError(r: FundResult) = when (r) {
     FundResult.NOT_ENOUGH_FREE -> R.string.err_not_free; FundResult.NOT_ENOUGH_IN_FUND -> R.string.err_exceeds_fund; else -> R.string.err_save }
 
 @Composable
-private fun AmountField(value: String, label: Int, error: Boolean, onChange: (String) -> Unit) = OutlinedTextField(value, { onChange(it.take(24)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) },
-    prefix = { Text("Rs. ") }, singleLine = true, isError = error, supportingText = if (error) ({ Text(amountProblem(value) ?: stringResource(R.string.err_amount_invalid)) }) else null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+private fun AmountField(value: String, label: Int, error: Boolean, onChange: (String) -> Unit) = OutlinedTextField(value, { onChange(it.amountInput()) }, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) },
+    prefix = { Text("Rs. ") }, singleLine = true, isError = error, supportingText = if (error) ({ Text(amountProblem(value) ?: stringResource(R.string.err_amount_invalid)) }) else null, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
 
 @Composable
 fun FundRow(f: FundBalance, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().clickableRow(onClick).padding(vertical = 10.dp), Arrangement.spacedBy(6.dp)) {

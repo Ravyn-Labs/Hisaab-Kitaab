@@ -478,6 +478,7 @@
     <string name="close_help">Saves these figures so later changes are visible.</string>
     <string name="review_last_month">Ready to review %1$s?</string>
     <string name="widget_amounts">Amounts on widgets</string>
+    <string name="widget_locked">App lock hides widget amounts</string>
     <string name="widget_amounts_help">Visible on your home screen</string>
     <string name="widget_quick">Quick add</string>
     <string name="widget_quick_help">Add an expense, money received or a transfer</string>
@@ -591,7 +592,8 @@
     <string name="statement_closing">Balance at the end</string>
     <string name="statement_adds_up">Verified. Every balance follows from the one before.</string>
     <string name="statement_gap">The balances do not add up. Check the rows below before importing.</string>
-    <string name="statement_no_balance">No balance column to verify against.</string>
+    <string name="statement_no_balance">There is not enough information to verify the balances.</string>
+    <string name="row_unread_balance">%1$s has an unreadable balance.</string>
     <string name="statement_all">Add payments</string>
     <string name="statement_balance_only">Only set the balance</string>
     <plurals name="statement_new"><item quantity="one">%1$d new payment</item><item quantity="other">%1$d new payments</item></plurals>
@@ -867,7 +869,7 @@
     <string name="app_new">Not read yet. Tap to add</string>
     <string name="senders_none">None chosen</string>
     <string name="capture_agree">Android gives access to all notifications. Only the sources ticked here are used. They are read on this phone, also in the background, to suggest entries. The message text is discarded, nothing is recorded until you confirm it, and you can switch this off at any time.</string>
-    <string name="to_access">Continue to notification access</string>
+    <string name="capture_stop">Turn off capture in Hisaab Kitaab</string>
     <string name="pick_one">Tick at least one source</string>
     <string name="care_title">Keep alerts coming</string>
     <string name="care_intro">Xiaomi, Redmi and POCO phones often stop apps in the background, and then payments are missed. Change these once.</string>

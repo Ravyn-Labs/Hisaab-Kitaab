@@ -28,8 +28,8 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
     var editing by remember(file) { mutableStateOf(false) }
     val styles = remember(file, columns.date) { ImportPlanner.dateStyles(file.rows.filter { it.getOrNull(columns.date)?.any(Char::isDigit) == true }, columns.date) }
     var style by remember(file, columns.date) { mutableStateOf(styles.singleOrNull()) }
-    var balanceOnly by remember(file) { mutableStateOf(false) }
-    var match by remember(file, account) { mutableStateOf<Boolean?>(null) }
+    var balanceOnly by remember(file, account, columns, style) { mutableStateOf(false) }
+    var match by remember(file, account, columns, style) { mutableStateOf<Boolean?>(null) }
     val chosen = accounts.find { it.id == account }
     val card = chosen?.kind == AccountKind.CREDIT_CARD
     val plan = remember(file, columns, style, account) { style?.let { StatementPlanner.plan(file, columns, it, account.orEmpty(), card) } }
@@ -60,7 +60,7 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
         // Each row that needs a look, and where to find it. None of them is dropped or put right quietly.
         p.problems.take(8).forEach { (n, what) -> val at = file.place(n)?.let { stringResource(R.string.row_place, it.page, it.row) } ?: stringResource(R.string.row_number, n)
             Text(when (what) { StatementProblem.AMOUNT -> stringResource(R.string.row_unread_amount, at); StatementProblem.DATE -> stringResource(R.string.row_unread_date, at)
-                StatementProblem.BALANCE -> p.gaps[n]?.let { (says, due) -> stringResource(R.string.row_balance, at, money(shown(says)), money(shown(due))) } ?: at }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                StatementProblem.BALANCE -> p.gaps[n]?.let { (says, due) -> stringResource(R.string.row_balance, at, money(shown(says)), money(shown(due))) } ?: stringResource(R.string.row_unread_balance, at) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         val unread = p.problems.count { it.second != StatementProblem.BALANCE }
         if (unread > 0 || p.problems.size > 8) Text(pluralStringResource(R.plurals.rows_left_out, unread, unread), color = MaterialTheme.colorScheme.error)
         val sound = p.checked != false && p.problems.isEmpty()
@@ -81,14 +81,14 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
         }
         val difference = p.closing?.let { it - c.recordedAtEnd - if (balanceOnly) 0 else adding.sumOf { r -> r.signedMinor } }
         // Never decided for the user, except that a new account has to start from somewhere, and says so. A statement that does not add up adjusts nothing.
-        val adjusting = balanceOnly || sound && (match ?: (account == ""))
-        if (difference != null && difference != 0L) { if (sound || balanceOnly) {
+        val adjusting = sound && (balanceOnly || (match ?: (account == "")))
+        if (difference != null && difference != 0L) { if (sound) {
             Row(Modifier.fillMaxWidth().toggleable(adjusting, !balanceOnly, Role.Checkbox) { match = it }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(adjusting, null, enabled = !balanceOnly); Spacer(Modifier.width(8.dp))
                 Text(if (account == "" && !card) stringResource(R.string.start_with, money(difference)) else stringResource(R.string.statement_adjust, money(Math.abs(difference)), stringResource(if (difference > 0) R.string.more_word else R.string.less_word))) }
             Text(stringResource(R.string.statement_adjust_help), style = MaterialTheme.typography.bodyMedium) }
         } else if (difference == 0L) Text(stringResource(R.string.balances_match), color = MaterialTheme.colorScheme.secondary)
         Button({ vm.importStatement(p, if (balanceOnly) emptyList() else adding, account!!, name, difference?.takeIf { it != 0L && adjusting }) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            enabled = !busy && (account != "" || name.isNotBlank() && !taken) && (balanceOnly || adding.isNotEmpty() || difference != null)) { Text(stringResource(if (balanceOnly) R.string.set_balance else R.string.import_now)) }
+            enabled = !busy && (account != "" || name.isNotBlank() && !taken) && ((!balanceOnly && adding.isNotEmpty()) || (adjusting && difference != null && difference != 0L))) { Text(stringResource(if (balanceOnly) R.string.set_balance else R.string.import_now)) }
         if (vm.hasList) TextButton({ vm.asList() }) { Text(stringResource(R.string.statement_as_list)) }
     }
 }
@@ -102,6 +102,7 @@ fun PdfDialogs(vm: DataViewModel) {
         // Not saved when the screen is rebuilt, and gone with the dialog.
         var typed by remember(l) { mutableStateOf("") }; val close = { typed = ""; vm.locked.value = null }
         AlertDialog(close, { TextButton({ val p = typed; typed = ""; vm.unlock(p) }, enabled = typed.isNotEmpty()) { Text(stringResource(R.string.open_file)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+            properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
             title = { Text(stringResource(R.string.pdf_locked)) }, text = { OutlinedTextField(typed, { typed = it.take(128) }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), isError = l.again,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false), supportingText = { Text(stringResource(if (l.again) R.string.pdf_wrong_password else R.string.pdf_locked_help)) }) })
     }

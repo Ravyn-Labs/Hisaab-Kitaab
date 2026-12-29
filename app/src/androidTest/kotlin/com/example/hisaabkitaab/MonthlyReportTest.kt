@@ -18,6 +18,12 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MonthlyReportTest {
+    @org.junit.After fun removeReports() {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        cache.resolve("monthly-report-test.pdf").delete()
+        cache.resolve("monthly-report-compact-test.pdf").delete()
+    }
+
     @Test fun representativeMonthProducesReadablePagesAndACompactReportStaysAtTwo() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val day = LocalDate.of(2026, 3, 10)

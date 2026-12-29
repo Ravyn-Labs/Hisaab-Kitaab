@@ -58,12 +58,14 @@ class LedgerFiles(private val db: AppDatabase, private val now: () -> Long = Sys
                 db.events().allGroups(), db.events().allLinks(), db.events().allCloses(),
                 db.extras().allPlans(), db.extras().allValues(), db.extras().allTerms(), db.extras().allPayments(), db.splits().allRemembered(), db.splits().allRepayments())
         }
-        return BackupCrypto.encrypt(Json.encodeToString(contents).toByteArray(), passphrase)
+        val plain = Json.encodeToString(contents).toByteArray()
+        return try { BackupCrypto.encrypt(plain, passphrase) } finally { plain.fill(0) }
     }
 
     /** Decrypts and fully validates without touching the current ledger. */
     fun read(data: ByteArray, passphrase: CharArray): BackupContents {
-        val text = BackupCrypto.decrypt(data, passphrase).decodeToString()
+        val plain = BackupCrypto.decrypt(data, passphrase)
+        val text = try { plain.decodeToString() } finally { plain.fill(0) }
         val c = try { Json.decodeFromString<BackupContents>(text) } catch (e: SerializationException) { throw InvalidBackupContents() }
             catch (e: IllegalArgumentException) { throw InvalidBackupContents() }
         if (c.schema !in 2..SCHEMA) throw BackupException(BackupException.Reason.UNSUPPORTED_VERSION)

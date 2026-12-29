@@ -47,12 +47,24 @@ class CaptureListenerService : NotificationListenerService() {
         scope.launch { app.capture.owed().forEach { (id, at) -> promptLater(id, at) } }
     }
     /** Alerts still showing. Those seen before are recognised and left out. */
-    private fun readShowing() { if (CaptureLink.state.value == CaptureLink.State.CONNECTED) try { activeNotifications?.forEach(::accept) } catch (_: RuntimeException) { } }
+    private fun readShowing() {
+        if (!app.capture.enabled.value || CaptureLink.state.value != CaptureLink.State.CONNECTED) return
+        try { activeNotifications?.forEach(::accept) } catch (_: RuntimeException) { }
+    }
     /** Some phones end the connection to save power. Android then has to be asked for it again. */
     override fun onListenerDisconnected() { CaptureLink.lost(); CaptureLink.reconnect(app) }
     override fun onNotificationPosted(sbn: StatusBarNotification?) { sbn?.let(::accept) }
 
     private fun accept(sbn: StatusBarNotification) {
+        if (!app.capture.enabled.value) return
+        try {
+            acceptFromSource(sbn)
+        } catch (_: RuntimeException) {
+            // A malformed notification must not stop delivery of later alerts. Never log its extras.
+        }
+    }
+
+    private fun acceptFromSource(sbn: StatusBarNotification) {
         // The source check comes before any content is touched.
         val sms = app.capture.readsSmsFrom(sbn.packageName)
         if (!sms && !app.capture.allows(sbn.packageName)) return
@@ -95,8 +107,13 @@ class CaptureListenerService : NotificationListenerService() {
     private val hiddenText by lazy { val r = android.content.res.Resources.getSystem(); r.getIdentifier("redacted_notification_message", "string", "android").takeIf { it != 0 }?.let(r::getString) }
 
     private suspend fun process(a: Alert) {
-        if (!app.capture.hasAccess() || if (a.sender != null) !app.capture.allowsSender(a.sender) else !app.capture.allows(a.packageName)) return // Consent may have been withdrawn while queued.
+        fun stillAllowed() = app.capture.run {
+            enabled.value && hasAccess() && if (a.sender == null) allows(a.packageName)
+            else readsSmsFrom(a.packageName) && allowsSender(a.sender)
+        }
+        if (!stillAllowed()) return
         val services = (app.open() as? OpenResult.Ready)?.services ?: return
+        if (!stillAllowed()) return // Opening the ledger can suspend while consent changes.
         val r = services.capture.ingest(a.packageName, a.key, a.text, a.at, if (a.sender != null) AlertChannel.SMS else AlertChannel.NOTIFICATION, a.sender)
         if (r !is CaptureResult.Drafted || r.balanceOnly) return
         // SMS comes first. The app's alert is already kept in Review; only the prompt waits, so a payment told twice asks once.

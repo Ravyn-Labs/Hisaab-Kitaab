@@ -56,8 +56,13 @@ object BackupCrypto {
     private fun cipher(mode: Int, pass: CharArray, salt: ByteArray, iterations: Int, nonce: ByteArray, header: ByteArray): Cipher {
         val spec = PBEKeySpec(pass, salt, iterations, 256)
         val key = try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded } finally { spec.clearPassword() }
-        return Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce)); updateAAD(header)
+        return try {
+            Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+                updateAAD(header)
+            }
+        } finally {
+            key.fill(0)
         }
     }
 }

@@ -76,8 +76,8 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
     val snack = remember { SnackbarHostState() }
     val res = LocalResources.current
     val export = rememberLauncherForActivityResult(CreateDocument("text/csv")) { it?.let(vm::export) }
-    val backup = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { it?.let(vm::backup) }
-    val openBackup = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openBackup) }
+    val backup = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { if (it == null) vm.passphrase = null else vm.backup(it) }
+    val openBackup = rememberLauncherForActivityResult(OpenDocument()) { if (it == null) vm.passphrase = null else vm.openBackup(it) }
     val openCsv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openCsv) }
     fun protect(action: () -> Unit) = if (locked) lock.authenticate(activity, action) else action()
     val statement by vm.statement.collectAsStateWithLifecycle()
@@ -130,7 +130,7 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
             SettingRow(R.string.hide_amounts, null, trailing = { Switch(hidden, null) }, icon = Icons.Outlined.VisibilityOff) { prefs.setHideAmounts(!hidden) }
             val widget by prefs.widgetAmounts.collectAsStateWithLifecycle()
             Column(Modifier.focusDestination(SettingsDestination.WIDGET)) {
-                SettingRow(R.string.widget_amounts, R.string.widget_amounts_help, trailing = { Switch(widget, null) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
+                SettingRow(R.string.widget_amounts, if (locked) R.string.widget_locked else R.string.widget_amounts_help, !locked, trailing = { Switch(widget && !locked, null, enabled = !locked) }, icon = Icons.Outlined.Widgets) { prefs.setWidgetAmounts(!widget) }
             }
             val canLock = remember { lock.available() } || locked
             SettingRow(R.string.app_lock, if (canLock) R.string.app_lock_help else R.string.app_lock_unavailable, canLock,
@@ -185,9 +185,10 @@ internal fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArr
     var b by remember { mutableStateOf("") }
     var tried by remember { mutableStateOf(false) }
     val error = when { create && a.length < BackupCrypto.MIN_PASSPHRASE -> R.string.err_passphrase_short; create && a != b -> R.string.err_passphrase_match; else -> null }
-    val keyboard = KeyboardOptions(keyboardType = KeyboardType.Password)
+    val keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
     AlertDialog(close, { TextButton({ tried = true; if (error == null && a.isNotEmpty()) done(a.toCharArray()) }) { Text(stringResource(R.string.continue_label)) } },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (create) R.string.backup else R.string.restore)) },
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(a, { a = it }, label = { Text(stringResource(R.string.passphrase)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = keyboard, singleLine = true)
             if (create) OutlinedTextField(b, { b = it }, label = { Text(stringResource(R.string.passphrase_again)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = keyboard, singleLine = true)

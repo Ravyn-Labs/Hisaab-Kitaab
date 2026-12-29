@@ -43,8 +43,9 @@ object Widgets {
     fun summary(context: Context, figures: WidgetFigures?) = RemoteViews(context.packageName, R.layout.widget_summary).apply {
         val prefs = (context.applicationContext as HisaabApp).ui
         val enabled = prefs.widgetAmounts.value
-        val visible = figures.takeIf { enabled && !prefs.hideAmounts.value }
+        val visible = figures.takeIf { mayShow(context) }
         val details = when {
+            (context.applicationContext as HisaabApp).lock.enabled.value -> context.getString(R.string.widget_locked)
             !enabled -> context.getString(R.string.widget_enable_amounts)
             prefs.hideAmounts.value -> context.getString(R.string.widget_hidden_help)
             visible == null -> context.getString(R.string.widget_no_accounts)
@@ -56,7 +57,7 @@ object Widgets {
         setOnClickPendingIntent(R.id.add_expense, open(context, 11, MainActivity.ACTION_ADD, AddType.EXPENSE))
     }
 
-    private fun mayShow(context: Context) = (context.applicationContext as HisaabApp).ui.run { widgetAmounts.value && !hideAmounts.value }
+    private fun mayShow(context: Context) = (context.applicationContext as HisaabApp).run { !lock.enabled.value && ui.widgetAmounts.value && !ui.hideAmounts.value }
 
     fun update(context: Context, figures: WidgetFigures?) {
         val m = AppWidgetManager.getInstance(context) ?: return
