@@ -8,9 +8,11 @@ Evidence is one of: **observed** (seen on a phone, sanitised), **redacted sample
 
 | Template | Channels | Fields it reads | Direction from | Balance | Needs | Evidence |
 |---|---|---|---|---|---|---|
-| `generic` | Notification, SMS, shared text | Amount, fee and tax, account ending, reference (kept as a hash), merchant or person, date, time | The account owner's side of the sentence, then a single debit or credit word | Ledger, current, available, card debt, available credit, or not stated | One clear amount. Anything unsure is left blank with a reason | Synthetic, 60+ examples in `AlertParserTest` |
+| `generic` | Notification, SMS, shared text | Amount, fee and tax, account ending, reference (kept as a hash), merchant or person, date, time | Account ownership and who sent or received the money, then a single debit or credit word | Ledger, current, available, card debt, available credit, or not stated | One clear amount. Anything unsure is left blank with a reason | Synthetic, 60+ examples in `AlertParserTest` |
 | `labelled.table` | Shared email or statement text | The same, from `Label: value` lines in any order | A type line such as Debit or Cr | Ledger or closing, then current, then available | At least three labelled lines, an amount and a type. A status line must say it completed | Synthetic, 3 examples |
 | Scanned pictures and photos | None | | | | | Unsupported |
+
+The generic rules also cover a NayaPay Bill Split notification seen on a phone. For example, “Look who paid up. Mina Example sent you their Bill Split share of Rs. 425 for Lunch” means money came in. “You sent Mina your share” means it went out. Conflicting directions leave the choice open in Review. The examples use invented details. Other wallet variants in the tests are synthetic.
 
 Not transactions, and never turned into one: sign-in and payment codes, payment requests and bills due, declined or failed payments, payments that have not finished, offers, and messages that only give a balance. A balance on its own can only suggest a balance check.
 
