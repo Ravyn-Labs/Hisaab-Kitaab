@@ -105,3 +105,4 @@
 | 100 | The opening plays on a start by the icon only, has no sound, and closes once Home is built behind it | The owner chose the line and its caption. Nothing that was asked for directly waits for it. Building Home takes the same thread as drawing and would make the movement stutter. |
 | 101 | The caption stands at the foot of the opening from the start, as a picture Android shows by itself | Under the name it would come too late to be read without a longer wait. |
 | 102 | Review has no capture status and no split buttons on its cards | The owner wants Review as it was: only the payments. Both are still one or two taps away. |
+| 103 | Read “sent you” and “you sent” alongside the account owner's side, before single words | Wallet titles can say “paid” when someone else paid the user. Conflicting roles leave the direction open for review. |

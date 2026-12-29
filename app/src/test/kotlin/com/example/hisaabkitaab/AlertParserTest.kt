@@ -75,6 +75,68 @@ class AlertParserTest {
         read("PKR 5,000 withdrawn from ATM with PKR 23.44 charges").run { assertEquals(500_000L, amountMinor); assertEquals(2_344L, feeMinor); assertEquals(AlertKind.ATM, kind) }
         read("SMS alert charges Rs 60 deducted from a/c **1234").run { assertEquals(6_000L, amountMinor); assertEquals(AlertKind.FEE, kind); assertNull(feeMinor) }
     }
+    @Test fun walletReceiptsUseTheRecipientEvenWithACasualTitle() {
+        listOf(
+            "Look who paid up 🤷. Mina Example sent you their Bill Split share of Rs. 425 for Lunch.",
+            "Mina just sent you Rs 425",
+            "YOU GOT PAID! 🎉 Someone has paid you PKR 425",
+            "You got paid 🎉. Mina settled their share of Rs 425",
+            "You were paid! Rs 425 from Mina",
+            "Mina paid you back ₨ 425",
+            "Mina transferred 425 PKR to you",
+            "Payment of Rs. 425 was sent to your wallet",
+            "Mina sent Rs. 425.00 to your NayaPay account",
+            "Mina paid their share of PKR 425 to you",
+            "You’ve received a payment of Rs 425 from Mina",
+            "You got Rs 425 from Mina",
+            "Mina sent\nyou Rs 425. Available balance Rs 950",
+        ).forEach { message ->
+            ok(message).run {
+                assertEquals(message, Direction.CREDIT, direction)
+                assertEquals(message, 42_500L, amountMinor)
+                assertEquals(message, setOf(UNVERIFIED_FORMAT), reasons)
+            }
+        }
+    }
+
+    @Test fun walletSpendingAndConflictingMessages() {
+        listOf(
+            "You sent Mina your Bill Split share of Rs. 425 for Lunch",
+            "You paid your share of Rs 425",
+            "You sent Rs 425 to Mina",
+            "Rs 425 transferred from your wallet to Mina",
+            "You paid Rs 425 to your credit card",
+        ).forEach { assertEquals(it, Direction.DEBIT, ok(it).direction) }
+        listOf("You sent Rs 425. Mina sent you Rs 425", "Mina paid you Rs 425. Your wallet was debited Rs 425").forEach {
+            assertNull(it, ok(it).direction)
+            assertTrue(it, UNCLEAR_DIRECTION in ok(it).reasons)
+        }
+    }
+
+    @Test fun walletRequestsAndRemindersAreNotReceipts() {
+        listOf(
+            "You sent a request for Rs 425 to Mina",
+            "Mina sent you a Rs 425 request",
+            "Mina sent you a payment link for Rs 425",
+            "Mina requested 425 PKR from you",
+            "Mina sent you a Bill Split request for Rs 425",
+            "Mina sent you a request to split Rs 425",
+            "Mina sent you an invoice for Rs 425",
+            "Mina requested Rs 425 from you",
+            "Mina asked you to pay Rs 425",
+            "You received a request for Rs 425",
+            "Mina sent you a reminder to pay Rs 425",
+            "Mina sent you a payment request for Rs 425",
+        ).forEach { ignored(IgnoreReason.REQUEST, it) }
+        ignored(IgnoreReason.MARKETING, "You got Rs 425 off your next order")
+        ignored(IgnoreReason.MARKETING, "We sent you a Rs 425 coupon")
+        ignored(IgnoreReason.PENDING, "Mina hasn’t paid you Rs 425 yet")
+        ignored(IgnoreReason.PENDING, "Mina sent you Rs 425. Transfer pending")
+        ignored(IgnoreReason.FAILED, "Mina sent you Rs 425. Payment failed")
+        ignored(IgnoreReason.OTP, "Mina sent you Rs 425. OTP 123456")
+        ignored(IgnoreReason.MARKETING, "We sent you a voucher worth Rs 425")
+    }
+
     @Test fun theAccountOwnersSideDecidesTheDirection() {
         assertEquals(Direction.DEBIT, read("Rs 700 debited from your account and credited to Ali Example").direction)
         assertEquals(Direction.CREDIT, read("Your account has been credited with Rs 700 sent by Ali Example").direction)

@@ -37,7 +37,7 @@ sealed interface ParseResult {
  * every result carries UNVERIFIED_FORMAT and needs review. Patterns are linear and input is bounded.
  */
 object AlertParser {
-    const val VERSION = 5
+    const val VERSION = 6
     const val MAX = 4000
     private val I = RegexOption.IGNORE_CASE
 
@@ -49,6 +49,13 @@ object AlertParser {
     private val FAILED = Regex("""\b(declined|failed|unsuccessful|cancell?ed|expired|insufficient|could not be|not (?:been )?(?:processed|completed)|rejected)\b""", I)
     private val PENDING = Regex("""\b(pending|authori[sz]ation (?:request|required|hold)|awaiting|on hold|being processed|in process|(?:will|shall|to) be (?:debited|credited|charged|deducted|processed|transferred|paid|refunded|reversed|settled)|scheduled|order (?:placed|received))\b""", I)
     private val REQUEST = Regex("""\b(?:has|have) requested\b|\b(?:payment|money|fund) request\b|\brequest(?:ed|ing)? (?:a )?(?:payment|money)\b|\brequest to pay\b|\bpay (?:now|by|before)\b|\b(?:bill|invoice)\b.{0,60}\b(?:due|generated|payable)\b|\bdue (?:on|date|by)\b|\bminimum (?:amount |payment )?due\b""", I)
+    private const val WALLET_MESSAGE = """(?:sent you|you sent|you(?:['’]ve| have)? (?:received|got))"""
+    private val WALLET_REQUEST = Regex(
+        """\b(?:bill[ -]?split|split bill|funds|collect) request\b|\basked you to (?:pay|send|split)\b|\brequested ¤|""" +
+            """\b$WALLET_MESSAGE (?:an? |the |their )?(?:¤ )?(?:(?:bill[ -]?split|payment|money) )?(?:request|reminder|invoice|invitation|invite|payment link)\b""", I)
+    private val WALLET_PROMO = Regex(
+        """\b$WALLET_MESSAGE (?:an? )?(?:free )?(?:¤ )?(?:voucher|coupon|offer|discount|off)\b""", I)
+    private val NOT_SETTLED = Regex("""\b(?:not|never|hasn['’]t|haven['’]t) (?:yet )?(?:paid|sent|transferred|received) (?:you\b|their share\b|your share\b|rs\b|pkr\b)""", I)
     private val REFUND = Regex("""\b(refund(ed)?|revers(ed|al))\b""", I)
     private val MARKETING = Regex("""\b(offers?|discount|win|voucher|promo|apply now|up ?to|% off|cashback)\b""", I)
     private val DEBIT = Regex("""\b(debited|debit|paid|sent|purchased?|withdrawn|withdrawal|spent|charged|deducted|payment of|transferred to|transferred from your|transaction of)\b""", I)
@@ -56,6 +63,12 @@ object AlertParser {
     /** The account's own side of a sentence that names both, such as "debited from your account and credited to Ali". */
     private val OWN = Regex("""\b(?:your|ur)\b[^.;\d]{0,40}?(?:a/?c|account|card|wallet)?[^.;]{0,30}?\b(debited|credited|charged)\b|\b(debited|credited|transferred|sent|received)\b[^.;]{0,12}?\b(from|to|in|into)\b (?:your|ur)\b""", I)
     private val AMOUNT = Regex("""(?<![\p{L}\d])(PKR|Rs\.?|₨|USD|EUR|GBP|AED|SAR|[$€£]) ?([\d][\d,.]{0,20})|(?<![\d.,])([\d][\d,.]{0,20}) ?(PKR|Rs\.?|USD|EUR|GBP|AED|SAR)(?![\p{L}\d])""", I)
+    // Match the role of "you" before falling back to isolated words like "paid" in a title.
+    private val TO_USER = Regex(
+        """\b(?:sent|paid|transferred|returned|repaid) (?:back )?you\b|""" +
+            """\b(?:sent|paid|transferred|returned) (?:back )?(?:(?:their |his |her )?(?:bill split )?share of )?(?:¤ )?(?:back )?to (?:you|your (?:\p{L}+ )?(?:wallet|account|a/?c))\b|""" +
+            """\byou(?:['’]ve| have)? (?:just )?(?:(?:were|got) paid\b|(?:received|got) (?:a payment of )?¤)""", I)
+    private val FROM_USER = Regex("""\byou(?:['’]ve| have)? (?:just |successfully )?(?:sent|paid|transferred|repaid|spent|returned)\b""", I)
     private val LIMIT = Regex("""\b(?:avl|avail(?:able)?)\.? ?(?:credit )?(?:limit|lmt)\b|\bavailable credit\b""", I)
     private val PLAIN_LIMIT = Regex("""\b(?:credit |total |daily |card )?(?:limit|lmt)\b""", I)
     private val OWED = Regex("""\b(?:outstanding|total due|amount due|statement balance|payable)\b""", I)
@@ -97,7 +110,11 @@ object AlertParser {
         val refund = REFUND.containsMatchIn(text)
         if (FAILED.containsMatchIn(text) && !refund) return ParseResult.Ignored(IgnoreReason.FAILED)
         if (PENDING.containsMatchIn(text)) return ParseResult.Ignored(IgnoreReason.PENDING)
-        if (REQUEST.containsMatchIn(text)) return ParseResult.Ignored(IgnoreReason.REQUEST)
+        if (NOT_SETTLED.containsMatchIn(text)) return ParseResult.Ignored(IgnoreReason.PENDING)
+        // Treat each currency and amount as a unit, including punctuation in Rs. and decimals.
+        val phrasing = AMOUNT.replace(text, "¤")
+        if (REQUEST.containsMatchIn(text) || WALLET_REQUEST.containsMatchIn(phrasing)) return ParseResult.Ignored(IgnoreReason.REQUEST)
+        if (WALLET_PROMO.containsMatchIn(phrasing)) return ParseResult.Ignored(IgnoreReason.MARKETING)
         val (date, unclearDate) = date(text, received?.toLocalDate())
         val time = time(text)
 
@@ -150,13 +167,21 @@ object AlertParser {
         val own = OWN.findAll(words).map { m ->
             val verb = (m.groupValues[1] + m.groupValues[2]).lowercase(); val way = m.groupValues[3].lowercase()
             when { verb == "debited" || verb == "charged" -> Direction.DEBIT; verb == "credited" || verb == "received" -> Direction.CREDIT; way == "from" -> Direction.DEBIT; else -> Direction.CREDIT }
-        }.toSet()
+        }.toMutableSet()
+        if (TO_USER.containsMatchIn(phrasing)) own += Direction.CREDIT
+        if (FROM_USER.containsMatchIn(phrasing)) own += Direction.DEBIT
         val debit = DEBIT.containsMatchIn(words); val credit = CREDIT.containsMatchIn(words)
-        val direction = if (PUT_BACK.containsMatchIn(text) || CASH_IN.containsMatchIn(text) && !debit) Direction.CREDIT else own.singleOrNull() ?: when { own.size > 1 -> null; debit && !credit -> Direction.DEBIT; credit && !debit -> Direction.CREDIT; else -> null }
+        val direction = when {
+            PUT_BACK.containsMatchIn(text) || CASH_IN.containsMatchIn(text) && !debit -> Direction.CREDIT
+            own.isNotEmpty() -> own.singleOrNull()
+            debit && !credit -> Direction.DEBIT
+            credit && !debit -> Direction.CREDIT
+            else -> null
+        }
         if (direction == null && !refund && MARKETING.containsMatchIn(text)) return ParseResult.Ignored(IgnoreReason.MARKETING)
         // Something that happened names an account, a reference or what is left. An offer names a price. Without either sign there is nothing to record.
         val traced = hint != null || balance != null || TRACE.containsMatchIn(text) && reference(text) != null
-        if (!traced && !refund && (OFFER.containsMatchIn(text) || !DEBIT.containsMatchIn(text) && !CREDIT.containsMatchIn(text) && !foreign)) return ParseResult.Ignored(IgnoreReason.MARKETING)
+        if (!traced && !refund && (OFFER.containsMatchIn(text) || own.isEmpty() && !DEBIT.containsMatchIn(text) && !CREDIT.containsMatchIn(text) && !foreign)) return ParseResult.Ignored(IgnoreReason.MARKETING)
 
         val reasons = LinkedHashSet(base)
         if (main.size > 1) reasons += ReviewReason.SEVERAL_AMOUNTS
