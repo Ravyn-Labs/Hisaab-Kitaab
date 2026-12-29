@@ -2,8 +2,6 @@
 
 <img src="docs/images/header.svg" width="100%" alt="Hisaab Kitaab. Your money, weighed on a shop scale. A payment drops onto a pan and the scale moves.">
 
-<br><br>
-
 **The private money tracker for Pakistan.** It works fully offline and reads your bank alerts on your own phone.
 
 [<img src="docs/download-button.svg" height="52" alt="Download for Android">](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest/download/HisaabKitaab.apk)
@@ -36,22 +34,7 @@ It works like the *tarazu* on a shop counter. What you earn goes on one pan, wha
 
 ## From a bank message to the scale
 
-```mermaid
-flowchart LR
-    A["Your bank<br>sends an alert"] --> B["The app reads it<br><b>on your phone</b>"]
-    B --> C["You check it<br>in <b>Review</b>"]
-    C -->|Save| D["It lands<br><b>on the scale</b>"]
-    B -.-> E["The message text<br>is thrown away"]
-    classDef rose fill:#A62757,stroke:#A62757,color:#fff
-    classDef plum fill:#682943,stroke:#682943,color:#fff
-    classDef petrol fill:#04585C,stroke:#04585C,color:#fff
-    classDef quiet fill:#F7CDD1,stroke:#F7CDD1,color:#291719
-    class A quiet
-    class B plum
-    class C rose
-    class D petrol
-    class E quiet
-```
+<img src="docs/images/journey.svg" width="100%" alt="Four steps. Your bank texts you. The app reads it on the phone, and the message text is thrown away. You approve. It is on the scale.">
 
 Nothing is recorded until you say so, and nothing leaves the phone.
 
@@ -172,7 +155,7 @@ Ideas, bug reports and bank alert formats are welcome. Start with [Contributing]
 
 The code is free software under the [GNU General Public License, version 3](LICENSE). You may use, change and share it, and a version you share must come with its code.
 
-The name, the mark and the launch film stay with the authors, see the [notice](NOTICE.md). Libraries, font and music have [their own licences](licenses/README.md). Bank names and logos belong to their owners, and the app is not connected to any bank.
+The name, the mark and the launch film stay with the authors, see the [notice](licenses/NOTICE.md). Libraries, font and music have [their own licences](licenses/README.md). Bank names and logos belong to their owners, and the app is not connected to any bank.
 
 <img src="docs/images/awning.svg" width="100%" alt="">
 

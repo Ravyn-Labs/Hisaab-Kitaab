@@ -1,6 +1,6 @@
 # Licences of what the app is built with
 
-Hisaab Kitaab itself is under the [GNU GPL, version 3](../LICENSE). It includes the work of others:
+Hisaab Kitaab itself is under the [GNU GPL, version 3](../LICENSE), and the [notice](NOTICE.md) says what that covers. It includes the work of others:
 
 | Part | Used for | Licence |
 |---|---|---|
