@@ -127,7 +127,7 @@ internal fun NotificationSetupPrompt(
             else -> null
         }
     }
-    val prompt = showing ?: return
+    val prompt = showing?.takeIf { available } ?: return
     fun dismiss() { showing = null; handled = true }
     NotificationChoice(prompt, turnOn = {
         dismiss()

@@ -13,7 +13,7 @@ Checked on 28 December 2026. **Not yet.** The app itself is close; the open poin
 
 ## Permissions in the release package
 
-`POST_NOTIFICATIONS`, and small ones added by the reminder check and the fingerprint lock: `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`, `USE_FINGERPRINT`. No internet, SMS, contacts, storage or accessibility.
+`POST_NOTIFICATIONS`, and small ones added by the reminder check and the fingerprint lock: `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `USE_BIOMETRIC`, `USE_FINGERPRINT`. The GitHub build also uses INTERNET and REQUEST_INSTALL_PACKAGES for its update flow. A future store build can use that store’s update mechanism.
 
 ## Checklist
 

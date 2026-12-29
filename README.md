@@ -2,14 +2,14 @@
 
 <img src="docs/images/header.svg" width="100%" alt="Hisaab Kitaab. Your money, weighed on a shop scale. A payment drops onto a pan and the scale moves.">
 
-**The private money tracker for Pakistan.** It works fully offline and reads your bank alerts on your own phone.
+**The private money tracker for Pakistan.** It tracks your money offline and reads your bank alerts on your own phone.
 
 [<img src="docs/download-button.svg" height="52" alt="Download for Android">](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest/download/HisaabKitaab.apk)
 
 [![Release](https://img.shields.io/github/v/release/Ravyn-Labs/Hisaab-Kitaab?label=release&color=A62757)](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest)
 [![Build](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ravyn-Labs/Hisaab-Kitaab/actions/workflows/ci.yml)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-682943?logo=android&logoColor=white)
-![No internet permission](https://img.shields.io/badge/internet%20permission-none-04585C)
+![Offline ledger](https://img.shields.io/badge/ledger-offline-04585C)
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-682943)](LICENSE)
 
 [Film](#the-film) · [How it works](#from-a-bank-message-to-the-scale) · [Features](#features) · [Install](#install) · [Privacy](#privacy) · [Build](#build-from-source) · [Contribute](#contributing)
@@ -24,7 +24,7 @@
 
 ## Why a scale
 
-Most money apps want an account, an internet connection and access to your bank. Hisaab Kitaab wants none of them.
+Track payments and balances on your phone without an account or a live connection to your bank.
 
 It works like the *tarazu* on a shop counter. What you earn goes on one pan, what you spend goes on the other, and you see at a glance which way the month is leaning. It is made for how money moves here: cash, banks, JazzCash and Easypaisa, bills split among friends, and money lent to a cousin.
 
@@ -95,11 +95,15 @@ In Hisaab Kitaab, open **Settings → Capture and reminders → Notification cap
 
 Android may restrict notification access for an app installed from a browser. If Android offers **Allow restricted settings** for the official signed APK you trust, follow [Google’s instructions](https://support.google.com/android/answer/12623953) and return to grant notification access. Play Protect may warn or block installation on some devices. You can also paste or share alerts.
 
+## App updates
+
+After installing a build with the updater, open Hisaab Kitaab to check for new releases. Choose **Install update** to download and verify the signed APK. Android may first ask you to allow app installs from Hisaab Kitaab and will ask you to confirm the update. Optional updates can wait. Major releases and releases that raise the minimum supported version require an update to continue once detected, including after closing and reopening the app.
+
 ## Privacy
 
 | | |
 |---|---|
-| **No internet permission** | The app cannot send your data anywhere. You can check this in the [manifest](app/src/main/AndroidManifest.xml). |
+| **Internet for updates** | The app checks and downloads official releases from GitHub. Financial records and bank alerts stay on the phone. |
 | **No SMS permission** | And no account, no ads and no analytics. |
 | **Encrypted on the phone** | SQLCipher, with a key held in the Android Keystore. |
 | **Messages are thrown away** | Only the facts of a payment are kept, never the text. |

@@ -29,11 +29,51 @@ jobs:
           if gh release view "v$version" >/dev/null 2>&1; then echo "v$version is already published"; exit 0; fi
           (cd dist && sha256sum -c HisaabKitaab.apk.sha256)
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
-          # A new version is published once its signed APK is in dist. Until then there is nothing to release.
-          if ! "$aapt" dump badging dist/HisaabKitaab.apk | grep "versionName='$version'" > /dev/null; then echo "::notice::v$version waits for its signed APK in dist, see docs/releasing.md"; exit 0; fi
-          "$aapt" dump xmltree dist/HisaabKitaab.apk --file AndroidManifest.xml > manifest.txt
-          # Capture requires the system notification listener. Direct SMS, network and accessibility access stay out.
+          apk=dist/HisaabKitaab.apk
+          version_code=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts)
+          "$aapt" dump badging "$apk" > badging.txt
+          # Until the signed APK matches the source version, there is nothing new to publish.
+          if ! grep -F "package: name='com.example.hisaabkitaab' versionCode='$version_code' versionName='$version'" badging.txt > /dev/null; then
+            echo "::notice::v$version waits for its signed APK in dist, see docs/releasing.md"
+            exit 0
+          fi
+          "${aapt%/*}/apksigner" verify --print-certs "$apk" > certificates.txt
+          certificate=$(sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' certificates.txt | sort -u)
+          test "$certificate" = d883665683cad65d84a02a071545cd1960c3758534cdedc04fb5ce58be8a9ce0
+          "$aapt" dump xmltree "$apk" --file AndroidManifest.xml > manifest.txt
           grep -F 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' manifest.txt > /dev/null
-          if grep -E 'android.permission.(BIND_ACCESSIBILITY_SERVICE|READ_SMS|RECEIVE_SMS|INTERNET)' manifest.txt; then exit 1; fi
+          grep -F 'android.permission.INTERNET' manifest.txt > /dev/null
+          grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' manifest.txt > /dev/null
+          if grep -E 'android.permission.(BIND_ACCESSIBILITY_SERVICE|READ_SMS|RECEIVE_SMS)' manifest.txt; then exit 1; fi
+          min_sdk=$(sed -nE "s/^(minSdkVersion|sdkVersion):'([0-9]+)'$/\2/p" badging.txt)
+          python3 - "$version" "$version_code" "$min_sdk" <<'PYUPDATE'
+          import hashlib
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          version, code, sdk = sys.argv[1:]
+          code, sdk = int(code), int(sdk)
+          floor = int(Path("dist/min-supported-version-code").read_text().strip())
+          apk = Path("dist/HisaabKitaab.apk")
+          size = apk.stat().st_size
+          if (not re.fullmatch(r"(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})", version)
+                  or not 0 <= floor <= code <= 2_100_000_000 or code == 0 or sdk < 1
+                  or not 0 < size <= 128 * 1024 * 1024):
+              sys.exit("Invalid update metadata")
+          digest = hashlib.sha256()
+          with apk.open("rb") as source:
+              for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          Path("HisaabKitaab-update.json").write_text(json.dumps({
+              "version": version,
+              "versionCode": code,
+              "minimumSupportedVersionCode": floor,
+              "minSdk": sdk,
+              "size": size,
+              "sha256": digest.hexdigest(),
+          }) + "\n")
+          PYUPDATE
           awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          gh release create "v$version" dist/HisaabKitaab.apk dist/HisaabKitaab.apk.sha256 --target "$GITHUB_SHA" --title "Hisaab Kitaab $version" --notes-file notes.md
+          gh release create "v$version" "$apk" dist/HisaabKitaab.apk.sha256 HisaabKitaab-update.json --target "$GITHUB_SHA" --title "Hisaab Kitaab $version" --notes-file notes.md

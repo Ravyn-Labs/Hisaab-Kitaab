@@ -899,7 +899,7 @@
     <string name="version">Version %1$s</string>
     <string name="build_with_capture">This version can read alerts from the sources you choose.</string>
     <string name="build_without_capture">This version cannot read notifications. Paste, share or add by hand.</string>
-    <string name="about_privacy">No internet access, no account and no ads. Records stay encrypted on this phone.</string>
+    <string name="about_privacy">Records stay encrypted on this phone. Internet access is used for app updates only.</string>
 
     <!-- A payment, recorded or waiting -->
     <string name="paid">Paid</string>
@@ -935,7 +935,7 @@
     <string name="intro_approve">You approve each one</string>
     <string name="intro_approve_help">Nothing is saved without you</string>
     <string name="intro_private">It stays on this phone</string>
-    <string name="intro_private_help">The app has no internet access</string>
+    <string name="intro_private_help">Bank notifications are processed on this phone</string>
     <string name="intro_off">Turn it off any time</string>
     <string name="intro_off_help">In Settings</string>
     <string name="intro_set_up">Set it up</string>
@@ -981,6 +981,16 @@
     <plurals name="rows_left_out"><item quantity="one">%1$d row will be left out</item><item quantity="other">%1$d rows will be left out</item></plurals>
     <string name="not_reconciled">Imported rows are kept, but this account will not be marked as checked.</string>
     <string name="start_with">Start this account with %1$s, as the statement does</string>
+    <string name="update_available">Update %1$s available</string>
+    <string name="update_required">Update %1$s required</string>
+    <string name="update_optional_help">Install the latest Hisaab Kitaab release from Ravyn Labs, or come back to it later.</string>
+    <string name="update_required_help">Install the latest Hisaab Kitaab release to continue. Android will ask you to confirm the installation.</string>
+    <string name="update_downloading">Downloading and verifying the update…</string>
+    <string name="update_download_failed">The download could not be completed or verified. Try again.</string>
+    <string name="update_install_failed">The installer could not open. If Android asks, allow app installs from Hisaab Kitaab, then try again.</string>
+    <string name="update_ready">The update is ready. Confirm the installation in Android.</string>
+    <string name="update_install">Install update</string>
+    <string name="update_later">Later</string>
     <string name="prompt_reminders_title">Allow Hisaab Kitaab reminders?</string>
     <string name="prompt_reminders_body">Get a notification when a payment is ready to review or a bill is due.</string>
     <string name="prompt_capture_title">Read bank alerts automatically?</string>

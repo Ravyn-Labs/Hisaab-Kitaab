@@ -20,6 +20,9 @@ The app is signed by the holder of the release key. The key is never stored in t
 
    On a Mac, use `shasum -a 256` in place of `sha256sum`.
 
-4. Commit both files to `main`. CI builds and tests, checks the version, the checksum and the permissions, and publishes the release.
+4. Review [dist/min-supported-version-code](../dist/min-supported-version-code). Leave it at its existing value for an ordinary update. Raise it only when builds below that Android version code must update to keep using the app. For example, setting it to the newly released version code makes the release required for every older build that supports the updater. Keep the floor on later releases so someone who skipped the required release is still prompted. A higher major version (for example, 0.x to 1.x) is also required. Test downloads before raising the floor. Once detected, the requirement survives reopening the app until it is updated or a reachable release changes the policy.
+5. Commit the signed APK, its checksum and any release metadata changes to main. CI checks the production signature, version, checksum and permissions, then publishes the release with HisaabKitaab-update.json. The app checks the latest stable release for this generated file.
 
 Until the signed file is there, CI reports that the version is waiting and publishes nothing.
+
+Users of builds without the updater must download and install the first release that includes it.

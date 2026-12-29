@@ -8,7 +8,7 @@ Everything a new developer or AI assistant needs to carry on with this app. Writ
 
 ## What this is
 
-Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pakistan. It records what one person earns, spends, moves, lends and sets aside. There is no account, no server and no internet permission.
+Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pakistan. It records what one person earns, spends, moves, lends and sets aside. There is no account or app server. The GitHub build uses network access for app updates only.
 
 - Kotlin, Jetpack Compose, Material 3. Room with SQLCipher, so the database is encrypted. Android 8.0 and later (minSdk 26, compileSdk 36).
 - Money is always a whole number of paisa in a `Long`. Never use floating point for money.
@@ -44,7 +44,7 @@ Hisaab Kitaab is an offline money tracker for Android, for everyday people in Pa
 
 These must stay true after every change.
 
-- No internet permission, and no permission to read SMS.
+- Internet is used only by the official GitHub updater. SMS capture uses opt-in notification access.
 - Nothing is recorded without the user confirming it.
 - The text of a bank message is never stored or logged, only the few facts read from it.
 - Existing records and older backups keep working. Every new database shape gets a new version number.

@@ -1,6 +1,7 @@
-# Privacy (draft, describes version 0.1.0; needs owner contact details and review before release)
+# Privacy (draft, needs owner contact details and review before release)
 
-- Records stay on the device in an encrypted database. There is no account, server, analytics or advertising, and the app has no internet permission.
+- Records stay on the device in an encrypted database. There is no account, app server, analytics or advertising.
+- The app contacts GitHub to check for official releases when it opens and to download an update you request. These requests contain no financial records, captured messages, or app account identifiers. GitHub receives ordinary connection information such as the IP address.
 - Notification capture is off by default and requires your agreement and Android notification access. When on, it reads notifications only from the bank and wallet apps you choose. For your SMS app, it reads only messages from the senders you add, such as your bank. Before you agree, the known apps and numbers of banks you have accounts at, or whose app is on this phone, are listed and ticked, and you can untick any of them. After that nothing is added for you. Other messages are discarded without being processed. The text is processed in memory and discarded. The app keeps the amount, direction, last account digits, merchant, time, source app, the SMS senders you add and one-way hashes used to spot duplicates.
 - A PDF statement is read on the device, in a separate process without permissions or files. It is held in memory only; the document, its text and its password are not kept. Only the rows you import are saved.
 - An email or message you share to the app is read on the device and discarded in the same way. Links, pictures and attachments in it are never opened. The app has no access to your mailbox.

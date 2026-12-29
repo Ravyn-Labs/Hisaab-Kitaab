@@ -4,6 +4,7 @@
 
 - Review now recognizes incoming wallet payments such as NayaPay Bill Split repayments, even when the notification title says “paid”. It filters out more requests and reminders and leaves conflicting directions open for you to check.
 - Recent activity keeps bank icons with the correct amounts when entries move. Entries with identical timestamps keep a consistent order.
+- Check for updates from Ravyn Labs when the app opens. Optional updates can wait, and required updates use Android’s installer after the APK is verified. Install this release manually once to get the updater.
 
 ## 0.7.3
 
