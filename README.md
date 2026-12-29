@@ -84,16 +84,35 @@ Nothing is recorded until you say so, and nothing leaves the phone.
 
 ## Install
 
-1. On your phone, tap **Download for Android** above.
-2. Open the file. Android asks once to allow installs from your browser.
+1. On your phone, tap **Download for Android** above or download `HisaabKitaab.apk` from the [official Ravyn Labs release](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest).
+2. Open the APK. If Android asks, allow your browser to install apps from this source. If Play Protect offers to scan the APK, let it finish.
+3. Tap **Install**. Once installation finishes, you can turn off **Allow from this source** for your browser.
 
-The app is not on the Play Store, so Android may say that it does not know the developer. New versions install over old ones and keep your records. Removing the app deletes them, so make a backup first.
+Install updates over your existing copy to keep your records. Uninstalling deletes them, so make a backup first.
+
+### If Google Play Protect shows a warning
+
+Hisaab Kitaab is distributed through GitHub, outside the Google Play Store. It also offers **optional notification access** to pick up bank alerts on your phone. Google may run extra checks on apps from outside the Play Store that request sensitive permissions. You can use Hisaab Kitaab without granting notification access.
+
+**Keep Play Protect on whenever possible.** If it blocks installation or identifies the APK as harmful, stop and [report the exact warning](https://github.com/Ravyn-Labs/Hisaab-Kitaab/issues). Leave personal and banking details out of screenshots. The official APK is signed, and each release includes a SHA-256 checksum you can compare with your download.
+
+<details>
+<summary><b>How to turn Google Play Protect off and back on</b></summary>
+
+This setting affects every app on your phone. [Google recommends keeping it on](https://support.google.com/googleplay/answer/2812853). You can allow browser installs or grant notification access separately.
+
+1. Open the **Google Play Store** and tap your **profile picture** in the top right.
+2. Tap **Play Protect → Settings** (the gear icon).
+3. To pause scanning, switch **Scan apps with Play Protect** off and confirm if prompted.
+4. **Turn it back on immediately** after the installation attempt, even if it failed. Return to the same screen, switch **Scan apps with Play Protect** on, then go back to **Play Protect** and tap **Scan**.
+
+</details>
 
 ### Automatic bank alerts
 
 In Hisaab Kitaab, open **Settings → Capture and reminders → Notification capture**. Choose your bank apps and SMS senders, then grant **notification access** in Android. New supported alerts appear in **Review** for you to approve. SMS capture needs your default messaging app to show the message in a notification.
 
-Android may restrict notification access for an app installed from a browser. If Android offers **Allow restricted settings** for the official signed APK you trust, follow [Google’s instructions](https://support.google.com/android/answer/12623953) and return to grant notification access. Play Protect may warn or block installation on some devices. You can also paste or share alerts.
+Android may restrict notification access for an app installed from a browser. If Android offers **Allow restricted settings** for the official signed APK you trust, follow [Google’s instructions](https://support.google.com/android/answer/12623953) and return to grant notification access. You can also paste or share alerts.
 
 ## App updates
 
