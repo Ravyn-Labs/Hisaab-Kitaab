@@ -18,9 +18,9 @@
 
 ## The film
 
-<a href="docs/film/hisaab-kitaab.mp4"><img src="docs/images/film.webp" width="100%" alt="The launch film. A bank message opens into a payment, the payment is approved, and it lands on the scale as a weight."></a>
+<img src="docs/images/film.webp" width="100%" alt="The launch film. A bank message opens into a payment, the payment is approved, and it lands on the scale as a weight.">
 
-<div align="center"><b><a href="docs/film/hisaab-kitaab.mp4">▶ Watch it with sound</a></b> · 33 seconds · The bank, names and amounts are invented</div>
+<div align="center"><b><a href="docs/film/hisaab-kitaab.mp4?raw=true">Download it with sound</a></b> · 33 seconds, 9 MB · The bank, names and amounts are invented</div>
 
 ## Why a scale
 
@@ -155,7 +155,7 @@ Ideas, bug reports and bank alert formats are welcome. Start with [Contributing]
 
 The code is free software under the [GNU General Public License, version 3](LICENSE). You may use, change and share it, and a version you share must come with its code.
 
-The name, the mark and the launch film stay with the authors, see the [notice](licenses/NOTICE.md). Libraries, font and music have [their own licences](licenses/README.md). Bank names and logos belong to their owners, and the app is not connected to any bank.
+The name, the mark and the launch film stay with the authors, see the [notice](docs/notice.md). Libraries, font and music have [their own licences](docs/third-party.md). Bank names and logos belong to their owners, and the app is not connected to any bank.
 
 <img src="docs/images/awning.svg" width="100%" alt="">
 

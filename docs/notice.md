@@ -22,4 +22,4 @@ A changed version needs its own name and icon. Saying that it is based on Hisaab
 
 Names and logos of banks and wallets belong to their owners. The app is not connected to any bank.
 
-The licences of the libraries and the font are in [licenses](README.md).
+The licences of the libraries and the font are in [third-party licences](third-party.md).

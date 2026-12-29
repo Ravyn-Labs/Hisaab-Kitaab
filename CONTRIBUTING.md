@@ -34,4 +34,4 @@ Use invented names, amounts and account numbers in issues, tests and pictures. T
 
 ## Licence of your work
 
-The code is under the [GNU GPL, version 3](LICENSE). By opening a pull request you agree that your part is shared under the same licence. Add only libraries, fonts and pictures whose licence allows this, and list them in [licenses](licenses/README.md).
+The code is under the [GNU GPL, version 3](LICENSE). By opening a pull request you agree that your part is shared under the same licence. Add only libraries, fonts and pictures whose licence allows this, and list them in [licenses](docs/third-party.md).
