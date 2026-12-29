@@ -1,5 +1,7 @@
 package com.example.hisaabkitaab.feature
 
+import android.graphics.Bitmap
+import com.example.hisaabkitaab.domain.capture.BankSender
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -40,12 +42,23 @@ fun freeName(name: String, used: List<String>): String { val u = used.map { it.t
 /** The user's accounts by name, for lists that only know what an account is called. */
 val LocalAccountKinds = staticCompositionLocalOf<Map<String, AccountKind>> { emptyMap() }
 
+@Composable
+internal fun institutionBitmap(bank: BankSender?): Bitmap? {
+    val context = LocalContext.current
+    if (bank == null) return null
+    // Restarting a producer alone keeps its previous bitmap when a row changes banks.
+    return key(bank) {
+        produceState(BankFace.ready(bank)) {
+            if (value == null) value = withContext(Dispatchers.IO) { BankFace.of(context, bank, null) }
+        }.value
+    }
+}
+
 /** An account's face: its bank's own app icon when that app is on this phone, else the initials. Cash and cards of no known bank get a plain sign. */
 @Composable
 fun InstitutionIcon(name: String, kind: AccountKind, size: Dp = 36.dp) {
-    val context = LocalContext.current; val bank = remember(name, kind) { if (kind == AccountKind.CASH || kind == AccountKind.BROKER) null else BankSenders.of(name) }
-    val icon by produceState(BankFace.ready(bank), bank) { if (value == null && bank != null) value = withContext(Dispatchers.IO) { BankFace.of(context, bank, null) } }
-    val shown = icon; val shape = RoundedCornerShape(size * .28f)
+    val bank = remember(name, kind) { if (kind == AccountKind.CASH || kind == AccountKind.BROKER) null else BankSenders.of(name) }
+    val shown = institutionBitmap(bank); val shape = RoundedCornerShape(size * .28f)
     if (shown != null) return Image(remember(shown) { shown.asImageBitmap() }, null, Modifier.size(size).clip(shape))
     Box(Modifier.size(size).clip(shape).background(LocalAccents.current.tile).clearAndSetSemantics { }, Alignment.Center) {
         val written = kind == AccountKind.BANK || kind == AccountKind.DIGITAL_WALLET

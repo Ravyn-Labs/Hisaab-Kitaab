@@ -106,3 +106,4 @@
 | 101 | The caption stands at the foot of the opening from the start, as a picture Android shows by itself | Under the name it would come too late to be read without a longer wait. |
 | 102 | Review has no capture status and no split buttons on its cards | The owner wants Review as it was: only the payments. Both are still one or two taps away. |
 | 103 | Read “sent you” and “you sent” alongside the account owner's side, before single words | Wallet titles can say “paid” when someone else paid the user. Conflicting roles leave the direction open for review. |
+| 104 | Recent activity keeps each row with its entry and each loaded icon with its bank. Entry ID breaks exact time ties. | A new first row can otherwise inherit the wrong icon. Identical timestamps also need a consistent order across list sizes. |

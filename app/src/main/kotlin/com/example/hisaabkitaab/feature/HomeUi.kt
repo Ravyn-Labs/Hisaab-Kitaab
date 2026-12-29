@@ -387,7 +387,12 @@ private fun GroupRow(g: Group, side: Side, largest: Long, total: Long, counts: M
 private fun DayCard(day: Long, rows: List<ActivityRow>, act: HomeActions) = Column(Modifier.padding(horizontal = Edge).padding(bottom = 6.dp)) {
     Text(shortDay(day), Modifier.offset(y = (-3).dp).padding(start = 4.dp, bottom = 2.dp).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
     Column(Modifier.fillMaxWidth().card()) {
-        rows.forEachIndexed { i, r -> if (i > 0) Rule(66.dp); EntryLine(r, null, act) }
+        rows.forEachIndexed { i, r ->
+            key(r.id) {
+                if (i > 0) Rule(66.dp)
+                EntryLine(r, null, act)
+            }
+        }
     }
 }
 
