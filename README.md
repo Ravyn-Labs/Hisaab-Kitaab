@@ -90,23 +90,17 @@ Nothing is recorded until you say so, and nothing leaves the phone.
 
 Install updates over your existing copy to keep your records. Uninstalling deletes them, so make a backup first.
 
-### If Google Play Protect shows a warning
+### If you can’t install the APK
 
-Hisaab Kitaab is distributed through GitHub, outside the Google Play Store. It also offers **optional notification access** to pick up bank alerts on your phone. Google may run extra checks on apps from outside the Play Store that request sensitive permissions. You can use Hisaab Kitaab without granting notification access.
+If Play Protect identifies the APK as harmful, stop and [report the warning](https://github.com/Ravyn-Labs/Hisaab-Kitaab/issues).
 
-**Keep Play Protect on whenever possible.** If it blocks installation or identifies the APK as harmful, stop and [report the exact warning](https://github.com/Ravyn-Labs/Hisaab-Kitaab/issues). Leave personal and banking details out of screenshots. The official APK is signed, and each release includes a SHA-256 checksum you can compare with your download.
+If the [official APK](https://github.com/Ravyn-Labs/Hisaab-Kitaab/releases/latest) won’t install and there’s no harmful-app warning, you can temporarily turn off Google Play Protect, install the app, then turn it back on.
 
-<details>
-<summary><b>How to turn Google Play Protect off and back on</b></summary>
-
-This setting affects every app on your phone. [Google recommends keeping it on](https://support.google.com/googleplay/answer/2812853). You can allow browser installs or grant notification access separately.
-
-1. Open the **Google Play Store** and tap your **profile picture** in the top right.
+1. Open the **Google Play Store** and tap your **profile picture**.
 2. Tap **Play Protect → Settings** (the gear icon).
-3. To pause scanning, switch **Scan apps with Play Protect** off and confirm if prompted.
-4. **Turn it back on immediately** after the installation attempt, even if it failed. Return to the same screen, switch **Scan apps with Play Protect** on, then go back to **Play Protect** and tap **Scan**.
-
-</details>
+3. Turn off **Scan apps with Play Protect** and confirm if prompted.
+4. Open `HisaabKitaab.apk` from **Downloads** and tap **Install**.
+5. Return to **Play Store → Profile → Play Protect → Settings** and turn **Scan apps with Play Protect** back on immediately, even if installation failed.
 
 ### Automatic bank alerts
 
