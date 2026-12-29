@@ -43,6 +43,23 @@ class LedgerDatabaseTest {
     private suspend fun totals() = db.ledger().periodTotals(LocalDate.of(2026, 3, 1).toEpochDay(), LocalDate.of(2026, 4, 1).toEpochDay()).first()
     private val details = EntryDetails(day, "Secret Cafe Marker")
 
+    @Test fun activityBreaksExactTimeTiesConsistently() = runBlocking {
+        val dao = db.ledger()
+        val opening = dao.entry(dao.activity("", 1).first().single().id)!!
+        val postings = dao.postings(opening.id)
+        suspend fun add(id: String, time: Long) {
+            dao.insertEntry(opening.copy(id = id, logicalEventId = id, idempotencyKey = id,
+                epochDay = day.plusDays(1).toEpochDay(), createdAt = time, occurredAt = time))
+            dao.insertPostings(postings.map { it.copy(entryId = id) })
+        }
+        val time = opening.createdAt + 1
+        listOf("b", "c", "a").forEach { add(it, time) }
+        assertEquals(listOf("c", "b", "a"), dao.activity("", 3).first().map { it.id })
+        add("new", time + 1)
+        assertEquals(listOf("new", "c", "b"), dao.activity("", 3).first().map { it.id })
+        assertEquals(listOf("new", "c", "b", "a"), dao.activity("", 4).first().map { it.id })
+    }
+
     @Test fun persistsAcrossReopenAndIsEncrypted() = runBlocking {
         repo.post(EntryCommand.Expense(bank, 120_000, "food"), details, "k1")
         val path = context.getDatabasePath(name)

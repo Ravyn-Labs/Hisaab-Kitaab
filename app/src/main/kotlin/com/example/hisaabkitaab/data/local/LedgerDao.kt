@@ -149,7 +149,7 @@ interface LedgerDao {
           AND (:query = '' OR instr(lower(title), lower(:query)) > 0 OR instr(lower(notes), lower(:query)) > 0
             OR instr(lower(accountNames), lower(:query)) > 0 OR instr(lower(categoryName), lower(:query)) > 0
             OR instr(lower(people), lower(:query)) > 0)
-        ORDER BY epochDay DESC, at DESC, createdAt DESC LIMIT :limit""")
+        ORDER BY epochDay DESC, at DESC, createdAt DESC, id DESC LIMIT :limit""")
     @RewriteQueriesToDropUnusedColumns
     fun activity(
         query: String, limit: Int, types: List<EntryType> = EntryType.entries, accountId: String? = null, categoryId: String? = null,
