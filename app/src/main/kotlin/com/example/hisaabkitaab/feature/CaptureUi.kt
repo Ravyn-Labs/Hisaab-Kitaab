@@ -245,7 +245,7 @@ internal fun CaptureSection(settings: CaptureSettings, accounts: List<String>, r
         { Text(stringResource(R.string.capture)) },
         Modifier.toggleable(active, role = Role.Switch) { if (it) enable() else settings.setEnabled(false) },
         supportingContent = { Text(statusText(v.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-        leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingContent = { Icon(Icons.Outlined.NotificationsActive, null, tint = if (v.status == CaptureStatus.ON || v.status == CaptureStatus.OFF) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color(0xFFD58A00)) },
         trailingContent = { Switch(active, null) },
         colors = ListItemDefaults.colors(MaterialTheme.colorScheme.background)
     )
@@ -398,15 +398,15 @@ private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (B
     var name by rememberSaveable { mutableStateOf("") }
     val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders)
     val submit = { if (add(name)) name = "" }
-    // Closing with a sender still typed would lose it unnoticed, so the button adds it first.
-    AlertDialog({ if (!usable || known) close() }, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
-        dismissButton = { if (usable && !known) TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
+    val leaveSender = guardDiscard(usable && !known, close)
+    AlertDialog(leaveSender, { if (usable && !known) TextButton(submit) { Text(stringResource(R.string.add)) } else TextButton(close) { Text(stringResource(R.string.close)) } },
+        dismissButton = { if (usable && !known) TextButton(leaveSender) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.capture_senders)) }, text = {
         // One list, so everything can be scrolled to when the keyboard leaves little room.
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item("name") { OutlinedTextField(name, { name = it.take(SmsSender.MAX) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.capture_sender)) }, singleLine = true, isError = known,
                 supportingText = if (known) { { Text(stringResource(R.string.capture_sender_known)) } } else null, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { submit() })) }
             items(senders.filter { BankSenders.ofSender(it) == null }.sortedBy { it.lowercase() }, key = { "s$it" }) { s ->
-                ListItem({ Text(s) }, trailingContent = { TextButton({ remove(s) }) { Text(stringResource(R.string.remove)) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
+                ListItem({ Text(s) }, trailingContent = { ConfirmRemoval(R.string.remove, R.string.remove_sender_confirm) { remove(s) } }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) }
             item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }
             fun banks(title: Int, list: List<BankSender>) { if (list.isEmpty()) return
                 item("t$title") { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall) }

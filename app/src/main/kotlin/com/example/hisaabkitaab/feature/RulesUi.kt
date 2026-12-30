@@ -89,14 +89,15 @@ private fun RuleEditor(vm: LedgerViewModel, r: RuleEntity?, accounts: List<Accou
     val none = stringResource(R.string.no_change)
     val options = categories.filter { it.direction == if (income) CategoryDirection.INCOME else CategoryDirection.EXPENSE }
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    AlertDialog(close, { TextButton({ vm.saveRule(built); close() }, enabled = built.isUsable && rangeOk) { Text(stringResource(R.string.save)) } }, dismissButton = {
-        if (r != null) TextButton({ vm.deleteRule(r.id); close() }) { Text(stringResource(R.string.delete)) }
-        TextButton(close) { Text(stringResource(R.string.cancel)) }
+    val leaveForm = guardEdits(close, merchant, prefix, income, category, account, fund, title, min, max)
+    AlertDialog(leaveForm, { TextButton({ vm.saveRule(built); close() }, enabled = built.isUsable && rangeOk) { Text(stringResource(R.string.save)) } }, dismissButton = {
+        if (r != null) ConfirmRemoval(R.string.delete, R.string.remove_rule_confirm) { vm.deleteRule(r.id); close() }
+        TextButton(leaveForm) { Text(stringResource(R.string.cancel)) }
     }, title = { Text(stringResource(if (r == null) R.string.add_rule else R.string.edit_rule)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             if (hintOnly) Text(ruleName(r!!)) else {
                 Text(stringResource(R.string.rule_when), style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!income, { income = false; category = null }, { Text(stringResource(R.string.expense)) }); FilterChip(income, { income = true; category = null; fund = null }, { Text(stringResource(R.string.income)) }) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!income, { income = false; category = null }, { Text(stringResource(R.string.expense)) }); FilterChip(income, { income = true; category = null; fund = null }, { Text(stringResource(R.string.import_income)) }) }
                 OutlinedTextField(merchant, { merchant = it.take(60) }, label = { Text(stringResource(R.string.rule_merchant)) }, singleLine = true)
                 Row(Modifier.fillMaxWidth().clickableRow { prefix = !prefix }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(prefix, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.rule_prefix)) }
                 OutlinedTextField(min, { min = it.amountInput() }, label = { Text(stringResource(R.string.min_amount)) }, singleLine = true, isError = !rangeOk, visualTransformation = AmountGrouping, keyboardOptions = number)

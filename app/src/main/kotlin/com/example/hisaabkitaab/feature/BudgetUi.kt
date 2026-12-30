@@ -33,11 +33,12 @@ fun BudgetDialog(vm: LedgerViewModel, categories: List<CategoryEntity>, current:
     val parsed = Money.parse(limit)
     val overall = stringResource(R.string.overall_spending)
     val options = listOf(BudgetEntity.OVERALL) + categories.filter { it.direction == CategoryDirection.EXPENSE }.map { it.id }
-    AlertDialog(close, {
+    val leaveForm = guardEdits(close, scope, limit)
+    AlertDialog(leaveForm, {
         TextButton({ tried = true; (parsed as? Money.ParseResult.Ok)?.let { vm.setBudget(scope, it.minor); close() } }) { Text(stringResource(R.string.save)) }
     }, dismissButton = {
-        if (current != null) TextButton({ vm.removeBudget(current.scope); close() }) { Text(stringResource(R.string.remove)) }
-        TextButton(close) { Text(stringResource(R.string.cancel)) }
+        if (current != null) ConfirmRemoval(R.string.remove, R.string.remove_budget_confirm) { vm.removeBudget(current.scope); close() }
+        TextButton(leaveForm) { Text(stringResource(R.string.cancel)) }
     }, title = { Text(stringResource(R.string.set_budget)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (current == null) Picker(stringResource(R.string.budget_for), options, scope, { id -> categories.find { it.id == id }?.name ?: overall }, false) { scope = it }

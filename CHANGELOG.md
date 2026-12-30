@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.7
+
+- Choose I lent money or I borrowed money when adding a loan. Open the original transaction or the person’s profile to record full or partial repayments.
+- See each loan’s remaining balance and repayment history. Link a matching bank alert to a new or existing repayment without counting it twice.
+- Home now pairs Received with Spent. Amounts, dates and labels are more consistent across the app.
+- Settings shows the installed version and last successful update check. Capture and backup status are easier to find.
+- Added safeguards for unsaved edits, destructive actions and copying hidden amounts.
+
 ## 0.7.6
 
 - A red dot on Settings reminds you when an update is available, even after you choose Later or cancel installation.

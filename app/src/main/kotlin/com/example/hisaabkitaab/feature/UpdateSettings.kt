@@ -1,6 +1,8 @@
 package com.example.hisaabkitaab.feature
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -50,6 +52,15 @@ internal fun PendingUpdateRow() {
 internal fun CheckUpdatesRow(updates: UpdateViewModel = viewModel()) {
     val status by updates.checkStatus.collectAsStateWithLifecycle()
     CheckUpdatesRow(status, updates::checkNow)
+    val checked by updates.lastSuccess.collectAsStateWithLifecycle()
+    val version = stringResource(R.string.version, com.example.hisaabkitaab.BuildConfig.VERSION_NAME)
+    val details = if (checked == 0L) version else {
+        val time = java.time.Instant.ofEpochMilli(checked).atZone(java.time.ZoneId.systemDefault())
+        version + " · " + stringResource(R.string.last_checked, dayLabel(time.toLocalDate().toEpochDay()),
+            android.text.format.DateFormat.getTimeFormat(androidx.compose.ui.platform.LocalContext.current).format(java.util.Date(checked)))
+    }
+    Text(details, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+
 }
 
 @Composable

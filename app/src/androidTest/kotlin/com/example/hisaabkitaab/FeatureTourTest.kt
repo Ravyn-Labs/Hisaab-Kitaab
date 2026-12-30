@@ -26,7 +26,7 @@ class FeatureTourTest : ScreenTest() {
 
     @Test fun editThenReverse() {
         expense("500", "Milk"); assertEquals(9_950_000, balance("Bank"))
-        tab("Activity"); tap("Milk"); tap("Edit"); wait("Edit transaction"); type("Amount", "750.25"); saved(); wait("Updated")
+        tab("Activity"); tap("Milk"); tap("Edit"); wait("Edit transaction"); type("Amount", "750.25"); saved(); wait("Transaction updated")
         assertEquals(9_924_975, balance("Bank"))
         tap("Milk"); wait("Edited 1 time"); tap("Reverse"); wait("Reverse this transaction?"); tap("Reverse"); wait("Transaction reversed"); assertEquals(10_000_000, balance("Bank"))
     }
@@ -36,7 +36,7 @@ class FeatureTourTest : ScreenTest() {
         openMore("Split bill"); wait("Total bill"); type("Total bill", "1000"); pick("Paid from", "Bank"); type("Person's name", "Ali"); tap("Add"); type("Person's name", "Sara"); tap("Add")
         pick("Category", "Restaurant"); saved(); wait("Split breakdown"); tap("Close")
         assertEquals(setOf(33_333L), people().map { it.owesMe }.toSet()); assertEquals(9_900_000, balance("Bank"))
-        messageGone(); tab("Wallets"); reveal("Ali"); tap("Ali"); tap("Paid back to me"); wait("Received in"); type("Amount", "999"); pick("Received in", "Cash"); save(); wait("more than is owed")
+        messageGone(); tab("Wallets"); reveal("Ali"); tap("Ali"); tap("Paid back to me"); wait("Received into"); type("Amount", "999"); pick("Received into", "Cash"); save(); wait("more than is owed")
         type("Amount", "333.33"); saved(); assertEquals(33_333, balance("Cash")); assertEquals(0L, people().single { it.name == "Ali" }.owesMe)
     }
     @Test fun recurringSplitReusesSharesAndSettlesFromBreakdown() {
@@ -68,9 +68,9 @@ class FeatureTourTest : ScreenTest() {
         saved()
         wait("Split breakdown")
 
-        ui.onAllNodes(hasText("Mark paid") and hasClickAction()).onFirst().performScrollTo().press()
-        wait("Received in")
-        pick("Received in", "Cash")
+        ui.onAllNodes(hasText("Mark as paid") and hasClickAction()).onFirst().performScrollTo().press()
+        wait("Received into")
+        pick("Received into", "Cash")
         saved()
         wait("Paid")
         assertEquals(10_000, balance("Cash"))
@@ -79,7 +79,7 @@ class FeatureTourTest : ScreenTest() {
         wait("Incoming bank alert")
         ui.onNode(hasText("Incoming bank alert") and hasClickAction()).performScrollTo().press()
         ui.onNode(hasText("Sara", substring = true) and hasClickAction() and hasAnyAncestor(isPopup())).press()
-        pick("Received in", "Bank")
+        pick("Received into", "Bank")
         val repaymentDialog = isDialog() and hasAnyDescendant(hasText("Incoming bank alert"))
         ui.onNode(hasText("Link bank alert") and hasClickAction() and hasAnyAncestor(repaymentDialog)).press()
         gone("Incoming bank alert")
@@ -87,10 +87,36 @@ class FeatureTourTest : ScreenTest() {
         runBlocking { assertEquals(DraftStatus.CONFIRMED, services.db.capture().draft("sara-alert")?.status) }
     }
 
+    @Test fun settleOriginalLoanWithBankAlert() {
+        val bank = account("Bank")
+        runBlocking {
+            val person = services.ledger.ensurePerson("Sara")
+            post(EntryCommand.Lend(bank, services.ledger.account(PersonBalance.receivable(person))!!, 20_000), "Tuition")
+            services.db.capture().insert(CaptureDraftEntity("loan-alert", "loan-alert", null, "synthetic",
+                com.example.hisaabkitaab.domain.capture.Direction.CREDIT, 20_000, null, null, "SARA", "",
+                System.currentTimeMillis(), LocalDate.now().toEpochDay(), DraftStatus.PENDING, 1))
+        }
+        tab("Activity"); tap("Tuition"); wait("Originally lent")
+        ui.onNode(hasText("Link bank alert") and hasClickAction()).performScrollTo().press()
+        wait("Incoming bank alert")
+        ui.onNode(hasText("Incoming bank alert") and hasClickAction()).performScrollTo().press()
+        ui.onNode(hasText("Sara", substring = true) and hasClickAction() and hasAnyAncestor(isPopup())).press()
+        pick("Received into", "Bank")
+        val dialog = isDialog() and hasAnyDescendant(hasText("Incoming bank alert"))
+        ui.onNode(hasText("Link bank alert") and hasClickAction() and hasAnyAncestor(dialog)).press()
+        gone("Incoming bank alert"); wait("Settled"); wait("Repayment history")
+        assertEquals(10_000_000L, balance("Bank"))
+        assertEquals(0L, people().single().owesMe)
+        runBlocking { assertEquals(DraftStatus.CONFIRMED, services.db.capture().draft("loan-alert")?.status) }
+    }
+
     @Test fun borrowRepayAndRefund() {
-        openMore("Borrowed"); wait("Received in"); type("Amount", "2000"); pick("Received in", "Cash"); type("Person's name", "Bilal"); saved(); assertEquals(200_000L, people().single().iOwe)
-        openMore("I paid back"); type("Amount", "500"); pick("Paid from", "Cash"); type("Person's name", "bilal"); saved(); assertEquals(150_000L, people().single().iOwe)
-        expense("800", "Shoes", "Shopping"); tab("Activity"); tap("Shoes"); tap("Add a refund"); wait("Received in"); type("Amount", "900"); pick("Received in", "Bank"); save(); wait("more than the amount left")
+        openMore("Borrowed"); wait("Received into"); type("Amount", "2000"); pick("Received into", "Cash"); type("Person's name", "Bilal"); saved(); assertEquals(200_000L, people().single().iOwe)
+        messageGone(); tab("Wallets"); reveal("Bilal"); tap("Bilal"); tap("Record repayment")
+        type("Amount", "500"); pick("Paid from", "Cash"); saved(); wait("Repayment history")
+        assertEquals(150_000L, people().single().iOwe)
+        androidx.test.espresso.Espresso.pressBack(); tab("Home")
+        expense("800", "Shoes", "Shopping"); tab("Activity"); tap("Shoes"); tap("Add a refund"); wait("Received into"); type("Amount", "900"); pick("Received into", "Bank"); save(); wait("more than the amount left")
         type("Amount", "300"); saved(); assertEquals(9_950_000, balance("Bank"))
         val today = LocalDate.now().toEpochDay(); assertEquals(50_000L, runBlocking { services.db.ledger().periodTotals(today, today + 1).first() }.spending)
     }
@@ -98,7 +124,7 @@ class FeatureTourTest : ScreenTest() {
         tab("Wallets"); reveal("Add a fund"); tap("Add a fund"); type("Name", "Trip"); type("Target (optional)", "-5"); wait("without a minus sign"); type("Target (optional)", "50000"); save()
         reveal("Trip"); tap("Trip"); tap("Set money aside"); type("Amount", "20000"); save(); gone("Free to set aside"); assertEquals(2_000_000, fund("Trip"))
         tap("Take out"); wait("In this fund"); type("Amount", "30000"); save(); wait("There isn't enough in that fund"); type("Amount", "5000"); save(); ui.waitUntilDoesNotExist(hasText("Amount") and hasSetTextAction(), 10_000); assertEquals(1_500_000, fund("Trip"))
-        tap("Spend from this"); wait("Description"); type("Amount", "15001"); pick("Paid from", "Bank"); pick("Category", "Travel"); save(); wait("There isn't enough in that fund"); type("Amount", "15000"); saved()
+        tap("Spend from this"); wait("Description (optional)"); type("Amount", "15001"); pick("Paid from", "Bank"); pick("Category", "Travel"); save(); wait("There isn't enough in that fund"); type("Amount", "15000"); saved()
         assertEquals(0, fund("Trip")); assertEquals(8_500_000, balance("Bank"))
     }
     @Test fun eventsGroupSpending() {
@@ -109,18 +135,18 @@ class FeatureTourTest : ScreenTest() {
     @Test fun regularBillIsPaidOnceAndCanBeSkipped() {
         icon("Settings"); ui.onNodeWithText("Subscriptions and bills").performScrollTo().performClick(); tap("Something else"); save(); wait("Enter a name"); wait("Enter an amount")
         type("Name", "Rent"); type("Usual amount", "25000"); pick("Category", "Housing"); save(); wait("Due today")
-        ui.onAllNodes(hasText("Due today", substring = true) and hasClickAction()).onFirst().performClick(); tap("Record payment"); wait("Description"); pick("Paid from", "Bank"); saved()
+        ui.onAllNodes(hasText("Due today", substring = true) and hasClickAction()).onFirst().performClick(); tap("Record payment"); wait("Description (optional)"); pick("Paid from", "Bank"); saved()
         assertEquals(7_500_000, balance("Bank")); gone("Due today")
     }
     @Test fun rulesFillTheCategory() {
         icon("Settings"); ui.onNodeWithText("Rules").performScrollTo().performClick(); tap("Add a rule"); type("Shop or title", "Imtiaz"); pick("Category", "Groceries"); save(); wait("Imtiaz".lowercase()); icon("Back")
-        openAdd("Expense"); type("Amount", "10"); pick("Paid from", "Bank"); type("Description", "IMTIAZ #22"); wait("Groceries"); saved()
+        openAdd("Expense"); type("Amount", "10"); pick("Paid from", "Bank"); type("Description (optional)", "IMTIAZ #22"); wait("Groceries"); saved()
         assertEquals("Groceries", runBlocking { services.db.ledger().activity("", 1).first().single().categoryName })
     }
     @Test fun pastedAlertBecomesAnEntryOnlyAfterReview() {
-        icon("Review inbox"); tap("Paste bank message"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Read")
+        icon("Review inbox"); tap("Paste bank message"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Scan message")
         wait("Rs. 1,250"); assertEquals(10_000_000, balance("Bank")); tap("Review"); wait("Not a normal payment?"); pick("From", "Bank"); file("Restaurant"); saved(); assertEquals(9_875_000, balance("Bank"))
-        tap("Paste bank message"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Read"); wait("already"); assertEquals(9_875_000, balance("Bank"))
+        tap("Paste bank message"); ui.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("Your account ****1234 was debited PKR 1,250.00 at Test Cafe. Ref TEST-001."); tap("Scan message"); wait("already"); assertEquals(9_875_000, balance("Bank"))
     }
     @Test fun checkingABalanceRecordsTheDifference() {
         tab("Wallets"); tap("Bank"); tap("Check balance"); type("Actual balance", "99,000"); wait("Rs. 1,000"); ui.onNodeWithText("Mark as checked").assertIsNotEnabled()
@@ -140,13 +166,13 @@ class FeatureTourTest : ScreenTest() {
         fun clean(where: String) { ui.waitForIdle(); val shown = ui.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
             n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { Regex("Rs\\. ?\\d").containsMatchIn(it) }; assertEquals(where, emptyList<String>(), shown) }
         clean("Home"); for (t in listOf("Activity", "Wallets", "Insights")) { tab(t); clean(t) }
-        tab("Wallets"); reveal("Ali"); tap("Ali"); clean("Person"); tap("Paid back to me"); wait("Received in"); clean("Paid back to me"); close(); open(); app.ui.setHideAmounts(true)
-        post(EntryCommand.Expense(account("Bank"), 77_700, "food"), "Secret"); openMore("Refund"); wait("Received in"); ui.onNode(hasText("Which expense?") and hasClickAction()).performScrollTo().performClick(); wait("Secret"); clean("Refund list")
+        tab("Wallets"); reveal("Ali"); tap("Ali"); clean("Person"); tap("Record repayment"); wait("Received into"); clean("Record repayment"); close(); open(); app.ui.setHideAmounts(true)
+        post(EntryCommand.Expense(account("Bank"), 77_700, "food"), "Secret"); openMore("Refund"); wait("Received into"); ui.onNode(hasText("Which expense?") and hasClickAction()).performScrollTo().performClick(); wait("Secret"); clean("Refund list")
     }
     @Test fun chartShowsAndSwitchesMonths() {
         val last = LocalDate.now().withDayOfMonth(1).minusMonths(1); post(EntryCommand.Income(account("Cash"), 4_321_000, "income.salary"), "Old pay", last)
         tab("Insights"); reveal("Month by month"); val name = last.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-        val month = hasContentDescription("$name. Received Rs. 43,210. Personal spending Rs. 0.")
+        val month = hasContentDescription("$name. Received Rs. 43,210. Spent Rs. 0.")
         ui.onNode(month).performScrollTo().performClick()
         ui.waitUntilAtLeastOneExists(month and isSelected(), 5_000)
         wait(name); wait("Rs. 43,210")
@@ -156,7 +182,7 @@ class FeatureTourTest : ScreenTest() {
         tap("Add category"); type("Name", "Pets"); save(); reveal("Pets"); wait("Pets"); icon("Back"); icon("Back"); tab("Insights"); wait("25 "); tab("Home"); expense("60", "Cat food", "Pets"); assertEquals(9_994_000, balance("Bank"))
     }
     @Test fun rotationKeepsWhatWasTyped() {
-        openAdd("Expense"); type("Amount", "123.45"); type("Description", "Half done")
+        openAdd("Expense"); type("Amount", "123.45"); type("Description (optional)", "Half done")
         activity.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }; wait("Half done"); wait("123.45")
         activity.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }; wait("Half done"); wait("123.45")
     }

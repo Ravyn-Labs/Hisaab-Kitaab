@@ -65,7 +65,7 @@ fun BrokerScreen(vm: LedgerViewModel, b: BrokerAccount, accounts: List<AccountBa
                 LinearProgressIndicator({ (b.monthMinor.toFloat() / b.targetMinor).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(8.dp), color = MaterialTheme.colorScheme.secondary, drawStopIndicator = {}) } }
             item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { BrokerAct.entries.forEach { a -> if (a == BrokerAct.SEND) Button({ act = a }) { Text(stringResource(a.label)) } else OutlinedButton({ act = a }) { Text(stringResource(a.label)) } } } }
             if (own.isNotEmpty()) { item { SectionTitle(stringResource(R.string.past_values)) }
-                items(own.take(12), key = { it.id }) { v -> Row(verticalAlignment = Alignment.CenterVertically) { Text(shortDate(v.epochDay), Modifier.weight(1f)); Text(money(v.worth), style = MaterialTheme.typography.bodyLarge.merge(Tabular)); TextButton({ vm.removeValue(v.id) }) { Text(stringResource(R.string.remove)) } } } }
+                items(own.take(12), key = { it.id }) { v -> Row(verticalAlignment = Alignment.CenterVertically) { Text(shortDate(v.epochDay), Modifier.weight(1f)); Text(money(v.worth), style = MaterialTheme.typography.bodyLarge.merge(Tabular)); ConfirmRemoval(R.string.remove, R.string.remove_value_confirm) { vm.removeValue(v.id) } } } }
             item { SectionTitle(stringResource(R.string.activity)) }
             if (rows.isEmpty()) item { Empty(stringResource(R.string.no_activity)) }
             items(rows, key = { it.id }) { EntryRow(it, onOpen, withinAccount = b.name) }
@@ -89,12 +89,13 @@ private fun BrokerDialog(vm: LedgerViewModel, b: BrokerAccount, act: BrokerAct, 
     val needs = arrived == null && (act == BrokerAct.SEND || act == BrokerAct.TAKE)
     val fine = minor != null && (!needs || account != null) && (act != BrokerAct.VALUE || waiting != null) && (arrived == null || minor <= arrived.signedMinor)
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    AlertDialog(close, { TextButton({ saving = true; error = null
+    val leaveForm = guardEdits(close, amount, cash, includes, account, day)
+    AlertDialog(leaveForm, { TextButton({ saving = true; error = null
         val end: (CommandResult) -> Unit = { r -> saving = false; if (r is CommandResult.Success) done(r.entryId) else error = failure(r) }
         val date = LocalDate.ofEpochDay(day)
         when { arrived != null -> vm.brokerArrived(b.id, arrived.eventId, minor!!, date, key, end); act == BrokerAct.VALUE -> { vm.setValue(b.id, day, minor!!, waiting!!, includes); done(null) }; act == BrokerAct.TARGET -> { vm.setTarget(b.id, minor!!); done(null) }
             else -> vm.brokerMove(b.id, act, account, minor!!, date, key, end) } }, enabled = fine && !saving) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (arrived != null) R.string.it_arrived else act.label)) }, text = {
+        dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (arrived != null) R.string.it_arrived else act.label)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 if (arrived == null && act == BrokerAct.SEND) Text(stringResource(R.string.broker_send_help)); if (act == BrokerAct.VALUE) Text(stringResource(R.string.broker_value_help))
                 OutlinedTextField(amount, { amount = it.amountInput() }, Modifier.fillMaxWidth(), label = { Text(stringResource(if (arrived != null) R.string.amount_arrived else R.string.amount)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = amount.isNotBlank() && minor == null, supportingText = if (amount.isNotBlank() && minor == null) ({ Text(amountProblem(amount).orEmpty()) }) else null, visualTransformation = AmountGrouping, keyboardOptions = number)

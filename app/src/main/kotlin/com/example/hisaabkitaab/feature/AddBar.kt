@@ -318,7 +318,8 @@ private fun PadKeys(pad: Pad, large: Float, short: Boolean, narrow: Boolean, acc
 private fun DescriptionDialog(initial: String, close: () -> Unit, done: (String) -> Unit) {
     var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initial) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    AlertDialog(close, { TextButton({ done(text.trim()) }) { Text(stringResource(R.string.done)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.description)) }, text = {
+    val leaveForm = guardEdits(close, text)
+    AlertDialog(leaveForm, { TextButton({ done(text.trim()) }) { Text(stringResource(R.string.done)) } }, dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.description)) }, text = {
         OutlinedTextField(text, { text = it.take(120) }, Modifier.fillMaxWidth().then(Modifier.focusRequester(focus)), label = { Text(stringResource(R.string.description_hint)) }, singleLine = true,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { done(text.trim()) })
         LaunchedEffect(Unit) { focus.requestFocus() }

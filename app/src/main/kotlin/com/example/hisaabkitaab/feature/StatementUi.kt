@@ -21,7 +21,7 @@ import com.example.hisaabkitaab.domain.ledger.AccountKind
 data class StatementCheck(val matched: Map<String, String>, val imported: Set<String>, val recordedAtEnd: Long)
 
 @Composable
-fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<AccountBalance>, busy: Boolean) {
+fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<AccountBalance>, busy: Boolean, dirty: (Boolean) -> Unit = {}) {
     var account by remember(file) { mutableStateOf<String?>(if (accounts.isEmpty()) "" else null) }
     var name by remember(file) { mutableStateOf("") }
     var columns by remember(file) { mutableStateOf(file.columns) }
@@ -33,6 +33,9 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
     val chosen = accounts.find { it.id == account }
     val card = chosen?.kind == AccountKind.CREDIT_CARD
     val plan = remember(file, columns, style, account) { style?.let { StatementPlanner.plan(file, columns, it, account.orEmpty(), card) } }
+    val selections = listOf(account, name, columns, style, balanceOnly, match)
+    val original = remember(file) { selections }
+    androidx.compose.runtime.SideEffect { dirty(selections != original) }
     val check by produceState<StatementCheck?>(null, plan, account) { value = null; value = plan?.takeIf { it.rows.isNotEmpty() }?.let { vm.checkStatement(it, account?.takeIf { a -> a.isNotEmpty() }) } }
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
         val new = stringResource(R.string.a_new_account)
@@ -53,7 +56,7 @@ fun StatementForm(vm: DataViewModel, file: StatementFile, accounts: List<Account
         val p = plan ?: return@Column
         if (p.rows.isEmpty()) { Text(stringResource(R.string.statement_empty)); return@Column }
         val shown = { v: Long -> if (card) -v else v }
-        Text(stringResource(R.string.statement_range, p.rows.size, shortDate(p.rows.minOf { it.date }.toEpochDay()), shortDate(p.rows.maxOf { it.date }.toEpochDay())), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(if (p.rows.size == 1) stringResource(R.string.statement_one, shortDate(p.rows.first().date.toEpochDay())) else stringResource(R.string.statement_range, p.rows.size, shortDate(p.rows.minOf { it.date }.toEpochDay()), shortDate(p.rows.maxOf { it.date }.toEpochDay())), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         p.opening?.let { LabelledAmount(stringResource(R.string.statement_opening), money(shown(it))) }; p.closing?.let { LabelledAmount(stringResource(R.string.statement_closing), money(shown(it))) }
         LabelledAmount(stringResource(R.string.statement_in), money(p.rows.sumOf { maxOf(0L, it.signedMinor) })); LabelledAmount(stringResource(R.string.statement_out), money(p.rows.sumOf { maxOf(0L, -it.signedMinor) }))
         when (p.checked) { true -> Text(stringResource(R.string.statement_adds_up), color = MaterialTheme.colorScheme.secondary); false -> Text(stringResource(R.string.statement_gap), color = MaterialTheme.colorScheme.error); null -> Text(stringResource(R.string.statement_no_balance)) }
@@ -101,7 +104,8 @@ fun PdfDialogs(vm: DataViewModel) {
     locked?.let { l ->
         // Not saved when the screen is rebuilt, and gone with the dialog.
         var typed by remember(l) { mutableStateOf("") }; val close = { typed = ""; vm.locked.value = null }
-        AlertDialog(close, { TextButton({ val p = typed; typed = ""; vm.unlock(p) }, enabled = typed.isNotEmpty()) { Text(stringResource(R.string.open_file)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+        val leavePassword = guardDiscard(typed.isNotEmpty(), close)
+        AlertDialog(leavePassword, { TextButton({ val p = typed; typed = ""; vm.unlock(p) }, enabled = typed.isNotEmpty()) { Text(stringResource(R.string.open_file)) } }, dismissButton = { TextButton(leavePassword) { Text(stringResource(R.string.cancel)) } },
             properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
             title = { Text(stringResource(R.string.pdf_locked)) }, text = { OutlinedTextField(typed, { typed = it.take(128) }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), isError = l.again,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false), supportingText = { Text(stringResource(if (l.again) R.string.pdf_wrong_password else R.string.pdf_locked_help)) }) })

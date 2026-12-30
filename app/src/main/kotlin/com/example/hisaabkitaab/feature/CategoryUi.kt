@@ -57,7 +57,7 @@ fun CategorySheet(vm: LedgerViewModel, all: List<CategoryEntity>, direction: Cat
     editing?.let { c ->
         var name by remember(c.id) { mutableStateOf(c.name) }
         val taken = all.any { it.id != c.id && it.direction == c.direction && it.parentId == c.parentId && it.name.equals(name.trim(), true) }
-        AlertDialog({ editing = null }, { TextButton({ vm.renameCategory(c.id, name); editing = null }, enabled = name.isNotBlank() && !taken) { Text(stringResource(R.string.save)) } },
+        AlertDialog(guardEdits({ editing = null }, name), { TextButton({ vm.renameCategory(c.id, name); editing = null }, enabled = name.isNotBlank() && !taken) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton({ vm.archiveCategory(c.id, true); editing = null }) { Text(stringResource(R.string.archive)) } }, title = { Text(stringResource(R.string.edit_named, c.name)) }, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.name_taken)) }) else null)

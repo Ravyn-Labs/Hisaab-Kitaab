@@ -1,6 +1,9 @@
 package com.example.hisaabkitaab
 
 import android.graphics.BitmapFactory
+import com.example.hisaabkitaab.data.repository.LoanRepaymentRequest
+import com.example.hisaabkitaab.data.local.PersonBalance
+import com.example.hisaabkitaab.feature.loansOf
 import android.os.Build
 import com.example.hisaabkitaab.app.LedgerServices
 import com.example.hisaabkitaab.feature.DataViewModel
@@ -178,6 +181,51 @@ class SplitPaymentTest {
         assertEquals(listOf(0L, 0L), ledger.splitPayment(first)?.shares?.map { it.remaining })
         assertTrue(ledger.reverse(repaymentId) is CommandResult.Success)
         assertEquals(13_000L, ledger.splitPayment(first)?.shares?.first()?.remaining)
+    }
+
+    @Test fun loanRepaymentsStayWithTheirLoanAndAlertsNeverDoublePost() = withLedger { db, ledger, bank ->
+        val today = LocalDate.now()
+        val person = ledger.ensurePerson("Ari")
+        val account = ledger.account(bank)!!
+        for (mine in listOf(true, false)) {
+            val debt = ledger.account(if (mine) PersonBalance.receivable(person) else PersonBalance.payable(person))!!
+            val cmd = if (mine) EntryCommand.Lend(account, debt, 10_000L) else EntryCommand.Borrow(account, debt, 10_000L)
+            suspend fun originate(key: String): String {
+                val entry = (ledger.post(cmd, EntryDetails(today, "Loan"), key) as CommandResult.Success).entryId
+                return db.ledger().entry(entry)!!.logicalEventId
+            }
+            val other = originate("other-$mine")
+            val id = originate("origin-$mine")
+            suspend fun view(target: String) = loansOf(db.extras().debts(person).first(), mine,
+                emptyList(), db.extras().allocations().first()).single { it.id == target }
+            suspend fun alert(key: String, amount: Long, credit: Boolean = mine) {
+                db.capture().insert(CaptureDraftEntity(key, key, null, "test", if (credit) Direction.CREDIT else Direction.DEBIT,
+                    amount, null, "1234", "Sender", "", System.currentTimeMillis(), today.toEpochDay(), DraftStatus.PENDING, 1))
+            }
+            val r = LoanRepaymentRequest(person, id, mine, bank, 4_000, today, "part-$mine")
+            val manual = ledger.repayLoan(r) as CommandResult.Success
+            assertTrue((ledger.repayLoan(r) as CommandResult.Success).alreadyApplied)
+            val event = db.ledger().entry(manual.entryId)!!.logicalEventId
+            alert("manual-$mine", 4_000)
+            assertTrue(ledger.repayLoan(r.copy(draftId = "manual-$mine", existingPayment = event)) is CommandResult.Success)
+            assertEquals(DraftStatus.LINKED, db.capture().draft("manual-$mine")?.status)
+            assertEquals(6_000L, view(id).left)
+            assertEquals(CommandResult.Conflict, ledger.repayLoan(r.copy(key = "too-$mine", amount = 6_001)))
+            alert("wrong-$mine", 4_000, !mine)
+            assertEquals(CommandResult.Conflict, ledger.repayLoan(r.copy(draftId = "wrong-$mine")))
+            alert("final-$mine", 6_000)
+            val last = r.copy(amount = 6_000, draftId = "final-$mine")
+            assertTrue(ledger.repayLoan(last) is CommandResult.Success)
+            assertTrue((ledger.repayLoan(last) as CommandResult.Success).alreadyApplied)
+            assertEquals(0L, view(id).left)
+            assertEquals(2, view(id).history.size)
+            assertEquals(10_000L, view(other).left)
+            alert("partial-$mine", 4_000)
+            assertTrue(ledger.repayLoan(r.copy(loanId = other, draftId = "partial-$mine")) is CommandResult.Success)
+            assertEquals(6_000L, view(other).left)
+            assertTrue(ledger.repayLoan(r.copy(loanId = other, amount = 6_000, key = "full-$mine")) is CommandResult.Success)
+            assertEquals(0L, view(other).left)
+        }
     }
 
     private fun withLedger(block: suspend (AppDatabase, LedgerRepository, String) -> Unit) = runBlocking {

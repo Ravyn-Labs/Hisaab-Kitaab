@@ -48,16 +48,16 @@ class ReviewScreenTest : ScreenTest() {
     }
 
     @Test fun B01_twoCardsTwoBanksTwoAccounts() { add("Meezan Bank", AccountKind.BANK); add("JazzCash", AccountKind.DIGITAL_WALLET); meezan(); Thread.sleep(5); jazz(); icon("Review inbox")
-        wait("Received in JazzCash ••3333"); wait("Received in Meezan Bank ••2222"); assertEquals(2, ui.onAllNodesWithText("From Amina Noor").fetchSemanticsNodes().size)
+        wait("Received into JazzCash ••3333"); wait("Received into Meezan Bank ••2222"); assertEquals(2, ui.onAllNodesWithText("From Amina Noor").fetchSemanticsNodes().size)
         assertTrue(shown().none { it.contains("same payment", true) || it == "Other" || it.contains("duplicate", true) || it.contains("1111") })
         for (bank in listOf("JazzCash", "Meezan Bank")) { review(bank); wait("Received today at"); ui.onNode(hasText("Into") and hasText(bank)).assertExists(); ui.onNode(hasText("Category") and hasText("Other")).assertExists(); saved(); assertEquals(10_000L, balance(bank)) }
         assertEquals(10_000_000L, balance("Bank")); assertEquals(0, drafts().size) }
-    @Test fun B10_whatIPickStaysAndIgnoreCanBeTakenBack() { add("Meezan Bank", AccountKind.BANK); add("JazzCash", AccountKind.DIGITAL_WALLET); meezan(); jazz(); icon("Review inbox"); wait("Received in JazzCash")
+    @Test fun B10_whatIPickStaysAndIgnoreCanBeTakenBack() { add("Meezan Bank", AccountKind.BANK); add("JazzCash", AccountKind.DIGITAL_WALLET); meezan(); jazz(); icon("Review inbox"); wait("Received into JazzCash")
         review("Meezan Bank"); wait("Received today at"); pick("Into", "Cash"); ui.onNode(hasText("Into") and hasText("Cash")).assertExists(); save(); runCatching { save() }; ui.waitUntilDoesNotExist(hasText("Save") and hasClickAction(), 10_000)
         assertEquals(10_000L, balance("Cash")); assertEquals(0L, balance("Meezan Bank")); assertEquals(0L, balance("JazzCash")); messageGone()
         tap("Ignore"); wait("Alert ignored"); assertEquals(0, drafts().size); tap("Undo"); wait("Received Rs. 100"); assertEquals(1, drafts().size) }
     @Test fun aBankWithoutAnAccountIsAskedAbout() { jazz(); icon("Review inbox"); wait("You have no JazzCash account here yet."); ui.onNodeWithText("Record it").assertDoesNotExist(); tap("Review"); wait("You have no JazzCash account"); save(); wait("Choose"); assertEquals(1, drafts().size); assertEquals(10_000_000L, balance("Bank"))
-        androidx.test.espresso.Espresso.pressBack(); tap("Add JazzCash account"); ui.waitUntilAtLeastOneExists(hasText("JazzCash") and hasSetTextAction(), 10_000); tap("Add account"); wait("Received in JazzCash"); assertEquals(0L, balance("JazzCash")) }
+        androidx.test.espresso.Espresso.pressBack(); tap("Add JazzCash account"); ui.waitUntilAtLeastOneExists(hasText("JazzCash") and hasSetTextAction(), 10_000); tap("Add account"); wait("Received into JazzCash"); assertEquals(0L, balance("JazzCash")) }
     @Test fun anUnusualPaymentIsOneTapFurther() { add("JazzCash", AccountKind.DIGITAL_WALLET); jazz(); icon("Review inbox"); review("JazzCash"); wait("Not a normal payment?"); assertTrue(shown().none { it == "Paid back to me" })
         tap("Not a normal payment?"); wait("Between my own accounts"); wait("Refund"); wait("Borrowed"); ui.onNode(hasText("Between my own accounts") and hasClickAction()).performScrollTo().press(); wait("Fee (optional)"); ui.onNode(hasText("To") and hasText("JazzCash")).assertExists(); pick("From", "Bank"); saved()
         assertEquals(10_000L, balance("JazzCash")); assertEquals(9_990_000L, balance("Bank")); assertEquals(0, drafts().size) }
@@ -69,5 +69,5 @@ class ReviewScreenTest : ScreenTest() {
     @Test fun D01_everyWayToAddOpensAndGoesBack() {
         for ((label, inside) in listOf("Expense" to "from Bank", "Receive" to "into Bank", "Transfer" to "Fee (optional)", "Split bill" to "Total bill", "Refund" to "no expense to refund")) { icon("Add"); wait("Move money between accounts"); tap(label); ui.waitUntilAtLeastOneExists(hasText(inside, substring = true) or hasContentDescription(inside), 15_000); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle()
             if (label == "Expense" || label == "Receive") icon("Back") else androidx.test.espresso.Espresso.pressBack(); ui.waitUntilDoesNotExist(hasText(inside, substring = true) or hasContentDescription(inside), 15_000) }
-        icon("Add"); tap("Lend or borrow"); wait("Someone will owe me"); icon("Back"); wait("Track a loan"); tap("Lend or borrow"); tap("Paid back to me"); wait("Nobody owes you"); assertEquals(0, runBlocking { services.db.ledger().activity("", 9).first() }.count { it.type != EntryType.OPENING }) }
+        icon("Add"); tap("Lend or borrow"); wait("Someone owes me"); icon("Back"); wait("Track money you lend"); tap("Lend or borrow"); wait("I borrowed money"); gone("Paid back to me"); gone("I paid back"); tap("I lent money"); wait("Person's name"); assertEquals(0, runBlocking { services.db.ledger().activity("", 9).first() }.count { it.type != EntryType.OPENING }) }
 }

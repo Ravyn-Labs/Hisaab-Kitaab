@@ -6,6 +6,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hisaabkitaab.domain.ledger.EntryType
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -32,29 +34,43 @@ fun loansOf(rows: List<DebtRow>, mine: Boolean, terms: List<DebtTermsEntity>, pa
         terms.associate { it.eventId to LoanTerms(it.dueDay?.let(LocalDate::ofEpochDay), it.installmentMinor, it.everyMonths) })
 
 @Composable
-fun LoanCard(vm: LedgerViewModel, person: PersonBalance, l: Loan, mine: Boolean, onSettle: () -> Unit, onSaved: (String) -> Unit) {
+internal fun OriginalLoan(vm: LedgerViewModel, row: ActivityRow) {
+    val mine = row.type == EntryType.LEND
+    val id by produceState<String?>(null, row.id) { value = vm.loanPerson(row.id, mine) }
+    val people by vm.people.collectAsStateWithLifecycle()
+    val person = people.find { it.id == id } ?: return
+    val debts by remember(person.id) { vm.debtRows(person.id) }.collectAsStateWithLifecycle(emptyList())
+    val terms by vm.debtTerms.collectAsStateWithLifecycle()
+    val tied by vm.debtPayments.collectAsStateWithLifecycle()
+    val loan = loansOf(debts, mine, terms, tied).find { it.id == row.logicalEventId } ?: return
+    LoanCard(vm, person, loan, mine, null, {})
+}
+
+@Composable
+fun LoanCard(vm: LedgerViewModel, person: PersonBalance, l: Loan, mine: Boolean, onSettle: (() -> Unit)?, onSaved: (String) -> Unit) {
     val context = LocalContext.current; val res = LocalResources.current
     var terms by rememberSaveable { mutableStateOf(false) }; var forgiving by rememberSaveable { mutableStateOf(false) }
     val late = l.overdue(LocalDate.now())
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text(l.title.ifBlank { stringResource(if (mine) R.string.lent else R.string.borrowed) } + ", " + dayLabel(l.day.toEpochDay()), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (l.left == l.amount) money(l.left) else stringResource(R.string.left_of, money(l.left), money(l.amount)), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold)
+            if (onSettle == null) LoanPaymentPanel(vm, person, l, mine)
+            else Text(if (l.left == l.amount) money(l.left) else stringResource(R.string.left_of, money(l.left), money(l.amount)), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold)
             l.nextDue?.let { Text(stringResource(if (late) R.string.loan_overdue else R.string.loan_due, money(l.nextAmount ?: l.left), shortDate(it.toEpochDay())), color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilledTonalButton(onSettle) { Text(stringResource(if (mine) R.string.got_back else R.string.paid_back)) }
+            if (l.left > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onSettle != null) FilledTonalButton(onSettle) { Text(stringResource(if (mine) R.string.got_back else R.string.paid_back)) }
                 TextButton({ terms = true }) { Text(stringResource(R.string.loan_terms)) }
                 // Opens the share sheet with the words filled in. The user picks who gets it, and can change or drop it.
                 if (mine) TextButton({ val text = res.getString(R.string.reminder_text, person.name, formatPkr(l.nextAmount ?: l.left)) + (l.nextDue?.let { " " + res.getString(R.string.reminder_due, shortDate(it.toEpochDay())) } ?: "")
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }) { Text(stringResource(R.string.remind)) }
-                TextButton({ forgiving = true }) { Text(stringResource(R.string.write_off)) }
+                TextButton({ forgiving = true }) { Text(stringResource(R.string.write_off), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
             }
         }
     }
     if (terms) TermsDialog(vm, l) { terms = false }
     if (forgiving) {
         var saving by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<Int?>(null) }; val key = rememberSaveable { UUID.randomUUID().toString() }
-        AlertDialog({ forgiving = false }, { TextButton({ saving = true; vm.writeOff(person, mine, l, key) { r -> saving = false; if (r is CommandResult.Success) { forgiving = false; onSaved(r.entryId) } else error = failure(r) } }, enabled = !saving) { Text(stringResource(R.string.write_off)) } },
+        AlertDialog({ forgiving = false }, { TextButton({ saving = true; vm.writeOff(person, mine, l, key) { r -> saving = false; if (r is CommandResult.Success) { forgiving = false; onSaved(r.entryId) } else error = failure(r) } }, enabled = !saving) { Text(stringResource(R.string.write_off), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ forgiving = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.write_off_title, money(l.left))) },
             text = { Column { Text(stringResource(if (mine) R.string.write_off_mine else R.string.write_off_theirs)); error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) } } })
     }
@@ -67,8 +83,9 @@ private fun TermsDialog(vm: LedgerViewModel, l: Loan, close: () -> Unit) {
     var every by rememberSaveable { mutableIntStateOf(l.terms.everyMonths) }
     val minor = if (part.isBlank()) null else (Money.parse(part) as? Money.ParseResult.Ok)?.minor
     val bad = part.isNotBlank() && (minor == null || minor > l.amount)
-    AlertDialog(close, { TextButton({ vm.setTerms(l.id, due, minor, every); close() }, enabled = !bad && (minor == null || due != null)) { Text(stringResource(R.string.save)) } },
-        dismissButton = { if (l.terms.due != null) TextButton({ vm.setTerms(l.id, null, null, 1); close() }) { Text(stringResource(R.string.clear)) }; TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.loan_terms)) }, text = {
+    val leaveForm = guardEdits(close, due, part, every)
+    AlertDialog(leaveForm, { TextButton({ vm.setTerms(l.id, due, minor, every); close() }, enabled = !bad && (minor == null || due != null)) { Text(stringResource(R.string.save)) } },
+        dismissButton = { if (l.terms.due != null) ConfirmRemoval(R.string.clear, R.string.clear_terms) { vm.setTerms(l.id, null, null, 1); close() }; TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.loan_terms)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 DateButton(due?.let { stringResource(R.string.first_due, shortDate(it)) } ?: stringResource(R.string.choose_due), due, LocalDate.now().plusYears(10).toEpochDay()) { due = it }
                 OutlinedTextField(part, { part = it.amountInput() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.installment)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = bad, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))

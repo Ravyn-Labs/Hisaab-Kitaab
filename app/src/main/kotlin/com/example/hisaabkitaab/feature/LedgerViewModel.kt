@@ -307,9 +307,18 @@ class LedgerViewModel(private val services: LedgerServices, private val prefs: U
             BrokerAct.DIVIDEND -> repo.post(EntryCommand.Income(b, amount, "income.dividend"), EntryDetails(day), key); BrokerAct.CHARGE -> repo.post(EntryCommand.Expense(b, amount, "fees"), EntryDetails(day), key); else -> CommandResult.NotFound }
     }) }
 
+    fun repaymentAccounts(debtId: String) = services.db.extras().repaymentAccounts(debtId)
+    suspend fun loanPerson(entryId: String, mine: Boolean): String? {
+        val prefix = if (mine) "recv:" else "pay:"
+        return dao.postings(entryId).singleOrNull { it.accountId.startsWith(prefix) }?.accountId?.removePrefix(prefix)
+    }
+    fun repayLoan(request: LoanRepaymentRequest, done: (CommandResult) -> Unit) = viewModelScope.launch {
+        done(guard { repo.repayLoan(request) })
+    }
+
     fun debtRows(person: String) = services.db.extras().debts(person)
     val debtTerms: StateFlow<List<DebtTermsEntity>> = services.db.extras().terms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val debtPayments: StateFlow<List<DebtPaymentEntity>> = services.db.extras().payments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val debtPayments: StateFlow<List<DebtPaymentEntity>> = services.db.extras().allocations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     fun setTerms(event: String, due: Long?, installment: Long?, every: Int) = viewModelScope.launch { services.db.extras().setTerms(DebtTermsEntity(event, due, installment, every)) }
     fun writeOff(p: PersonBalance, mine: Boolean, l: com.example.hisaabkitaab.domain.people.Loan, key: String, done: (CommandResult) -> Unit) = viewModelScope.launch {
         done(guard { repo.account(if (mine) p.receivableId else p.payableId)?.let { repo.writeOff(it, l.id, l.left, LocalDate.now(), key) } ?: CommandResult.NotFound }) }

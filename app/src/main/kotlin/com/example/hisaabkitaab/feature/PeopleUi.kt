@@ -107,7 +107,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
     val expense = categories.filter { it.direction == CategoryDirection.EXPENSE && (!it.archived || it.id == existing?.categoryId) }
     val ask: @Composable (String, Boolean) -> Unit = { text, show -> if (show) Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
-    val filled = listOf(amount, account.orEmpty(), person, names.joinToString(), values.joinToString(), category.orEmpty(), title, notes, "$day", "$rememberShares").joinToString("\u001f")
+    val filled = listOf(amount, account.orEmpty(), person, names.joinToString(), values.joinToString(), category.orEmpty(), title, notes, "$day", "$rememberShares", "$mode", "$includeMe", event.orEmpty(), "$toFund", "$unlinked", refund?.toString().orEmpty()).joinToString("\u001f")
     val initially = rememberSaveable { filled }
     FormSheet(filled != initially && !saving, onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
@@ -159,7 +159,7 @@ fun MoreSheet(vm: LedgerViewModel, start: MoreStart, accounts: List<AccountBalan
                             if (mode == SplitMode.EQUAL) split?.let { Text(formatPkr(it.others[i]), style = MaterialTheme.typography.bodyLarge.merge(Tabular)) }
                             else OutlinedTextField(values[i], { values[i] = it.amountInput() }, Modifier.width(140.dp), singleLine = true, label = { Text(stringResource(if (mode == SplitMode.PERCENT) R.string.percent else R.string.amount)) },
                                 visualTransformation = if (mode == SplitMode.PERCENT) androidx.compose.ui.text.input.VisualTransformation.None else AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                            IconButton({ names.removeAt(i); values.removeAt(i) }) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_person, n)) }
+                            IconButton({ names.removeAt(i); values.removeAt(i) }) { Icon(Icons.Outlined.Close, stringResource(R.string.remove_person, n), tint = MaterialTheme.colorScheme.error) }
                         }
                     }
                     PersonChips(people, names) { addName(it) }
@@ -270,9 +270,18 @@ fun PersonScreen(vm: LedgerViewModel, p: PersonBalance, snack: SnackbarHostState
             }
             listOf(true, false).forEach { mine -> val open = loansOf(debts, mine, terms, tied).filter { it.left > 0 }
                 if (open.size > 1 || open.any { it.terms.due != null }) item { SectionTitle(stringResource(if (mine) R.string.loans_mine else R.string.loans_theirs)) }
-                items(open, key = { (if (mine) "m" else "t") + it.id }) { l -> LoanCard(vm, p, l, mine, { onMore(MoreStart(if (mine) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p, loanId = l.id, amountMinor = l.nextAmount ?: l.left)) }, onSaved) } }
-            if (p.owesMe > 0) item { Button({ onMore(MoreStart(MoreKind.GOT_BACK, p)) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.got_back)) } }
-            if (p.iOwe > 0) item { Button({ onMore(MoreStart(MoreKind.PAID_BACK, p)) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.paid_back)) } }
+                items(open, key = { (if (mine) "m" else "t") + it.id }) { l ->
+                    val origin = debts.first { it.eventId == l.id && it.mine == mine }
+                    if (origin.type == EntryType.LEND || origin.type == EntryType.BORROW) {
+                        LoanCard(vm, p, l, mine, null, onSaved)
+                    } else {
+                        LoanCard(vm, p, l, mine, {
+                            onMore(MoreStart(if (mine) MoreKind.GOT_BACK else MoreKind.PAID_BACK, p,
+                                loanId = l.id, amountMinor = l.nextAmount ?: l.left))
+                        }, onSaved)
+                    }
+                }
+            }
             item { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 listOf(MoreKind.LEND, MoreKind.BORROW, MoreKind.PAID_FOR_ME).forEach { k -> OutlinedButton({ onMore(MoreStart(k, p)) }) { Text(stringResource(k.label)) } }
                 TextButton({ renaming = true }) { Text(stringResource(R.string.rename)) }

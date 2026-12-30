@@ -51,5 +51,5 @@ fun rememberReceipt(vm: LedgerViewModel, event: String): Receipt {
 fun ReceiptPicture(r: Receipt) {
     if (r.failed) Text(stringResource(R.string.receipt_failed), color = MaterialTheme.colorScheme.error)
     r.image?.let { Image(it.asImageBitmap(), stringResource(R.string.receipt), Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
-        Text(stringResource(R.string.receipt_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); TextButton(r.remove) { Text(stringResource(R.string.remove_receipt)) } }
+        Text(stringResource(R.string.receipt_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); ConfirmRemoval(R.string.remove_receipt, R.string.remove_receipt_confirm, r.remove) }
 }

@@ -195,8 +195,9 @@ fun OwnTransferDialog(vm: LedgerViewModel, out: CaptureDraftEntity, into: Captur
     var error by remember { mutableStateOf<Int?>(null) }
     var saving by remember { mutableStateOf(false) }
     val fee = (out.amountMinor!! - into.amountMinor!!).takeIf { it > 0 } ?: out.feeMinor ?: 0
-    AlertDialog(close, { TextButton({ saving = true; vm.confirmTransfer(out.id, into.id, from!!, to!!) { r -> saving = false; if (r is com.example.hisaabkitaab.data.repository.CommandResult.Success) saved(r.entryId) else error = failure(r) } }, enabled = !saving && from != null && to != null && from != to) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.own_transfer_title)) }, text = {
+    val leaveForm = guardEdits(close, from, to)
+    AlertDialog(leaveForm, { TextButton({ saving = true; vm.confirmTransfer(out.id, into.id, from!!, to!!) { r -> saving = false; if (r is com.example.hisaabkitaab.data.repository.CommandResult.Success) saved(r.entryId) else error = failure(r) } }, enabled = !saving && from != null && to != null && from != to) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.own_transfer_title)) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(money(into.amountMinor), style = MaterialTheme.typography.titleLarge.merge(Tabular))
                 Text(stringResource(R.string.own_transfer_help)); if (fee > 0) Text(stringResource(R.string.fee_value, money(fee)))
@@ -210,7 +211,8 @@ fun OwnTransferDialog(vm: LedgerViewModel, out: CaptureDraftEntity, into: Captur
 @Composable
 fun PasteDialog(initial: String, close: () -> Unit, submit: (String) -> Unit) {
     var text by remember(initial) { mutableStateOf(initial.take(4000)) }
-    AlertDialog(close, { TextButton({ submit(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.read_alert)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.paste_alert)) },
+    val leaveForm = guardEdits(close, text)
+    AlertDialog(leaveForm, { TextButton({ submit(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.read_alert)) } },
+        dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.paste_alert)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.paste_help)); OutlinedTextField(text, { text = it.take(4000) }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 8) } })
 }

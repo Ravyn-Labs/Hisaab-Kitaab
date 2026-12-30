@@ -38,7 +38,7 @@ import java.util.UUID
 @Composable fun dayLabel(epochDay: Long): String = when (LocalDate.now().toEpochDay() - epochDay) {
     0L -> stringResource(R.string.today); 1L -> stringResource(R.string.yesterday); else -> shortDate(epochDay) }
 
-fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+fun shortDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK))
 
 /** A dated button. Only days between [min] and [max] can be chosen; a day already set stays available. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,8 +71,9 @@ internal fun SubScreen(title: String, back: () -> Unit, snack: SnackbarHostState
 @Composable
 internal fun NameDialog(title: Int, initial: String, close: () -> Unit, taken: (String) -> Boolean = { false }, save: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(close, { TextButton({ save(name); close() }, enabled = name.isNotBlank() && !taken(name)) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(title)) },
+    val leaveForm = guardEdits(close, name)
+    AlertDialog(leaveForm, { TextButton({ save(name); close() }, enabled = name.isNotBlank() && !taken(name)) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(title)) },
         text = { OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken(name),
             supportingText = if (taken(name)) ({ Text(stringResource(R.string.name_taken)) }) else null) })
 }
@@ -138,12 +139,13 @@ private fun CheckBalanceDialog(vm: LedgerViewModel, a: AccountBalance, pendingDr
     val typed = (Money.parseSigned(actual) as? Money.ParseResult.Ok)?.minor
     val signed = typed?.let { if (card) -it else it }
     val difference = recorded?.let { r -> signed?.minus(r) }
-    AlertDialog(close, {
+    val leaveForm = guardEdits(close, day, actual, adjust, reason)
+    AlertDialog(leaveForm, {
         TextButton({
             saving = true; error = null
             vm.reconcile(a.id, LocalDate.ofEpochDay(day), signed!!, reason.trim().takeIf { adjust && difference != 0L }, key) { saving = false; if (it is CommandResult.Success) close() else error = failure(it) }
         }, enabled = !saving && difference != null && (difference == 0L || adjust && reason.isNotBlank())) { Text(stringResource(R.string.mark_checked)) }
-    }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.check_balance)) }, text = {
+    }, dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.check_balance)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             DateButton(stringResource(R.string.date_value, shortDate(day)), day, today) { day = it }
             recorded?.let { Text(stringResource(R.string.recorded_value, money(if (card) -it else it))) }
@@ -193,8 +195,9 @@ fun CategoriesScreen(vm: LedgerViewModel, back: () -> Unit) {
         var parent by remember { mutableStateOf<CategoryEntity?>(null) }
         val none = stringResource(R.string.no_parent)
         val taken = list.any { it.name.equals(name.trim(), true) && it.parentId == parent?.id }
-        AlertDialog({ adding = false }, { TextButton({ vm.addCategory(name, direction, parent?.id); adding = false }, enabled = name.isNotBlank() && !taken) { Text(stringResource(R.string.save)) } },
-            dismissButton = { TextButton({ adding = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.add_category)) }, text = {
+        val leaveCategory = guardEdits({ adding = false }, name, parent?.id)
+        AlertDialog(leaveCategory, { TextButton({ vm.addCategory(name, direction, parent?.id); adding = false }, enabled = name.isNotBlank() && !taken) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(leaveCategory) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.add_category)) }, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.name_taken)) }) else null)
                     Picker(stringResource(R.string.parent_category), listOf<CategoryEntity?>(null) + list.filter { it.parentId == null && !it.archived }, parent, { it?.name ?: none }, false) { parent = it }
@@ -218,7 +221,7 @@ fun FilterDialog(f: ActivityFilter, accounts: List<AccountBalance>, categories: 
     val valid = (min.isBlank() || low != null) && (max.isBlank() || high != null) && !amountsCrossed && !datesCrossed
     val any = stringResource(R.string.any)
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    AlertDialog(close, { TextButton({ apply(f.copy(accountId = account, categoryId = category, from = from, to = to, min = amount(min), max = amount(max))); close() }, enabled = valid) { Text(stringResource(R.string.apply)) } },
+    AlertDialog(guardEdits(close, account, category, from, to, min, max), { TextButton({ apply(f.copy(accountId = account, categoryId = category, from = from, to = to, min = amount(min), max = amount(max))); close() }, enabled = valid) { Text(stringResource(R.string.apply)) } },
         dismissButton = { TextButton({ apply(ActivityFilter(f.query, f.type, people = f.people)); close() }) { Text(stringResource(R.string.clear)) } }, title = { Text(stringResource(R.string.filters)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 Picker(stringResource(R.string.account), listOf<String?>(null) + accounts.map { it.id }, account, { id -> accounts.find { it.id == id }?.name ?: any }, false) { account = it }

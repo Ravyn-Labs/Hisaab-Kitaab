@@ -62,8 +62,9 @@ fun FundEditor(vm: LedgerViewModel, f: FundBalance?, close: () -> Unit) {
     val others by vm.funds.collectAsStateWithLifecycle()
     val taken = others.any { it.id != f?.id && it.name.equals(name.trim(), true) }
     val valid = name.isNotBlank() && !taken && (target.isBlank() || minor != null)
-    AlertDialog(close, { TextButton({ if (f == null) vm.createFund(name, kind, minor) else vm.editFund(f.id, name, minor); close() }, enabled = valid) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (f == null) R.string.add_fund else R.string.edit_fund)) }, text = {
+    val leaveForm = guardEdits(close, name, kind, target)
+    AlertDialog(leaveForm, { TextButton({ if (f == null) vm.createFund(name, kind, minor) else vm.editFund(f.id, name, minor); close() }, enabled = valid) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (f == null) R.string.add_fund else R.string.edit_fund)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.name_taken)) }) else null)
                 if (f == null) FundKind.entries.forEach { k ->
@@ -133,14 +134,15 @@ private fun FundAmountDialog(vm: LedgerViewModel, f: FundBalance, act: FundActio
     var error by remember { mutableStateOf<Int?>(null) }
     val key = rememberSaveable { UUID.randomUUID().toString() }
     val minor = (Money.parse(amount) as? Money.ParseResult.Ok)?.minor
-    AlertDialog(close, { TextButton({
+    val leaveForm = guardEdits(close, amount, to)
+    AlertDialog(leaveForm, { TextButton({
         tried = true; error = null
         if (minor != null && (act != FundAction.MOVE || to != null)) {
             saving = true
             val done = { r: FundResult -> saving = false; if (r == FundResult.OK) close() else error = fundError(r) }
             if (act == FundAction.MOVE) vm.moveFund(f.id, to!!, minor, key, done) else vm.allocateFund(f.id, if (act == FundAction.TAKE) -minor else minor, key, done)
         }
-    }, enabled = !saving) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+    }, enabled = !saving) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(when (act) { FundAction.ADD -> R.string.set_aside; FundAction.TAKE -> R.string.take_out; FundAction.MOVE -> R.string.move })) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (act == FundAction.ADD) stringResource(R.string.free_to_set_aside, money(maxOf(0, free))) else stringResource(R.string.in_this_fund, money(f.balanceMinor)))

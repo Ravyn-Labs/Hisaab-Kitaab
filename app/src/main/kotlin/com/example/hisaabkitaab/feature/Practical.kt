@@ -44,7 +44,7 @@ fun FormSheet(changed: Boolean, onDismiss: () -> Unit, content: @Composable () -
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { v -> if (v == SheetValue.Hidden && dirty) { asking = true; false } else true })
     ModalBottomSheet({ if (dirty) asking = true else onDismiss() }, sheetState = state) { Box(Modifier.staysInside()) { content() } }
     val keep: () -> Unit = { asking = false; scope.launch { state.show() } }
-    if (asking) AlertDialog(keep, { TextButton(keep) { Text(stringResource(R.string.keep_editing)) } }, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.discard)) } },
+    if (asking) AlertDialog(keep, { TextButton(keep) { Text(stringResource(R.string.keep_editing)) } }, dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.discard), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } },
         title = { Text(stringResource(R.string.discard_title)) }, text = { Text(stringResource(R.string.discard_body)) })
 }
 

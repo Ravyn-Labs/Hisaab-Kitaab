@@ -39,32 +39,32 @@
     <string name="credit_cards">Credit cards</string>
     <string name="owed">Owed</string>
     <string name="prepaid">Prepaid</string>
-    <string name="cash_in">Cash in</string>
-    <string name="cash_out">Cash out</string>
-    <string name="cashflow_note">Transfers between your accounts are excluded. Card purchases count as spending when made, and as cash out when the bill is paid.</string>
+    <string name="cash_in">Money in</string>
+    <string name="cash_out">Money out</string>
+    <string name="cashflow_note">Transfers between your accounts are excluded. Card purchases count as spending when made, and as money out when the bill is paid.</string>
     <string name="spending_by_category">Spending by category</string>
     <string name="amount">Amount</string>
     <string name="paid_from">Paid from</string>
-    <string name="received_in">Received in</string>
+    <string name="received_in">Received into</string>
     <string name="from_account">From</string>
     <string name="to_account">To</string>
     <string name="category">Category</string>
-    <string name="title_optional">Description</string>
+    <string name="title_optional">Description (optional)</string>
     <string name="date_value">Date: %1$s</string>
     <string name="account_type">Type</string>
     <string name="account_name">Name</string>
     <string name="balance_now">Current balance</string>
     <string name="amount_owed_now">Current amount owed</string>
-    <string name="opening_help">Optional</string>
-    <string name="saved">Saved</string>
+    <string name="opening_help">(optional)</string>
+    <string name="saved">Transaction saved</string>
     <string name="reversed">Transaction reversed</string>
     <string name="reverse">Reverse</string>
     <string name="reverse_help">Removes it from balances and totals. The original stays in history.</string>
     <string name="try_again">Try again</string>
     <string name="err_amount_empty">Enter an amount</string>
-    <string name="err_amount_precise">Maximum two decimals</string>
+    <string name="err_amount_precise">Up to 2 decimal places</string>
     <string name="err_amount_large">Amount too large</string>
-    <string name="err_amount_invalid">Enter an amount above zero</string>
+    <string name="err_amount_invalid">Enter an amount greater than zero</string>
     <string name="err_amount_negative">Enter the amount without a minus sign.</string>
     <string name="trend_title">Month by month</string>
     <string name="keep_editing">Keep editing</string>
@@ -77,19 +77,19 @@
     <string name="see_all">See all</string>
     <string name="clear_search">Clear search</string>
     <string name="reverse_title">Reverse this transaction?</string>
-    <string name="trend_month">%1$s. Received %2$s. Personal spending %3$s.</string>
+    <string name="trend_month">%1$s. Received %2$s. Spent %3$s.</string>
     <string name="amount_share">%1$s · %2$s%%</string>
     <string name="per_day_budget">The daily figure is held down by your overall budget.</string>
     <string name="err_range">The maximum is below the minimum.</string>
     <string name="err_dates">The end date is before the start date.</string>
     <string name="future_date">Counts from that date.</string>
-    <string name="opening_help_bank">Optional. Use − if overdrawn.</string>
+    <string name="opening_help_bank">(optional) Use − if overdrawn.</string>
     <string name="err_choose">Required</string>
     <string name="err_name">Enter a name.</string>
     <string name="err_same_account">Choose two different accounts.</string>
     <string name="err_account_kind">That account type can\'t be used here.</string>
     <string name="err_archived">That account is archived.</string>
-    <string name="err_save">Not saved. Try again.</string>
+    <string name="err_save">Couldn’t save. Please try again.</string>
     <string name="err_reverse">Not reversed. Try again.</string>
     <string name="welcome_title">All your money in one place</string>
     <string name="welcome_body">Offline and encrypted on this phone.</string>
@@ -131,13 +131,13 @@
     <string name="err_passphrase_short">Use at least 10 characters.</string>
     <string name="err_passphrase_match">The passphrases don\'t match.</string>
     <string name="continue_label">Continue</string>
-    <string name="restore_confirm">Backup from %1$s: %2$d accounts, %3$d transactions. This replaces everything on this device.</string>
+    <string name="restore_confirm">Backup from %1$s: %2$s, %3$s. This replaces everything on this device.</string>
     <string name="replace">Replace my records</string>
     <string name="delete_all">Delete all data</string>
     <string name="delete_help">Exported files are not affected.</string>
     <string name="delete_confirm">This can\'t be undone. Type DELETE to confirm.</string>
     <string name="msg_exported">Exported.</string>
-    <string name="msg_backed_up">Backup saved.</string>
+    <string name="msg_backed_up">Backup created.</string>
     <string name="msg_restored">Backup restored.</string>
     <string name="msg_undone">Import undone: %1$d transactions reversed.</string>
     <string name="err_file">Couldn\'t read or write that file.</string>
@@ -147,7 +147,7 @@
     <string name="import_title">Import %1$d rows</string>
     <string name="import_as">These rows are</string>
     <string name="import_expenses">Expenses</string>
-    <string name="import_income">Received</string>
+    <string name="import_income">Income</string>
     <string name="date_format">Date format</string>
     <string name="date_ambiguous">Dates like %1$s can be read more than one way. Choose the right format.</string>
     <string name="date_none">The dates in this file aren\'t in a supported format.</string>
@@ -182,7 +182,7 @@
     <string name="why_duplicate">Looks like a payment you already have</string>
     <string name="paste_alert">Paste bank message</string>
     <string name="paste_help">Read on this device. The text is not kept.</string>
-    <string name="read_alert">Read</string>
+    <string name="read_alert">Scan message</string>
     <string name="alert_seen">You already have this alert.</string>
     <string name="alert_ignored">No completed transaction found</string>
     <string name="channel_capture">Transactions to review</string>
@@ -230,7 +230,7 @@
     <string name="max_amount">Maximum amount</string>
     <string name="edit">Edit</string>
     <string name="edit_transaction">Edit transaction</string>
-    <string name="updated">Updated</string>
+    <string name="updated">Transaction updated</string>
     <string name="fee_optional">Fee (optional)</string>
     <string name="fee_category">Fee category</string>
     <string name="fee_value">Fee: %1$s</string>
@@ -377,15 +377,15 @@
     <string name="add_regular">Something else</string>
     <string name="edit_regular">Edit</string>
     <string name="coming_up">Coming up</string>
-    <string name="looks_regular">Looks regular</string>
+    <string name="looks_regular">Possible recurring payment</string>
     <string name="all_regular">All subscriptions and bills</string>
-    <string name="not_regular">Not regular</string>
+    <string name="not_regular">Not recurring</string>
     <string name="paused">Paused</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="delete">Delete</string>
     <string name="pattern_why">Recorded %1$d times, %2$s, last for %3$s.</string>
-    <string name="overdue_since">Not recorded, due %1$s</string>
+    <string name="overdue_since">Payment pending · Due %1$s</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
     <string name="due_today">Due today</string>
@@ -393,9 +393,9 @@
     <string name="about">About %1$s</string>
     <string name="expected_in">Expected %1$s</string>
     <string name="record_paid">Record payment</string>
-    <string name="record_received">Record money received</string>
+    <string name="record_received">Record income</string>
     <string name="already_recorded">Already recorded? Choose it:</string>
-    <string name="skip_once">Skip this one</string>
+    <string name="skip_once">Skip this payment</string>
     <string name="skip_earlier">Skip this and all earlier ones</string>
     <string name="bill">Bill</string>
     <string name="usual_amount">Usual amount</string>
@@ -471,7 +471,7 @@
     <string name="nothing_left">Nothing left to check.</string>
     <string name="check_account">Check the balance of %1$s</string>
     <string name="closed_on">Closed on %1$s</string>
-    <string name="changed_since">Changed since closing. Was: received %1$s, spending %2$s.</string>
+    <string name="changed_since">Changed since closing. Previously received %1$s and spent %2$s.</string>
     <string name="not_ended">You can close this month after %1$s.</string>
     <string name="close_month">Close this month</string>
     <string name="close_again">Close again with the new figures</string>
@@ -481,20 +481,20 @@
     <string name="widget_locked">App lock hides widget amounts</string>
     <string name="widget_amounts_help">Visible on your home screen</string>
     <string name="widget_quick">Quick add</string>
-    <string name="widget_quick_help">Add an expense, money received or a transfer</string>
+    <string name="widget_quick_help">Add an expense, income or a transfer</string>
     <string name="widget_summary">My money</string>
     <string name="widget_summary_help">Combined balance and monthly spending</string>
     <string name="widget_per_day">Combined balance</string>
     <string name="widget_spent">%1$s spent this month</string>
     <string name="widget_open">Tap to open</string>
     <string name="shortcut_expense">Add expense</string>
-    <string name="shortcut_income">Add money received</string>
+    <string name="shortcut_income">Add income</string>
     <plurals name="event_entries"><item quantity="one">%1$d transaction</item><item quantity="other">%1$d transactions</item></plurals>
     <plurals name="bills_open"><item quantity="one">%1$d bill not recorded</item><item quantity="other">%1$d bills not recorded</item></plurals>
 
     <!-- Home: the scale -->
     <string name="amounts_hidden">Amounts are hidden</string>
-    <string name="scale_says">Scale. Received %1$s, personal spending %2$s.</string>
+    <string name="scale_says">Scale. Received %1$s, spent %2$s.</string>
     <string name="group_category">Category</string>
     <string name="group_account">Account</string>
     <string name="group_place">Shop or person</string>
@@ -506,8 +506,8 @@
     <string name="owed_on_cards">Owed on cards</string>
     <string name="income_now">Received this month</string>
     <string name="income_in">Received in %1$s</string>
-    <string name="spending_now">Spending this month</string>
-    <string name="spending_in">Spending in %1$s</string>
+    <string name="spending_now">Spent this month</string>
+    <string name="spending_in">Spent in %1$s</string>
     <string name="no_income_yet">Nothing received yet.</string>
     <string name="no_spending_yet">No spending yet.</string>
     <string name="show_all">Show all</string>
@@ -556,7 +556,7 @@
     <string name="balance_credit">%1$s of credit left</string>
     <string name="balance_unknown">Balance %1$s</string>
     <string name="account_ending">Account ending %1$s</string>
-    <string name="unknown_account">Account not known</string>
+    <string name="unknown_account">Unknown account</string>
     <string name="differs_by">%1$s different from your records</string>
     <string name="use_balance">Use this balance</string>
     <string name="start_from_balance">Start an account from this balance</string>
@@ -625,7 +625,7 @@
     <!-- Brokers and investing -->
     <string name="brokers">Brokers</string>
     <string name="broker_send">Send money</string>
-    <string name="broker_take">Take money out</string>
+    <string name="broker_take">Record withdrawal</string>
     <string name="broker_value">Update value</string>
     <string name="broker_dividend">Dividend</string>
     <string name="broker_charge">Charge</string>
@@ -638,7 +638,7 @@
     <string name="valued_on">Valued %1$s</string>
     <string name="on_its_way">%1$s on its way</string>
     <string name="sent_on">Sent %1$s</string>
-    <string name="it_arrived">It arrived</string>
+    <string name="it_arrived">Confirm receipt</string>
     <string name="sent_this_month">Sent this month</string>
     <string name="past_values">Past values</string>
     <string name="broker_send_help">Shown as in transit until you confirm it arrived.</string>
@@ -646,7 +646,7 @@
     <string name="amount_arrived">Amount that arrived</string>
     <string name="arrived_less">%1$s less than sent. Recorded as a charge.</string>
     <string name="value_includes_cash">This includes cash waiting at the broker</string>
-    <string name="cash_at_broker">Cash waiting there</string>
+    <string name="cash_at_broker">Available cash</string>
     <string name="free_to_invest">Free to invest</string>
     <string name="invest_aside">In funds or held for others</string>
     <string name="invest_people">You owe people</string>
@@ -662,7 +662,7 @@
     <string name="loan_terms">Due date</string>
     <string name="first_due">First due %1$s</string>
     <string name="choose_due">Choose a due date</string>
-    <string name="installment">Each installment (optional)</string>
+    <string name="installment">Instalment amount (optional)</string>
     <string name="installment_every">Every</string>
     <plurals name="months_n"><item quantity="one">%1$d month</item><item quantity="other">%1$d months</item></plurals>
     <string name="remind">Remind</string>
@@ -691,7 +691,7 @@
     <string name="back_up">Back up</string>
 
     <!-- Insights -->
-    <string name="how_it_goes">How it is going</string>
+    <string name="how_it_goes">Spending forecast</string>
     <string name="kept_share">You kept %1$d%% of what you received.</string>
     <string name="spent_beyond">You spent %1$d%% more than you received.</string>
     <string name="no_rate">Nothing received yet</string>
@@ -718,7 +718,7 @@
     <string name="my_accounts">My accounts</string>
     <string name="other_bank">Other</string>
     <string name="remove_named">Remove %1$s</string>
-    <string name="balance_unknown_help">Optional</string>
+    <string name="balance_unknown_help">(optional)</string>
     <string name="err_amount_invalid_zero">Enter a valid amount</string>
     <string name="balance_on">As of %1$s</string>
     <string name="combined_balance">Combined balance</string>
@@ -765,14 +765,14 @@
     <string name="save_and_another">Save and add another</string>
     <string name="done">Done</string>
     <string name="not_saved">Not saved</string>
-    <string name="bring_back">Bring back</string>
+    <string name="bring_back">Restore</string>
 
     <!-- Review -->
     <string name="why_disagree">Another alert with this reference shows a different amount</string>
     <string name="why_ignored_before">You ignored a matching alert</string>
     <string name="record_it">Record it</string>
     <string name="card_paid">Payment of %1$s, not spending</string>
-    <string name="add_by_hand">Add by hand</string>
+    <string name="add_by_hand">Add manually</string>
     <string name="ignored_otp">Security code. Not read or stored.</string>
     <string name="ignored_failed">Payment failed. Nothing to record.</string>
     <string name="ignored_waiting">Payment not completed yet</string>
@@ -808,9 +808,9 @@
     <string name="hidden_body">This happens while a security code is unread. If it was a payment, paste it here.</string>
     <string name="paste_it">Paste message</string>
     <string name="dismiss">Dismiss</string>
-    <string name="spending">Spending</string>
+    <string name="spending">Spent</string>
     <string name="month_income">%1$s received</string>
-    <string name="month_spending">%1$s spending</string>
+    <string name="month_spending">%1$s spent</string>
     <string name="manage">Manage</string>
     <string name="set_up_subscriptions">Set up subscriptions and bills</string>
     <string name="due_tomorrow">Due tomorrow</string>
@@ -835,13 +835,11 @@
     <string name="paid_amount">Paid %1$s</string>
     <string name="received_about">Received leaves out transfers between your own accounts, refunds, loans and money you hold for others.</string>
     <string name="hint_transfer">Move money between accounts</string>
-    <string name="hint_split">Record your share</string>
-    <string name="hint_lend">Track a loan or repayment</string>
+    <string name="hint_split">Split this expense</string>
+    <string name="hint_lend">Track money you lend or borrow</string>
     <string name="hint_refund">Link to an earlier expense</string>
-    <string name="hint_lent">Someone will owe me</string>
-    <string name="hint_borrowed">I will owe someone</string>
-    <string name="hint_got_back">Money I lent has come back</string>
-    <string name="hint_paid_back">I returned money I borrowed</string>
+    <string name="hint_lent">Someone owes me</string>
+    <string name="hint_borrowed">I owe someone</string>
     <string name="transfer_needs_two">A transfer needs two accounts. Add the other one first.</string>
     <string name="no_refundable">There is no expense to refund yet. You can still record it below.</string>
     <string name="nobody_owes">Nobody owes you anything in your records.</string>
@@ -853,7 +851,7 @@
     <string name="party_from">From %1$s</string>
     <string name="party_to">To %1$s</string>
     <string name="party_at">At %1$s</string>
-    <string name="goes_into">Received in %1$s</string>
+    <string name="goes_into">Received into %1$s</string>
     <string name="comes_from">Paid from %1$s</string>
     <string name="which_account">Which account is this for?</string>
     <string name="which_bank_account">Which of your %1$s accounts is this for?</string>
@@ -868,22 +866,22 @@
     <string name="app_not_here">App not found on this phone</string>
     <string name="app_new">Not read yet. Tap to add</string>
     <string name="senders_none">None chosen</string>
-    <string name="capture_agree">Android gives access to all notifications. Only the sources ticked here are used. They are read on this phone, also in the background, to suggest entries. The message text is discarded, nothing is recorded until you confirm it, and you can switch this off at any time.</string>
+    <string name="capture_agree">Android gives access to all notifications. Only the sources ticked here are used. They are read on this phone, also in the background, to suggest entries. The original text is discarded. Suggestions wait in Review. Only approved transactions enter your accounts. You can turn this off at any time.</string>
     <string name="capture_stop">Turn off capture in Hisaab Kitaab</string>
     <string name="pick_one">Tick at least one source</string>
     <string name="care_title">Keep alerts coming</string>
     <string name="care_intro">Xiaomi, Redmi and POCO phones often stop apps in the background, and then payments are missed. Change these once.</string>
     <string name="care_home">Alerts may stop on this phone</string>
     <string name="care_fix">Fix</string>
-    <string name="care_all">Everything is set on this phone</string>
+    <string name="care_all">Background access is configured</string>
     <plurals name="care_left"><item quantity="one">%1$d phone setting to change</item><item quantity="other">%1$d phone settings to change</item></plurals>
     <string name="care_on">On</string>
     <string name="care_off">Off</string>
     <string name="care_silent">Opened. This phone does not say whether it is on.</string>
     <string name="care_later">Later</string>
     <string name="care_note">Names differ a little between models. This may use slightly more battery.</string>
-    <string name="care_start">Let it start by itself</string>
-    <string name="care_battery">Remove the battery limit</string>
+    <string name="care_start">Enable autostart</string>
+    <string name="care_battery">Allow unrestricted battery usage</string>
     <string name="care_start_xiaomi">In the Background autostart list, turn on Hisaab Kitaab.</string>
     <string name="care_battery_xiaomi">Under Battery saver, choose No restrictions.</string>
     <string name="open_settings">Open settings</string>
@@ -900,7 +898,7 @@
     <string name="about_app">About</string>
     <string name="version">Version %1$s</string>
     <string name="build_with_capture">This version can read alerts from the sources you choose.</string>
-    <string name="build_without_capture">This version cannot read notifications. Paste, share or add by hand.</string>
+    <string name="build_without_capture">This version cannot read notifications. Paste, share or add manually.</string>
     <string name="about_privacy">Records stay encrypted on this phone. Internet access is used for app updates only.</string>
 
     <!-- A payment, recorded or waiting -->
@@ -927,15 +925,15 @@
     <string name="between_mine">Between my own accounts</string>
     <string name="all_details">All details</string>
     <string name="add_expense">Add expense</string>
-    <string name="add_received">Add money received</string>
+    <string name="add_received">Add income</string>
 
     <!-- First launch, one question at a time -->
-    <string name="intro_title">Let payments add themselves?</string>
+    <string name="intro_title">Automatically detect bank transactions?</string>
     <string name="intro_body">When your bank sends an alert, it appears here ready to save.</string>
     <string name="example">Example</string>
     <string name="intro_now">Just now</string>
     <string name="intro_approve">You approve each one</string>
-    <string name="intro_approve_help">Nothing is saved without you</string>
+    <string name="intro_approve_help">Transactions are recorded only after your approval.</string>
     <string name="intro_private">It stays on this phone</string>
     <string name="intro_private_help">Bank notifications are processed on this phone</string>
     <string name="intro_off">Turn it off any time</string>
@@ -951,10 +949,10 @@
     <string name="add_bank">Add another bank</string>
     <string name="add_by_app">Choose a bank app</string>
     <string name="add_by_sms">Add an SMS sender</string>
-    <string name="switch_title">One switch in Android</string>
+    <string name="switch_title">Allow notification access</string>
     <string name="switch_body">Turn on notification access for Hisaab Kitaab in Android settings.</string>
     <string name="switch_place">Notification access</string>
-    <string name="switch_explain">Android will say this gives access to all notifications. The app uses only the banks you chose, also while it is closed. It throws the message text away and saves nothing until you confirm.</string>
+    <string name="switch_explain">Android will say this gives access to all notifications. The app uses only the banks you chose, also while it is closed. The original text is discarded. Suggested entries wait in Review until you approve or ignore them.</string>
     <string name="switch_open">Open Android settings</string>
     <string name="all_set">All set</string>
     <string name="page_of">Page %1$d of %2$d</string>
@@ -1005,15 +1003,15 @@
     <string name="prompt_capture_body">Choose the bank apps and SMS senders Hisaab Kitaab can read. Detected payments wait in Review for you to approve.</string>
     <string name="prompt_turn_on">Turn on</string>
     <string name="prompt_later">Remind me later</string>
-    <string name="prompt_keep_off">Keep it off permanently</string>
+    <string name="prompt_keep_off">Don’t ask again</string>
     <string name="monthly_report_download">Save monthly PDF</string>
     <string name="monthly_report_saved">Monthly report saved</string>
     <string name="monthly_report_scope">The PDF covers the selected month across all accounts.</string>
-    <string name="widget_setup_title">Show your balance on Home?</string>
+    <string name="widget_setup_title">Show your balance on your home screen?</string>
     <string name="widget_setup_body">Turn on Amounts on widgets in Hisaab Kitaab settings to show your combined balance and monthly spending.</string>
     <string name="widget_setup_open">Add and open settings</string>
     <string name="widget_setup_add">Add widget</string>
-    <string name="widget_enable_amounts">Tap to enable in Settings</string>
+    <string name="widget_enable_amounts">Enable balance visibility in Settings</string>
     <string name="widget_hidden_help">Amounts are hidden in the app</string>
     <string name="widget_no_accounts">Add an account to see your balance</string>
     <string name="share_pdf">Share PDF</string>
@@ -1033,13 +1031,13 @@
     <string name="split_bill_saved_available">Split bill · saved shares available</string>
     <string name="split_share_remaining">%1$s left to pay</string>
     <string name="split_share_partly_paid">%1$s paid · %2$s left</string>
-    <string name="split_mark_paid">Mark paid</string>
+    <string name="split_mark_paid">Mark as paid</string>
     <string name="split_link_alert">Link bank alert</string>
     <string name="split_choose_alert">Incoming bank alert</string>
-    <string name="split_received_in">Received in</string>
+    <string name="split_received_in">Received into</string>
     <string name="split_no_matching_alert">No eligible incoming alerts. Check Review or enter the repayment yourself.</string>
     <string name="split_alert_possible_match">A payment in your ledger might match this alert. Choose it if it was this person’s repayment.</string>
-    <string name="split_repayment_to_use">Repayment to use</string>
+    <string name="split_repayment_to_use">Select repayment</string>
     <string name="split_existing_repayment">Recorded payment</string>
     <string name="split_new_repayment">Record a separate repayment</string>
     <string name="split_alert_existing">This will use a repayment already in your ledger.</string>
@@ -1049,4 +1047,38 @@
     <string name="split_image_saved">Split image saved</string>
     <string name="split_share_image">Share image</string>
     <string name="err_split_unavailable">This payment is no longer available to split.</string>
+    <string name="one_import">Import 1 row</string>
+    <string name="one_undone">Import undone: 1 transaction reversed.</string>
+    <string name="last_checked">Last checked %1$s at %2$s</string>
+    <string name="overdue_backup">Backup overdue</string>
+    <string name="backup_age">Last backup: %1$s</string>
+    <plurals name="age_days"><item quantity="one">%1$d day ago</item><item quantity="other">%1$d days ago</item></plurals>
+    <string name="copy_amount">Copy amount</string>
+    <string name="amount_copied">Amount copied</string>
+    <string name="remove_budget_confirm">Remove this budget? Your transactions will be kept.</string>
+    <string name="remove_rule_confirm">Delete this rule? Existing transactions will be kept.</string>
+    <plurals name="restore_accounts"><item quantity="one">%1$d account</item><item quantity="other">%1$d accounts</item></plurals>
+    <string name="statement_one">1 payment on %1$s</string>
+    <string name="remove_value_confirm">Remove this broker valuation?</string>
+    <string name="remove_receipt_confirm">Remove this receipt from the transaction?</string>
+    <string name="remove_sender_confirm">Stop reading alerts from this sender?</string>
+    <string name="account_created">Account added</string>
+    <string name="remove_setup_account">Remove this account from setup?</string>
+    <string name="clear_terms">Clear the due date and instalment schedule? The outstanding balance will stay the same.</string>
+    <string name="i_lent">I lent money</string>
+    <string name="i_borrowed">I borrowed money</string>
+    <string name="loan_lent_total">Originally lent</string>
+    <string name="loan_borrowed_total">Originally borrowed</string>
+    <string name="loan_received">Received back</string>
+    <string name="loan_repaid">Repaid</string>
+    <string name="loan_remaining">Outstanding</string>
+    <string name="loan_after">Remaining after payment</string>
+    <string name="loan_waived">Written off</string>
+    <string name="loan_history">Repayment history</string>
+    <string name="loan_record">Record repayment</string>
+    <string name="loan_full">Use full balance</string>
+    <string name="loan_limit">Enter a positive amount up to the outstanding balance.</string>
+    <string name="loan_outgoing">Outgoing bank alert</string>
+    <string name="loan_no_alert">No matching alerts in Review. Check the amount, date and direction. Record fees separately.</string>
+    <string name="loan_match">Already recorded this repayment? Select it below to avoid counting it twice.</string>
 </resources>

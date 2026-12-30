@@ -78,13 +78,14 @@ fun ReportedBalanceDialog(vm: LedgerViewModel, r: ReportedBalance, accounts: Lis
     // Working back to what was there before needs a figure the bank stands behind and an amount that is not in doubt.
     val canInfer = unposted && d.balanceType?.isBooked == true
     val ready = !saving && if (fresh) name.isNotBlank() && !taken else account != null && !unposted && newer == null && difference != null && (difference == 0L || adjust && reason.isNotBlank())
-    AlertDialog(close, {
+    val leaveForm = guardEdits(close, chosen, fresh, name, kind, covered, adjust, reason)
+    AlertDialog(leaveForm, {
         TextButton({
             saving = true; error = null
             val done: (CommandResult) -> Unit = { x -> saving = false; if (x is CommandResult.Success) { close(); if (fresh && !covered) onRecord(d, x.entryId) } else error = if (x is CommandResult.Dependent) R.string.newer_check else failure(x) }
             if (fresh) vm.openFromBalance(name, kind, d, covered || !canInfer, done) else vm.checkReported(account!!.id, d, r.signed(account.kind), reason.trim().takeIf { adjust && difference != 0L }, key, done)
         }, enabled = ready) { Text(stringResource(if (fresh) R.string.add_account else R.string.mark_checked)) }
-    }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (fresh) R.string.start_from_balance else R.string.check_balance)) }, text = {
+    }, dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (fresh) R.string.start_from_balance else R.string.check_balance)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
             Text(stringResource(balanceName(d.balanceType), money(d.balanceMinor!!)), style = MaterialTheme.typography.titleMedium.merge(Tabular), fontWeight = FontWeight.SemiBold)
             Text(alertTime(d) + ", " + stringResource(channelName(d.channel)), style = MaterialTheme.typography.bodyMedium)

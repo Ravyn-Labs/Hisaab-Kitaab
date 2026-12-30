@@ -30,10 +30,22 @@ data class DebtPaymentEntity(@PrimaryKey val paymentEventId: String, val debtEve
 
 data class BrokerAccount(val id: String, val name: String, val archived: Boolean, val cashMinor: Long, val transitMinor: Long, val monthMinor: Long, val targetMinor: Long)
 /** A loan or a repayment with one person. [signedMinor] is above zero when it raises what is owed. */
+data class RepaymentAccount(val id: String, val accountId: String, val accountName: String, val linked: Boolean)
+
 data class DebtRow(val entryId: String, val eventId: String, val type: com.example.hisaabkitaab.domain.ledger.EntryType, val epochDay: Long, val createdAt: Long, val title: String, val signedMinor: Long, val mine: Boolean)
 
 @Dao
 interface ExtrasDao {
+    @Query("""SELECT e.logicalEventId AS id, own.accountId, a.name AS accountName,
+        (e.sourceDraftId IS NOT NULL OR EXISTS (SELECT 1 FROM capture_draft d
+            WHERE d.status = 'LINKED' AND d.linkedTo = e.logicalEventId)) AS linked
+        FROM entry e JOIN posting debt ON debt.entryId = e.id AND debt.accountId = :debtId
+        JOIN posting own ON own.entryId = e.id AND own.accountId != :debtId
+        JOIN account a ON a.id = own.accountId AND a.kind IN ('CASH','BANK','DIGITAL_WALLET','CREDIT_CARD')
+        WHERE e.type IN ('LOAN_REPAID_TO_USER','REPAY_BORROWED') AND e.reversesId IS NULL
+        AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id)""")
+    fun repaymentAccounts(debtId: String): Flow<List<RepaymentAccount>>
+
     @Upsert suspend fun setReceipt(r: ReceiptEntity)
     @Query("SELECT * FROM receipt WHERE logicalEventId = :event") suspend fun receipt(event: String): ReceiptEntity?
     @Query("DELETE FROM receipt WHERE logicalEventId = :event") suspend fun removeReceipt(event: String)
@@ -69,6 +81,13 @@ interface ExtrasDao {
         AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id) LIMIT 1""")
     suspend fun sentAmount(event: String): Long?
     @Query("SELECT * FROM debt_terms") fun terms(): Flow<List<DebtTermsEntity>>
+    @Query("SELECT * FROM debt_payment UNION ALL SELECT paymentEventId, splitEventId AS debtEventId FROM split_repayment")
+    fun allocations(): Flow<List<DebtPaymentEntity>>
+
+    @Query("""SELECT EXISTS (SELECT 1 FROM debt_payment p JOIN entry e ON e.logicalEventId = p.paymentEventId
+        WHERE p.debtEventId = :event AND e.reversesId IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reversesId = e.id))""")
+    suspend fun hasActivePayments(event: String): Boolean
+
     @Query("SELECT * FROM debt_payment") fun payments(): Flow<List<DebtPaymentEntity>>
     @Upsert suspend fun setTerms(t: DebtTermsEntity)
     @Upsert suspend fun setPayment(p: DebtPaymentEntity)

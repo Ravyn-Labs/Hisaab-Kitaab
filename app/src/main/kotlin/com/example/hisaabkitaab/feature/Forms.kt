@@ -146,7 +146,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
     val parsed = Money.parse(amount)
     val feeMinor = if (type != AddType.TRANSFER || fee.isBlank()) 0L else (Money.parseSigned(fee) as? Money.ParseResult.Ok)?.minor?.takeIf { it >= 0 }
 
-    val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), chosenTo.orEmpty(), "$epochDay").joinToString("\u001f")
+    val filled = listOf(amount, chosenTitle.orEmpty(), notes, fee, chosenCategory.orEmpty(), chosenFrom.orEmpty(), chosenTo.orEmpty(), "$epochDay", "$type", event.orEmpty(), chosenFund.orEmpty(), feeCategory, "$rememberAccount", "$rememberCategory").joinToString("\u001f")
     val initially = rememberSaveable { filled }
     if (choosing) { val every by vm.allCategories.collectAsStateWithLifecycle(); val use by vm.categoryUse.collectAsStateWithLifecycle(); CategorySheet(vm, every, direction, category, use, { choosing = false }) { chosenCategory = it; choosing = false } }
     FormSheet((if (justSaved != null) amount.isNotBlank() || !chosenTitle.isNullOrBlank() || notes.isNotBlank() else filled != initially) && !saving, onDismiss) {
@@ -163,7 +163,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
             }
             if (edit == null && preset?.due == null) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 // For a captured alert, only offer types that fit the direction the money moved.
-                MoreKind.entries.filter { draft == null || draft.direction == null || it != MoreKind.PAID_FOR_ME && it.moneyIn == (draft.direction == Direction.CREDIT) }
+                MoreKind.entries.filter { if (draft == null) it != MoreKind.GOT_BACK && it != MoreKind.PAID_BACK else draft.direction == null || it != MoreKind.PAID_FOR_ME && it.moneyIn == (draft.direction == Direction.CREDIT) }
                     .forEach { k -> AssistChip({ onMore(k) }, { Text(stringResource(k.label)) }) }
             }
             val invalid = (parsed as? Money.ParseResult.Invalid)?.takeIf { tried }
@@ -256,7 +256,7 @@ fun AddSheet(vm: LedgerViewModel, accounts: List<AccountBalance>, categories: Li
 }
 
 @Composable
-fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier, /** A bank to start from. */ at: String? = null, onImport: (() -> Unit)? = null) {
+fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = Modifier, /** A bank to start from. */ at: String? = null, dirty: (Boolean) -> Unit = {}, onImport: (() -> Unit)? = null) {
     val detected by vm.detected.collectAsStateWithLifecycle()
     val every by vm.drafts.collectAsStateWithLifecycle()
     var using by remember { mutableStateOf<ReportedBalance?>(null) }
@@ -272,6 +272,8 @@ fun AccountForm(vm: LedgerViewModel, onSaved: () -> Unit, modifier: Modifier = M
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+    val original = rememberSaveable { "$kind:$name" }
+    androidx.compose.runtime.SideEffect { dirty(saving || opening.isNotEmpty() || original != "$kind:$name") }
     // A bank account can be overdrawn and a card can be in credit; cash and wallets cannot go below zero.
     val signed = kind == AccountKind.BANK || kind == AccountKind.CREDIT_CARD
     val parsed = if (opening.isBlank()) Money.ParseResult.Ok(0) else Money.parseSigned(opening).let { if (!signed && it is Money.ParseResult.Ok && it.minor < 0) Money.ParseResult.Invalid(Money.Reason.NEGATIVE) else it }

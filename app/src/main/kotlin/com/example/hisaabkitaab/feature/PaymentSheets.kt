@@ -62,7 +62,7 @@ private fun Hero(face: @Composable () -> Unit, name: String, sign: String, minor
     Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     val edit = stringResource(R.string.edit_amount); val shown = money(minor)
     Row(Modifier.clip(RoundedCornerShape(12.dp)).then(if (onAmount != null) Modifier.clickableRow(onAmount) else Modifier).padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        Text(buildAnnotatedString { withStyle(SpanStyle(fontSize = .5.em)) { append(sign + "Rs. ") }; append(shown.removePrefix("Rs. ")) }, fontSize = 38.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface, style = LocalTextStyle.current.merge(Tabular))
+        Text(buildAnnotatedString { withStyle(SpanStyle(fontSize = .5.em)) { append(sign + "Rs. ") }; append(shown.removePrefix("Rs. ")) }, Modifier.copyAmount(if (sign == "−") -minor else minor), fontSize = 38.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface, style = LocalTextStyle.current.merge(Tabular))
         if (onAmount != null) Icon(Icons.Outlined.Edit, edit, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -111,6 +111,10 @@ fun EntrySheet(vm: LedgerViewModel, r: ActivityRow, funds: List<FundBalance>, ev
     PaymentSheet(act.close) {
         Hero({ EntryFace(r, 60.dp) }, name, signOf(r), r.amountMinor, moneyIn, (if (r.type == EntryType.INCOME) stringResource(R.string.income) else if (r.type == EntryType.EXPENSE) stringResource(R.string.paid) else typeLabel(r.type)) + " " + whenText(r.epochDay, r.clock()),
             if (e != null && plain && detail?.second == false) ({ act.amount(e, name) }) else null)
+        if (r.type == EntryType.LEND || r.type == EntryType.BORROW) {
+            OriginalLoan(vm, r)
+            Spacer(Modifier.height(12.dp))
+        }
         if (detail != null) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
             if (e != null) Act(Icons.Outlined.Edit, R.string.edit, Modifier.weight(1f)) { act.edit(e) }
             Act(Icons.AutoMirrored.Outlined.ReceiptLong, R.string.receipt, Modifier.weight(1f)) { receipt.pick() }
@@ -171,7 +175,9 @@ fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<Accou
     val title = s.rule[RuleField.TITLE] ?: d.party().orEmpty()
     if (filing) CategorySheet(vm, every, direction, category?.id, use, { filing = false }) { chosenCategory = it; filing = false }
     if (noting) NameDialog(R.string.notes, note, { noting = false }) { note = it.trim(); noting = false }
-    PaymentSheet(close) {
+    val modified = chosenAccount != null || chosenCategory != null || note.isNotBlank() || day != d.epochDay || keepCategory || keepAccount
+    FormSheet(modified && !saving, close) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         val clock = d.occurredAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime() }
         Hero({ SourceIcon(d.bank, d.source.takeIf { d.channel == Channel.NOTIFICATION }, 60.dp) }, title.ifEmpty { d.bank?.name ?: stringResource(if (income) R.string.money_received else R.string.expense) }, if (income) "+" else "−", d.amountMinor ?: 0, income,
             stringResource(if (income) R.string.income else R.string.paid) + " " + whenText(day, clock.takeIf { day == d.epochDay }))
@@ -207,6 +213,7 @@ fun ReviewSheet(vm: LedgerViewModel, d: CaptureDraftEntity, accounts: List<Accou
             MoreKind.entries.filter { it != MoreKind.PAID_FOR_ME && it.moneyIn == income }.forEachIndexed { i, k -> Fact(stringResource(k.label), "", i == 0) { onMore(k) } }
             Fact(stringResource(R.string.between_mine), "") { onTransfer() }; Fact(stringResource(R.string.all_details), "") { onDetails() }
         }
+    }
     }
 }
 

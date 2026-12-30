@@ -48,8 +48,8 @@ fun AddMenu(close: () -> Unit, onType: (AddType) -> Unit, onMore: (MoreKind) -> 
                 Text(stringResource(if (lending) R.string.lend_or_borrow else R.string.add), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Box(Modifier.size(48.dp).clip(CircleShape).background(a.tile).clickableRow { go(close) }, Alignment.Center) { Icon(Icons.Outlined.Close, stringResource(R.string.close_menu), Modifier.size(20.dp)) }
             }
-            if (lending) listOf(MoreKind.LEND to R.string.hint_lent, MoreKind.BORROW to R.string.hint_borrowed, MoreKind.GOT_BACK to R.string.hint_got_back, MoreKind.PAID_BACK to R.string.hint_paid_back).forEachIndexed { i, (kind, hint) ->
-                Line(if (kind.moneyIn) Icons.Outlined.SouthWest else Icons.Outlined.NorthEast, kind.label, hint, i > 0) { go { onMore(kind) } } }
+            if (lending) listOf(MoreKind.LEND to R.string.hint_lent, MoreKind.BORROW to R.string.hint_borrowed).forEachIndexed { i, (kind, hint) ->
+                Line(if (kind.moneyIn) Icons.Outlined.SouthWest else Icons.Outlined.NorthEast, if (kind == MoreKind.LEND) R.string.i_lent else R.string.i_borrowed, hint, i > 0) { go { onMore(kind) } } }
             else {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
                     Tile(Icons.Outlined.NorthEast, R.string.expense, a.spendingTint, a.spending, Modifier.weight(1f)) { go { onType(AddType.EXPENSE) } }

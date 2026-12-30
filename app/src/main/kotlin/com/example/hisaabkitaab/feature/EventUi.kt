@@ -43,7 +43,8 @@ fun EventEditor(vm: LedgerViewModel, e: EventTotal?, close: () -> Unit) {
     val others by vm.events.collectAsStateWithLifecycle()
     val taken = others.any { it.id != e?.id && it.name.equals(name.trim(), true) }
     val valid = name.isNotBlank() && !taken && (s == null || f == null || s <= f)
-    AlertDialog(close, { TextButton({ vm.saveEvent(e?.id ?: UUID.randomUUID().toString(), name, start, end, e); close() }, enabled = valid) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
+    val leaveForm = guardEdits(close, name, start, end)
+    AlertDialog(leaveForm, { TextButton({ vm.saveEvent(e?.id ?: UUID.randomUUID().toString(), name, start, end, e); close() }, enabled = valid) { Text(stringResource(R.string.save)) } }, dismissButton = { TextButton(leaveForm) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(if (e == null) R.string.add_event else R.string.edit_event)) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = taken, supportingText = if (taken) ({ Text(stringResource(R.string.name_taken)) }) else null)
@@ -72,7 +73,7 @@ fun EventScreen(vm: LedgerViewModel, e: EventTotal, snack: SnackbarHostState, ba
             } }
             if (!e.archived) item { Button({ choosing = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.choose_transactions)) } }
             item { Row { TextButton({ editing = true }) { Text(stringResource(R.string.edit)) }; TextButton({ vm.archiveEvent(e.id, !e.archived) }) { Text(stringResource(if (e.archived) R.string.unarchive else R.string.archive)) }
-                TextButton({ deleting = true }) { Text(stringResource(R.string.delete)) } } }
+                TextButton({ deleting = true }) { Text(stringResource(R.string.delete), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } } }
             if (categories.isNotEmpty()) item { SectionTitle(stringResource(R.string.spending_by_category)) }
             items(categories, key = { "c" + it.categoryId }) { Line(it.name, money(it.totalMinor)) }
             if (rows.isNotEmpty()) item { SectionTitle(stringResource(R.string.activity)) }
@@ -81,7 +82,7 @@ fun EventScreen(vm: LedgerViewModel, e: EventTotal, snack: SnackbarHostState, ba
         }
     }
     if (editing) EventEditor(vm, e) { editing = false }
-    if (deleting) AlertDialog({ deleting = false }, { TextButton({ vm.deleteEvent(e.id); back() }) { Text(stringResource(R.string.delete)) } }, dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } },
+    if (deleting) AlertDialog({ deleting = false }, { TextButton({ vm.deleteEvent(e.id); back() }) { Text(stringResource(R.string.delete), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.delete_regular, e.name)) }, text = { Text(stringResource(R.string.delete_event_help)) })
 }
 
@@ -142,7 +143,7 @@ fun MonthReviewScreen(vm: LedgerViewModel, r: MonthReview, back: () -> Unit, onR
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { val months by vm.months.collectAsStateWithLifecycle(); PeriodPicker(r.period, months.filter { it.start <= LocalDate.now() }) { vm.period.value = it } }
             item { Compare(R.string.income, r.totals.income, r.previous.income, r.hasPrevious) }
-            item { Compare(R.string.personal_spending, r.totals.spending, r.previous.spending, r.hasPrevious) }
+            item { Compare(R.string.spending, r.totals.spending, r.previous.spending, r.hasPrevious) }
             item { Line(stringResource(R.string.cash_in), money(r.totals.inflow)); Line(stringResource(R.string.cash_out), money(r.totals.outflow)) }
             items(r.budgetsOver, key = { "b" + it.scope }) { b -> Text(stringResource(R.string.review_over, b.name ?: stringResource(R.string.overall_spending), money(b.spentMinor - b.limitMinor))) }
             item { SectionTitle(stringResource(R.string.before_closing)) }

@@ -130,12 +130,13 @@ private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestio
         if (remind != null && status == RecurringStatus.ACTIVE && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else close()
     }
     val valid = title.isNotBlank() && minor != null && options.any { it.id == category }
-    AlertDialog(close, { TextButton({ tried = true; if (valid) save(RecurringStatus.ACTIVE) }) { Text(stringResource(if (r?.status == RecurringStatus.PAUSED) R.string.resume else R.string.save)) } }, dismissButton = {
-        if (r != null) TextButton({ deleting = true }) { Text(stringResource(R.string.delete)) }
+    val leaveForm = guardEdits(close, income, title, amount, category, account, fund, cadence, every, next, remind)
+    AlertDialog(leaveForm, { TextButton({ tried = true; if (valid) save(RecurringStatus.ACTIVE) }) { Text(stringResource(if (r?.status == RecurringStatus.PAUSED) R.string.resume else R.string.save)) } }, dismissButton = {
+        if (r != null) TextButton({ deleting = true }) { Text(stringResource(R.string.delete), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
         if (r?.status == RecurringStatus.ACTIVE) TextButton({ tried = true; if (valid) save(RecurringStatus.PAUSED) }) { Text(stringResource(R.string.pause)) }
     }, title = { Text(stringResource(if (r == null) R.string.new_regular else R.string.edit_regular)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!income, { income = false; category = null }, { Text(stringResource(R.string.bill)) }); FilterChip(income, { income = true; category = null }, { Text(stringResource(R.string.income)) }) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(!income, { income = false; category = null }, { Text(stringResource(R.string.bill)) }); FilterChip(income, { income = true; category = null }, { Text(stringResource(R.string.import_income)) }) }
             OutlinedTextField(title, { title = it.take(60) }, label = { Text(stringResource(R.string.account_name)) }, singleLine = true, isError = tried && title.isBlank(), supportingText = if (tried && title.isBlank()) ({ Text(stringResource(R.string.err_name)) }) else null)
             OutlinedTextField(amount, { amount = it.amountInput() }, label = { Text(stringResource(R.string.usual_amount)) }, prefix = { Text("Rs. ") }, singleLine = true, isError = tried && minor == null, supportingText = if (tried) amountProblem(amount)?.let { { Text(it) } } else null, visualTransformation = AmountGrouping, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Picker(stringResource(R.string.category), options, options.find { it.id == category }, { it.name }, tried && options.none { it.id == category }) { category = it.id }
@@ -151,7 +152,7 @@ private fun RegularEditor(vm: LedgerViewModel, r: RecurringEntity?, s: Suggestio
             }
         }
     })
-    if (deleting && r != null) AlertDialog({ deleting = false }, { TextButton({ vm.deleteRegular(r.id); close() }) { Text(stringResource(R.string.delete)) } }, dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } },
+    if (deleting && r != null) AlertDialog({ deleting = false }, { TextButton({ vm.deleteRegular(r.id); close() }) { Text(stringResource(R.string.delete), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.delete_regular, r.title)) }, text = { Text(stringResource(R.string.delete_regular_help)) })
 }
 

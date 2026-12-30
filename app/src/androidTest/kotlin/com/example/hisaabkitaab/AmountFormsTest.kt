@@ -21,7 +21,7 @@ import java.time.LocalDate
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AmountFormsTest : ScreenTest() {
-    private val negative = "without a minus sign"; private val invalid = "amount above zero"; private val large = "too large"; private val precise = "two decimals"
+    private val negative = "without a minus sign"; private val invalid = "amount greater than zero"; private val large = "too large"; private val precise = "2 decimal places"
     private val bad = linkedMapOf("" to "Enter an amount", "-500" to negative, "−1,000.50" to negative, "-0" to negative, "0" to invalid, "0.00" to invalid, "abc" to invalid, "1e5" to invalid,
         "--5" to invalid, "5-" to invalid, "+5" to invalid, "1.2.3" to invalid, "1,23" to invalid, "Rs 5" to invalid, "=1+1" to invalid, "NaN" to invalid, "1.005" to precise,
         "0.001" to precise, "10000000000.01" to large, "99999999999999999999" to large)
@@ -48,8 +48,8 @@ class AmountFormsTest : ScreenTest() {
     }
 
     @Test fun everyPeopleFormRefusesBadAmounts() {
-        listOf("Split bill", "Refund", "Lent", "Paid back to me", "Borrowed", "I paid back", "Someone paid for me").forEach { kind ->
-            openMore(kind); wait(if (kind == "Split bill") "Total bill" else "Received in".takeIf { kind in setOf("Refund", "Paid back to me", "Borrowed") } ?: "Amount")
+        listOf("Split bill", "Refund", "Lent", "Borrowed", "Someone paid for me").forEach { kind ->
+            openMore(kind); wait(if (kind == "Split bill") "Total bill" else "Received into".takeIf { kind in setOf("Refund", "Paid back to me", "Borrowed") } ?: "Amount")
             refuses(if (kind == "Split bill") "Total bill" else "Amount", sample) { save() }
             activity.close(); activity = ActivityScenario.launch(MainActivity::class.java)
         }
@@ -58,8 +58,8 @@ class AmountFormsTest : ScreenTest() {
     @Test fun goodAmountsAreStoredExactly() {
         val good = linkedMapOf("0.01" to 1L, ".5" to 50L, "5." to 500L, "007" to 700L, "1,234.56" to 123_456L, "12,34,567" to 123_456_700L, " 42 " to 4_200L, "9999999999.99" to 999_999_999_999L, "10000000000" to 1_000_000_000_000L)
         for (type in listOf("Receive", "Expense")) good.forEach { (text, minor) ->
-            openAdd(type); field("Amount").performTextReplacement(text); pick(if (type == "Receive") "Received in" else "Paid from", "Bank"); pick("Category", if (type == "Receive") "Salary" else "Groceries"); save()
-            ui.waitUntilDoesNotExist(hasText("Description"), 10_000)
+            openAdd(type); field("Amount").performTextReplacement(text); pick(if (type == "Receive") "Received into" else "Paid from", "Bank"); pick("Category", if (type == "Receive") "Salary" else "Groceries"); save()
+            ui.waitUntilDoesNotExist(hasText("Description (optional)"), 10_000)
             val row = runBlocking { services.db.ledger().activity("", 1).first().single() }
             assertEquals("$type $text", minor, row.amountMinor)
         }
@@ -71,7 +71,7 @@ class AmountFormsTest : ScreenTest() {
             assertEquals(10_000_000L, services.db.ledger().balances().first().single { it.name == "Bank" }.balanceMinor)
         }
         // Totals of billions still draw on every tab.
-        tap("Insights"); wait("Personal spending"); tap("Wallets"); wait("Rs. 100,000"); tap("Activity"); wait("10,000,000,000")
+        tap("Insights"); wait("Spent"); tap("Wallets"); wait("Rs. 100,000"); tap("Activity"); wait("10,000,000,000")
     }
 
     @Test fun openingBalancesFollowTheAccountType() {
@@ -91,7 +91,7 @@ class AmountFormsTest : ScreenTest() {
 
     @Test fun budgetsAndFundsRefuseBadAmounts() {
         tap("Insights"); reveal("Set a budget"); ui.onNodeWithText("Set a budget").performScrollTo().performClick(); wait("Monthly limit")
-        refuses("Monthly limit", sample) { save() }; tap("Cancel")
+        refuses("Monthly limit", sample) { save() }; tap("Cancel"); tap("Discard")
         assertTrue(runBlocking { services.db.data().allBudgets().isEmpty() })
         runBlocking { services.funds.create("Trip", com.example.hisaabkitaab.data.local.FundKind.PERSONAL, null) }
         tap("Wallets"); wait("Trip"); tap("Trip"); tap("Set money aside"); wait("Amount")

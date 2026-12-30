@@ -1,6 +1,7 @@
 package com.example.hisaabkitaab.data.repository
 
 import androidx.room.withTransaction
+import com.example.hisaabkitaab.domain.people.*
 import com.example.hisaabkitaab.data.local.*
 import com.example.hisaabkitaab.domain.ledger.*
 import com.example.hisaabkitaab.domain.capture.AlertKind
@@ -40,6 +41,18 @@ data class SplitShare(val receivableId: String, val name: String, val originalMi
 
 fun CaptureDraftEntity.splitRepaymentMinor(): Long? = effectMinor?.takeIf {
     direction == Direction.CREDIT && kind in setOf(AlertKind.PAYMENT, AlertKind.TRANSFER) && it > 0
+}
+
+data class LoanRepaymentRequest(
+    val personId: String, val loanId: String, val mine: Boolean, val accountId: String,
+    val amount: Long, val day: LocalDate, val key: String, val draftId: String? = null,
+    val existingPayment: String? = null,
+)
+
+// A separate bank fee is not principal. Leave such alerts in Review for a manual breakdown.
+fun CaptureDraftEntity.loanAmount(mine: Boolean): Long? = amountMinor?.takeIf {
+    status == DraftStatus.PENDING && direction == (if (mine) Direction.CREDIT else Direction.DEBIT) &&
+        kind in setOf(AlertKind.PAYMENT, AlertKind.TRANSFER) && it > 0 && (feeMinor ?: 0L) == 0L
 }
 
 data class SplitRepaymentRequest(
@@ -337,6 +350,51 @@ class LedgerRepository(
         postInTransaction(EntryCommand.Transfer(transit(broker), broker, amount, sent - amount, "fees".takeIf { amount < sent }), EntryDetails(date, source = "broker:$event"), key)
     }
 
+    /** Check the specific debt, not just the person's total, inside the same write transaction. */
+    suspend fun repayLoan(r: LoanRepaymentRequest): CommandResult = db.withTransaction {
+        val debtId = if (r.mine) PersonBalance.receivable(r.personId) else PersonBalance.payable(r.personId)
+        val debt = account(debtId) ?: return@withTransaction CommandResult.NotFound
+        val own = account(r.accountId)?.takeIf { it.kind.isLiquid && !it.archived }
+            ?: return@withTransaction CommandResult.NotFound
+        val rows = db.extras().debts(r.personId).first().filter { it.mine == r.mine }
+        val original = rows.singleOrNull { it.eventId == r.loanId } ?: return@withTransaction CommandResult.NotFound
+        if (original.type != (if (r.mine) EntryType.LEND else EntryType.BORROW) ||
+            r.day.toEpochDay() < original.epochDay || r.amount <= 0) return@withTransaction CommandResult.Conflict
+        val ties = db.extras().allocations().first().associate { it.paymentEventId to it.debtEventId }
+        val loan = Loans.split(rows.map { LoanEvent(it.eventId, LocalDate.ofEpochDay(it.epochDay), it.title, it.signedMinor) },
+            ties, emptyMap()).singleOrNull { it.id == r.loanId } ?: return@withTransaction CommandResult.Conflict
+        val key = r.draftId?.let { "draft:$it" } ?: r.key
+        val prior = dao.entryByKey(key)
+        if (prior != null) {
+            if (ties[prior.logicalEventId] != r.loanId || dao.isReversed(prior.id) ||
+                dao.postings(prior.id).none { it.accountId == own.id && it.signedMinor == (if (r.mine) r.amount else -r.amount) }
+            ) return@withTransaction CommandResult.Conflict
+            return@withTransaction CommandResult.Success(prior.id, alreadyApplied = true)
+        }
+        val draft = r.draftId?.let { id ->
+            db.capture().draft(id)?.takeIf { it.loanAmount(r.mine) == r.amount && it.epochDay == r.day.toEpochDay() }
+                ?: return@withTransaction CommandResult.Conflict
+        }
+        if (r.existingPayment != null) {
+            val entry = dao.effectiveEntry(r.existingPayment) ?: return@withTransaction CommandResult.NotFound
+            if (draft == null || entry.sourceDraftId != null || db.capture().linkedTo(r.existingPayment).isNotEmpty() ||
+                entry.type != (if (r.mine) EntryType.LOAN_REPAID_TO_USER else EntryType.REPAY_BORROWED) ||
+                loan.history.none { it.id == r.existingPayment && it.change == -r.amount } ||
+                dao.postings(entry.id).none { it.accountId == own.id && it.signedMinor == (if (r.mine) r.amount else -r.amount) } ||
+                db.capture().link(draft.id, r.existingPayment) != 1) return@withTransaction CommandResult.Conflict
+            return@withTransaction CommandResult.Success(entry.id, alreadyApplied = true)
+        }
+        if (r.amount > loan.left) return@withTransaction CommandResult.Conflict
+        val command = if (r.mine) EntryCommand.RepaidToUser(own, debt, r.amount, 0)
+            else EntryCommand.RepayBorrowed(own, debt, r.amount, 0)
+        val details = EntryDetails(r.day, original.title.ifBlank { dao.account(debtId)!!.name })
+        val result = if (draft == null) postInTransaction(command, details, key) else confirmDraft(draft.id, command, details)
+        if (result is CommandResult.Success && !result.alreadyApplied) {
+            db.extras().setPayment(DebtPaymentEntity(dao.entry(result.entryId)!!.logicalEventId, r.loanId))
+        }
+        result
+    }
+
     /** Gives up what is left of one loan. No cash moves and nothing counts as income or spending. */
     suspend fun writeOff(account: LedgerAccount, debtEvent: String, amount: Long, date: LocalDate, key: String): CommandResult = db.withTransaction {
         val r = postInTransaction(EntryCommand.WriteOff(account, amount, 0), EntryDetails(date), key)
@@ -490,6 +548,7 @@ class LedgerRepository(
                 else -> false
             }
         }
+        if (db.extras().hasActivePayments(event) && dao.effectiveEntry(event) == null) throw Rollback(CommandResult.Dependent)
         val allocated = db.splits().paid(event)
         if (allocated.isNotEmpty()) {
             val replacement = dao.effectiveEntry(event)?.takeIf { it.type == EntryType.SHARED_EXPENSE }

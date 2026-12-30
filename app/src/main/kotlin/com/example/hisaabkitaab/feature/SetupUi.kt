@@ -80,21 +80,24 @@ internal fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPref
     val open = rememberLauncherForActivityResult(OpenDocument()) { if (it == null) data.passphrase = null else data.openBackup(it) }
     val csv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(data::openCsv) }
     LaunchedEffect(message) { message?.let { m -> if (m.text == R.string.msg_restored) { data.message.value = null; done(); return@LaunchedEffect }; snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); data.message.value = null } }
-    BackHandler(step > 0 || statement != null) { if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }
+    var modified by remember(step, statement) { mutableStateOf(false) }
+    val leave = guardDiscard(modified) { if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }
+    val skip = guardDiscard(modified) { prefs.setSetupStep(2) }
+    BackHandler(step > 0 || statement != null, leave)
     Scaffold(topBar = { Column { Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(LocalAccents.current.sign)); Awning() } }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).consumeWindowInsets(inner).imePadding().fillMaxSize()) {
             // The pages about alerts have their own way back and their own dots.
             if (statement != null || step == 1 || step > 1 && !BuildConfig.CAPTURE) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ if (statement != null) data.statement.value = null else prefs.setSetupStep(step - 1) }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+                IconButton(leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
                 Text(stringResource(R.string.setup_step, step + 1, 3), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (step == 1 && statement == null) TextButton({ prefs.setSetupStep(2) }) { Text(stringResource(R.string.skip)) }
+                if (step == 1 && statement == null) TextButton(skip) { Text(stringResource(R.string.skip)) }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = statement
-            if (file != null) Column(Modifier.verticalScroll(rememberScrollState())) { StatementForm(data, file, overview?.accounts?.filter { !it.archived }.orEmpty(), busy) }
+            if (file != null) Column(Modifier.verticalScroll(rememberScrollState())) { StatementForm(data, file, overview?.accounts?.filter { !it.archived }.orEmpty(), busy) { modified = it } }
             else when (step) {
                 0 -> Welcome({ prefs.setSetupStep(1) }) { passphrase = true }
-                1 -> Accounts(vm, { csv.launch(StatementTypes) }) { prefs.setSetupStep(2) }
+                1 -> Accounts(vm, { csv.launch(StatementTypes) }, { modified = true }) { prefs.setSetupStep(2) }
                 else -> CaptureStep(capture, reminders, overview?.accounts?.filter { !it.archived }?.map { it.name }, offerPrompts, { prefs.setSetupStep(1) }, done)
             }
         }
@@ -128,7 +131,7 @@ private val Sample = listOf(Weight("a", Side.INCOME, 6_000_000, "a"), Weight("b"
 /** Tap every place money is kept, then type the balances down the list. Nothing has to be opened for that. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, next: () -> Unit) {
+private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, modified: () -> Unit, next: () -> Unit) {
     val overview by vm.overview.collectAsStateWithLifecycle(); val detected by vm.detected.collectAsStateWithLifecycle(); val drafts by vm.drafts.collectAsStateWithLifecycle()
     val saved = overview?.accounts.orEmpty().filter { !it.archived }
     val today = LocalDate.now().toEpochDay()
@@ -143,9 +146,9 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
     // What was saved a moment ago, or made from a statement, can be changed here like the rest.
     LaunchedEffect(saved) { saved.filter { a -> a.id !in removed && list.none { it.id == a.id } }.forEach { a -> list += SetupAccount(a.name, a.kind, if (a.known) Money.toInput(Math.abs(a.balanceMinor)).let { if (a.balanceMinor < 0 && a.kind == AccountKind.BANK) "-$it" else it } else "", today, places.find { p -> a.name.startsWith(p.name, true) }?.name.orEmpty(), a.id) } }
     fun taken(i: Int) = list[i].name.trim().lowercase().let { n -> n.isNotEmpty() && list.withIndex().any { (k, a) -> k < i && a.name.trim().lowercase() == n } }
-    fun edit(i: Int, change: SetupAccount.() -> SetupAccount) { list[i] = list[i].change() }
-    fun add(p: Institution?) { val a = SetupAccount(p?.let { freeName(it.name, list.map { x -> x.name }) } ?: "", p?.kind ?: AccountKind.BANK, "", today, p?.name.orEmpty()); list += a; if (p == null) open = a.uid }
-    fun drop(i: Int) { list[i].id.takeIf { it.isNotEmpty() }?.let { removed += it }; if (open == list[i].uid) open = null; list.removeAt(i) }
+    fun edit(i: Int, change: SetupAccount.() -> SetupAccount) { modified(); list[i] = list[i].change() }
+    fun add(p: Institution?) { modified(); val a = SetupAccount(p?.let { freeName(it.name, list.map { x -> x.name }) } ?: "", p?.kind ?: AccountKind.BANK, "", today, p?.name.orEmpty()); list += a; if (p == null) open = a.uid }
+    fun drop(i: Int) { modified(); list[i].id.takeIf { it.isNotEmpty() }?.let { removed += it }; if (open == list[i].uid) open = null; list.removeAt(i) }
     val scroll = rememberScrollState()
     Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.where_money), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
@@ -180,7 +183,7 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, n
                             supportingText = if (taken(i)) ({ Text(stringResource(R.string.name_taken)) }) else if (noName) ({ Text(stringResource(R.string.name_needed)) }) else null)
                         if (a.kind != AccountKind.CASH && a.id.isEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(AccountKind.BANK, AccountKind.DIGITAL_WALLET, AccountKind.CREDIT_CARD).forEach { k -> FilterChip(a.kind == k, { edit(i) { copy(kind = k) } }, { Text(kindLabel(k)) }) } }
                         if (a.balance.isNotBlank()) DateButton(stringResource(R.string.balance_on, dayLabel(a.day)), a.day, today) { d -> edit(i) { copy(day = d) } }
-                        FlowRow { places.find { it.name == a.place && it.kind != AccountKind.CASH }?.let { p -> TextButton({ add(p) }) { Text(stringResource(R.string.add_same_again, p.name)) } }; TextButton({ drop(i) }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) } }
+                        FlowRow { places.find { it.name == a.place && it.kind != AccountKind.CASH }?.let { p -> TextButton({ add(p) }) { Text(stringResource(R.string.add_same_again, p.name)) } }; ConfirmRemoval(R.string.remove, R.string.remove_setup_account) { drop(i) } }
                     }
                 }
             } } } }

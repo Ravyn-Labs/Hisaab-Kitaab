@@ -81,7 +81,9 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
     val openCsv = rememberLauncherForActivityResult(OpenDocument()) { it?.let(vm::openCsv) }
     fun protect(action: () -> Unit) = if (locked) lock.authenticate(activity, action) else action()
     val statement by vm.statement.collectAsStateWithLifecycle()
-    val leave = { if (csv != null) vm.csv.value = null else if (statement != null) vm.statement.value = null else back() }
+    val finishPage = { if (csv != null) vm.csv.value = null else if (statement != null) vm.statement.value = null else back() }
+    var modified by remember(csv, statement) { mutableStateOf(false) }
+    val leave = guardDiscard(modified, finishPage)
     BackHandler(onBack = leave)
     LaunchedEffect(message) { message?.let { m ->
         snack.showSnackbar(if (m.arg != null) res.getString(m.text, m.arg) else res.getString(m.text)); vm.message.value = null } }
@@ -95,13 +97,13 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
         }
     } else this
 
-    Scaffold(topBar = { ShopBar({ Text(csv?.let { stringResource(R.string.import_title, it.rows.size) } ?: stringResource(if (statement != null) R.string.import_statement else R.string.settings)) },
+    Scaffold(topBar = { ShopBar({ Text(csv?.let { if (it.rows.size == 1) stringResource(R.string.one_import) else stringResource(R.string.import_title, it.rows.size) } ?: stringResource(if (statement != null) R.string.import_statement else R.string.settings)) },
         navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } }) }, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).verticalScroll(scroll).padding(bottom = 24.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val file = csv
-            if (file != null) { ImportForm(vm, file, accounts, categories, busy); return@Column }
-            statement?.let { StatementForm(vm, it, accounts, busy); return@Column }
+            if (file != null) { ImportForm(vm, file, accounts, categories, busy) { modified = it }; return@Column }
+            statement?.let { StatementForm(vm, it, accounts, busy) { changed -> modified = changed }; return@Column }
             PendingUpdateRow()
             imported?.let { r ->
                 Card(Modifier.fillMaxWidth().padding(16.dp)) { Column(Modifier.padding(16.dp)) {
@@ -142,7 +144,13 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
             val every by prefs.backupEvery.collectAsStateWithLifecycle(); val lastBackup by prefs.lastBackup.collectAsStateWithLifecycle()
             SettingRow(R.string.backup, R.string.backup_help, !busy, icon = Icons.Outlined.EnhancedEncryption) { protect { passphraseFor = true } }
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-                Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.last_backup, shortDate(Instant.ofEpochMilli(lastBackup).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())), style = MaterialTheme.typography.bodyMedium)
+                val days = ((System.currentTimeMillis() - lastBackup) / 86_400_000L).toInt().coerceAtLeast(0)
+                val age = if (days == 0) android.text.format.DateUtils.getRelativeTimeSpanString(lastBackup,
+                    System.currentTimeMillis().coerceAtLeast(lastBackup), 60000L).toString()
+                    else pluralStringResource(R.plurals.age_days, days, days)
+                Text(if (lastBackup == 0L) stringResource(R.string.never_backed_up) else stringResource(R.string.backup_age, age),
+                    style = MaterialTheme.typography.bodyMedium)
+                if (prefs.backupDue() != null) Text(stringResource(R.string.overdue_backup), color = MaterialTheme.colorScheme.error)
                 Picker(stringResource(R.string.backup_reminder), listOf(0, 7, 14, 30, 90), every, { if (it == 0) stringResource(R.string.never) else pluralStringResource(R.plurals.every_days, it, it) }, false) { prefs.setBackupEvery(it) } }
             SettingRow(R.string.restore, null, !busy, icon = Icons.Outlined.SettingsBackupRestore) { protect { passphraseFor = false } }
             group(R.string.help)
@@ -168,18 +176,20 @@ internal fun SettingsScreen(vm: DataViewModel, lock: AppLock, capture: CaptureSe
     restore?.let { c -> RestoreDialog(c, busy, { vm.pendingRestore.value = null }) { vm.confirmRestore() } }
     if (deleting) {
         var typed by remember { mutableStateOf("") }
-        AlertDialog({ deleting = false }, { TextButton({ deleting = false; onDeleteAll() }, enabled = typed == "DELETE") { Text(stringResource(R.string.delete_all)) } },
-            dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.delete_all)) },
+        AlertDialog({ deleting = false }, { TextButton({ deleting = false; onDeleteAll() }, enabled = typed == "DELETE") { Text(stringResource(R.string.delete_all), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.delete_all), color = androidx.compose.material3.MaterialTheme.colorScheme.error) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(stringResource(R.string.delete_help)); Text(stringResource(R.string.delete_confirm))
                 OutlinedTextField(typed, { typed = it }, singleLine = true) } })
     }
 }
 
 @Composable
-internal fun RestoreDialog(c: com.example.hisaabkitaab.data.importexport.BackupContents, busy: Boolean, close: () -> Unit, confirm: () -> Unit) = AlertDialog(close, { TextButton(confirm, enabled = !busy) { Text(stringResource(R.string.replace)) } },
+internal fun RestoreDialog(c: com.example.hisaabkitaab.data.importexport.BackupContents, busy: Boolean, close: () -> Unit, confirm: () -> Unit) = AlertDialog(close, { TextButton(confirm, enabled = !busy) { Text(stringResource(R.string.replace), color = MaterialTheme.colorScheme.error) } },
     dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.restore)) },
     text = { val reversed = c.entries.mapNotNull { it.reversesId }.toSet()
-        Text(stringResource(R.string.restore_confirm, Instant.ofEpochMilli(c.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString(), c.accounts.count { it.kind.isUserAccount }, c.entries.count { it.reversesId == null && it.id !in reversed })) })
+        Text(stringResource(R.string.restore_confirm, shortDate(Instant.ofEpochMilli(c.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()),
+            c.accounts.count { it.kind.isUserAccount }.let { pluralStringResource(R.plurals.restore_accounts, it, it) },
+            c.entries.count { it.reversesId == null && it.id !in reversed }.let { pluralStringResource(R.plurals.event_entries, it, it) })) })
 
 @Composable
 internal fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArray) -> Unit) {
@@ -188,8 +198,9 @@ internal fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArr
     var tried by remember { mutableStateOf(false) }
     val error = when { create && a.length < BackupCrypto.MIN_PASSPHRASE -> R.string.err_passphrase_short; create && a != b -> R.string.err_passphrase_match; else -> null }
     val keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
-    AlertDialog(close, { TextButton({ tried = true; if (error == null && a.isNotEmpty()) done(a.toCharArray()) }) { Text(stringResource(R.string.continue_label)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (create) R.string.backup else R.string.restore)) },
+    val leavePassphrase = guardDiscard(a.isNotEmpty() || b.isNotEmpty(), close)
+    AlertDialog(leavePassphrase, { TextButton({ tried = true; if (error == null && a.isNotEmpty()) done(a.toCharArray()) }) { Text(stringResource(R.string.continue_label)) } },
+        dismissButton = { TextButton(leavePassphrase) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(if (create) R.string.backup else R.string.restore)) },
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(a, { a = it }, label = { Text(stringResource(R.string.passphrase)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = keyboard, singleLine = true)
@@ -200,7 +211,7 @@ internal fun PassphraseDialog(create: Boolean, close: () -> Unit, done: (CharArr
 }
 
 @Composable
-private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountBalance>, categories: List<CategoryEntity>, busy: Boolean) {
+private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountBalance>, categories: List<CategoryEntity>, busy: Boolean, dirty: (Boolean) -> Unit = {}) {
     var type by remember(file) { mutableStateOf(AddType.EXPENSE) }
     val m = file.mapping
     var amountCol by remember(file) { mutableStateOf(m?.amount) }
@@ -215,6 +226,9 @@ private fun ImportForm(vm: DataViewModel, file: CsvFile, accounts: List<AccountB
     val a = amountCol; val d = dateCol
     val mapping = if (a != null && d != null) ColumnMapping(a, d, titleCol, categoryCol, accountCol, notesCol) else null
     val chosen = remember(file) { mutableStateMapOf<String?, String>() }
+    val selections = listOf(type, amountCol, dateCol, titleCol, categoryCol, accountCol, notesCol, style, chosen.toMap())
+    val original = remember(file) { selections }
+    androidx.compose.runtime.SideEffect { dirty(selections != original) }
     val plan = remember(file, type, style, mapping) { mapping?.let { map -> style?.let { ImportPlanner.plan(file.rows, map, it, type.name) } } }
     val usable = accounts.filter { type != AddType.INCOME || it.kind.isLiquid }
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {

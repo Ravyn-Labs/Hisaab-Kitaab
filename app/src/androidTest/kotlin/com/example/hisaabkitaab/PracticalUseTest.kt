@@ -53,8 +53,8 @@ class PracticalUseTest : ScreenTest() {
     @Test fun halfFilledFormsAreNotLost() {
         openAdd("Expense"); type("Amount", "4321"); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4")
         wait("Discard this entry?"); tap("Keep editing"); gone("Discard this entry?"); wait("4321"); field("Amount").assertIsDisplayed()
-        shell("input keyevent 4"); wait("Discard this entry?"); tap("Discard"); gone("Description")
-        openForm(); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Description") // Nothing typed, nothing asked.
+        shell("input keyevent 4"); wait("Discard this entry?"); tap("Discard"); gone("Description (optional)")
+        openForm(); androidx.test.espresso.Espresso.closeSoftKeyboard(); ui.waitForIdle(); shell("input keyevent 4"); gone("Description (optional)") // Nothing typed, nothing asked.
     }
     @Test fun reversingAsksFirst() {
         spend("Tea", LocalDate.now()); tab("Activity"); tap("Tea"); tap("Reverse"); tap("Cancel"); assertEquals(9_990_000, balance("Bank")); wait("Tea")
@@ -126,8 +126,8 @@ class PracticalUseTest : ScreenTest() {
         senders(); type("Sender", "8001"); ui.onNodeWithText("Close").assertDoesNotExist(); tap("Add"); wait("Remove"); assertEquals(setOf("8001"), app.capture.senders.value)
         type("Sender", " 80-01 "); wait("already added"); type("Sender", " - "); gone("already added"); ui.onNodeWithText("Add").assertDoesNotExist()
         type("Sender", "HBL"); ui.onNode(hasSetTextAction()).performImeAction(); ui.waitUntil(5_000) { app.capture.senders.value.size == 2 }
-        type("Sender", "Mistake"); tap("Cancel"); gone("exactly as shown"); assertEquals(setOf("8001", "HBL"), app.capture.senders.value)
-        ui.onNodeWithText("Bank SMS senders").performScrollTo().performClick(); wait("Remove"); ui.onAllNodes(hasText("Remove")).onFirst().performClick(); ui.waitUntil(5_000) { app.capture.senders.value == setOf("HBL") }
+        type("Sender", "Mistake"); tap("Cancel"); tap("Discard"); gone("exactly as shown"); assertEquals(setOf("8001", "HBL"), app.capture.senders.value)
+        ui.onNodeWithText("Bank SMS senders").performScrollTo().performClick(); wait("Remove"); ui.onAllNodes(hasText("Remove")).onFirst().performClick(); tap("Remove"); ui.waitUntil(5_000) { app.capture.senders.value == setOf("HBL") }
         assertTrue(app.capture.allowsSender("hbl")); assertFalse(app.capture.allowsSender("8001")); app.capture.setEnabled(false); assertFalse(app.capture.allowsSender("HBL"))
     }
     @Test fun keyboardNeverCoversTheSmsSenderBox() {

@@ -47,6 +47,8 @@ internal class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     private val status = MutableStateFlow(CheckStatus.IDLE)
     val checkStatus = status.asStateFlow()
     private var check: Job? = null
+    private val checkedAt = MutableStateFlow(preferences.getLong("checkedAt", 0L))
+    val lastSuccess = checkedAt.asStateFlow()
     private var lastCheck: Long? = null
 
     private fun cachedUpdate(): UpdateNotice? {
@@ -93,6 +95,8 @@ internal class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                 installedCode, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT, snoozed, current.value,
             )
             preferences.edit {
+                checkedAt.value = System.currentTimeMillis()
+                putLong("checkedAt", checkedAt.value)
                 remove("requiredUpdate")
                 if (next == null) remove("availableUpdate")
                 else putString("availableUpdate", Json.encodeToString(release))

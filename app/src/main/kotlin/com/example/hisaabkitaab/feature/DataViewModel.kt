@@ -277,7 +277,7 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     }
     private class Refused : Exception(null, null, false, false)
 
-    fun undoImport(id: String) = work { val n = services.ledger.undoImport(id); imported.value = null; Message(R.string.msg_undone, n) }
+    fun undoImport(id: String) = work { val n = services.ledger.undoImport(id); imported.value = null; if (n == 1) Message(R.string.one_undone) else Message(R.string.msg_undone, n) }
 }
 
 internal fun backupMatches(input: java.io.InputStream, expected: ByteArray): Boolean {

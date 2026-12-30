@@ -98,7 +98,7 @@ fun ReplayCard(vm: LedgerViewModel, o: Overview) {
         val says = stringResource(R.string.up_to, date) + ". " + if (hidden) stringResource(R.string.amounts_hidden) else stringResource(R.string.scale_says, money(income), money(spending))
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalAccents.current.air)) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Scale(scale, weights, null, hidden, null, says) { } } }
         Text(stringResource(R.string.up_to, date), fontWeight = FontWeight.SemiBold)
-        Row { Metric(stringResource(R.string.income), income, Modifier.weight(1f)); Metric(stringResource(R.string.personal_spending), spending, Modifier.weight(1f)) }
+        Row { Metric(stringResource(R.string.income), income, Modifier.weight(1f)); Metric(stringResource(R.string.spending), spending, Modifier.weight(1f)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (!playing && day >= days) day = 1; playing = !playing }) { Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, stringResource(if (playing) R.string.pause else R.string.play)) }
             val label = stringResource(R.string.day)

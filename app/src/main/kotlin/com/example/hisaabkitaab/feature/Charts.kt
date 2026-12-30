@@ -80,7 +80,7 @@ fun TrendChart(months: List<MonthBar>, shown: Period, onPick: (Period) -> Unit) 
     val density = LocalDensity.current
     val gutter = with(density) { ((labels.maxOfOrNull { it.size.width } ?: 0).toDp()) + if (hide) 0.dp else 8.dp }
     val name = DateTimeFormatter.ofPattern("MMM"); val full = DateTimeFormatter.ofPattern("MMMM yyyy")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) { Key(colors.income, stringResource(R.string.income)); Key(colors.spending, stringResource(R.string.personal_spending)) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) { Key(colors.income, stringResource(R.string.income)); Key(colors.spending, stringResource(R.string.spending)) }
     Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = gutter)) {
             months.forEach { m ->

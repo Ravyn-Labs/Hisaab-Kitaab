@@ -241,7 +241,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
                     hide = { prefs.setHideAmounts(!prefs.hideAmounts.value) }, inbox = { reviewing = true }, settings = { settingsDestination = null; settings = true }, wallets = { tab = Tab.WALLETS }, account = { accountId = it },
                     activity = { f -> vm.filter.value = f; tab = Tab.ACTIVITY },
                     backupDays = prefs.lastBackup.collectAsStateWithLifecycle().value.let { prefs.backupDue() }, backUp = { settings = true },
-                    addAccount = { addingAccount = true }, open = { selected = it },
+                    addAccount = { addingAccount = true }, addEntry = { bar = BarMode.MENU }, open = { selected = it },
                                     ))
                 else Box(Modifier.padding(inner)) {
                     if (reviewing) ReviewScreen(vm, drafts.orEmpty(), accounts, rules, categories, people, due, capture.hidden.collectAsStateWithLifecycle().value, { capture.noteHidden(false) }, ReviewActions(
@@ -298,8 +298,11 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
             if (choosingCategory) { val way = if (pad.type == AddType.INCOME) CategoryDirection.INCOME else CategoryDirection.EXPENSE
                 NameDialog(R.string.custom_category, "", { choosingCategory = false }, { n -> allCategories.any { it.direction == way && it.name.equals(n.trim(), true) } }) { n -> vm.addCategory(n, way, null) { pad.created = it; pad.categoryId = it } } }
             // A stray Back does not lose what was typed.
-            val closeBar = { val lost = bar == BarMode.PAD && pad.editing == null && pad.minor > 0; bar = BarMode.NAV
+            val dismissPad = { val lost = bar == BarMode.PAD && pad.editing == null && pad.minor > 0; bar = BarMode.NAV
                 if (lost) scope.launch { if (snack.say(res.getString(R.string.not_saved), res.getString(R.string.bring_back), SnackbarDuration.Short) == SnackbarResult.ActionPerformed) openPad() }; Unit }
+            val closeBar = if (bar == BarMode.PAD) androidx.compose.runtime.key(pad.key) {
+                guardEdits(dismissPad, pad.text, pad.accountId, pad.categoryId, pad.epochDay, pad.note)
+            } else dismissPad
             fun chosen(t: AddType) { if (t == AddType.TRANSFER) { bar = BarMode.NAV; preset = AddPreset(t, null); draftId = null; adding = true } else begin(t) }
             if (bar == BarMode.MENU) AddMenu({ bar = BarMode.NAV }, ::chosen) { k -> bar = BarMode.NAV; openMore(MoreStart(k)) }
             AddBar(if (bar == BarMode.MENU) BarMode.NAV else bar, pad, tab.ordinal.takeIf { !reviewing }, { tab = Tab.entries[it]; reviewing = false }, { if (accounts.isEmpty()) addingAccount = true else bar = BarMode.MENU }, closeBar, accounts, categories, preview, { prefs.toggleFavourite(it) },
@@ -365,8 +368,11 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
     if (addingEvent) EventEditor(vm, null) { addingEvent = false }
     if (addingFund) FundEditor(vm, null) { addingFund = false }
     if (budgetEditor.first) BudgetDialog(vm, categories, budgetEditor.second) { budgetEditor = false to null }
-    if (addingAccount) ModalBottomSheet({ addingAccount = false; accountAt = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        AccountForm(vm, { addingAccount = false; accountAt = null }, Modifier.staysInside().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), at = accountAt) { addingAccount = false; accountAt = null; settings = true }
+    if (addingAccount) {
+        var dirty by remember { mutableStateOf(false) }
+        FormSheet(dirty, { addingAccount = false; accountAt = null }) {
+        AccountForm(vm, { addingAccount = false; accountAt = null; scope.launch { snack.say(res.getString(R.string.account_created)) } }, Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), at = accountAt, dirty = { dirty = it }) { addingAccount = false; accountAt = null; settings = true }
+        }
     }
     editing?.let { e -> AddSheet(vm, accounts, allCategories.filter { !it.archived || it.id == e.categoryId || it.id == e.feeCategoryId }, null, e, funds, null, emptyList(), events, eventLinks[e.logicalEventId], {}, { editing = null }) {
         editing = null; scope.launch { snack.say(res.getString(R.string.updated)) } } }
@@ -385,7 +391,7 @@ private fun Shell(vm: LedgerViewModel, data: DataViewModel, lock: AppLock, captu
 }
 
 @Composable
-private fun ReverseDialog(onCancel: () -> Unit, reconciled: Boolean = false, onReverse: () -> Unit) = AlertDialog(onCancel, { TextButton(onReverse) { Text(stringResource(R.string.reverse)) } },
+private fun ReverseDialog(onCancel: () -> Unit, reconciled: Boolean = false, onReverse: () -> Unit) = AlertDialog(onCancel, { TextButton(onReverse) { Text(stringResource(R.string.reverse), color = androidx.compose.material3.MaterialTheme.colorScheme.error) } },
     dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } }, title = { Text(stringResource(R.string.reverse_title)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.reverse_help))

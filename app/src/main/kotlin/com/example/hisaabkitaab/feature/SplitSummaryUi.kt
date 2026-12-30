@@ -186,8 +186,9 @@ private fun SplitRepaymentDialog(
         else -> accountId
     }
     val confirmedDate = draft?.epochDay ?: day
+    val leaveForm = guardEdits(close, selected, paymentChoice, amount, accountId, day)
     AlertDialog(
-        onDismissRequest = { if (!saving) close() },
+        onDismissRequest = { if (!saving) leaveForm() },
         title = { Text(stringResource(if (useAlert) R.string.split_link_alert else R.string.split_mark_paid)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -249,6 +250,6 @@ private fun SplitRepaymentDialog(
                 Text(stringResource(if (useAlert) R.string.split_link_alert else R.string.save))
             }
         },
-        dismissButton = { TextButton(close, enabled = !saving) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(leaveForm, enabled = !saving) { Text(stringResource(R.string.cancel)) } },
     )
 }

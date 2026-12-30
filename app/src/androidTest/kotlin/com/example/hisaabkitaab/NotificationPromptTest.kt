@@ -35,14 +35,14 @@ class NotificationPromptTest : ScreenTest() {
         gone("Remind me later")
         reopen()
         wait("Remind me later")
-        tap("Keep it off permanently")
+        tap("Don’t ask again")
         gone("Remind me later")
         assertTrue(NotificationPrompt.entries.any(app.ui::skipsNotificationPrompt))
         reopen()
         // If the other permission is missing, it gets its own choice.
         if (!app.ui.skipsNotificationPrompt(NotificationPrompt.CAPTURE)) {
             wait("Read bank alerts automatically?")
-            tap("Keep it off permanently")
+            tap("Don’t ask again")
             gone("Remind me later")
         }
         reopen()

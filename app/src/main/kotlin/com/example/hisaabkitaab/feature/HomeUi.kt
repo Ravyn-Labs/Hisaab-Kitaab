@@ -73,7 +73,7 @@ import kotlin.math.sqrt
 /** Where Home can lead. */
 class HomeActions(
     val hide: () -> Unit, val inbox: () -> Unit, val settings: () -> Unit, val wallets: () -> Unit, val account: (String) -> Unit, /** Activity, already narrowed to what was tapped. */ val activity: (ActivityFilter) -> Unit,
-    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Opens the phone settings that keep alerts coming, while some are missing. */ val care: (() -> Unit)?, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val open: (ActivityRow) -> Unit,
+    /** Where subscriptions and bills are set up. */ val regular: () -> Unit, val people: () -> Unit, /** Opens the phone settings that keep alerts coming, while some are missing. */ val care: (() -> Unit)?, /** Days since the last good backup, once it is time for another. */ val backupDays: Int?, val backUp: () -> Unit, val addAccount: () -> Unit, val addEntry: () -> Unit, val open: (ActivityRow) -> Unit,
 )
 
 /** What makes one weight on a pan. */
@@ -170,7 +170,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                             Text(stringResource(if (change != 0L) R.string.balance_if_saved else if (now) R.string.combined_balance else R.string.combined_today), color = a.airSoft, autoSize = TextAutoSize.StepBased(12.sp, 15.sp, .5.sp), maxLines = 1, lineHeight = 20.sp, modifier = Modifier.weight(1f, false), fontWeight = if (change != 0L) FontWeight.SemiBold else FontWeight.Normal)
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.see_accounts), Modifier.size(20.dp), a.airSoft)
                         }
-                        Balance(money(o.liquid + change))
+                        Balance(money(o.liquid + change), o.liquid + change)
                         if (doubtful > 0 && draft == null) Text(pluralStringResource(R.plurals.balances_to_check, doubtful, doubtful), color = a.airSoft, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
                     }
                     TopIcons(hidden, pending, act, Modifier.align(Alignment.TopEnd))
@@ -210,7 +210,7 @@ fun HomeScreen(vm: LedgerViewModel, o: Overview?, scale: Tarazu, pad: Pad, typin
                 }
                 item(key = "title") { Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Heading(if (now) stringResource(R.string.recent_activity) else stringResource(R.string.activity_in, named), Modifier.weight(1f)); Months(o.period, months) { vm.period.value = it; side = null; close() } } }
                 if (o.accounts.none { !it.archived }) item { Box(Modifier.padding(20.dp)) { FilledTonalButton(act.addAccount, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_account)) } } }
-                else if (o.recent.isEmpty()) item { EmptyCard(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.no_activity)) }
+                else if (o.recent.isEmpty()) item { Empty(stringResource(R.string.no_activity), stringResource(R.string.add_transaction), onClick = act.addEntry) }
                 o.recent.groupBy { it.epochDay }.forEach { (day, rows) ->
                     item(key = "d$day") { DayCard(day, rows, act) }
                 }
@@ -258,7 +258,7 @@ private fun ComingUp(due: List<DueItem>, act: HomeActions) = Column(Modifier.pad
                 WeightTile(LocalCategoriesById.current[d.item.categoryId]?.let { categoryIcon(it) } ?: categoryIcon(d.item.categoryId), if (d.item.income) LocalAccents.current.incomeTint else LocalAccents.current.spendingTint)
                 Column(Modifier.weight(1f)) { Text(d.item.title, fontSize = 16.sp, lineHeight = 22.sp)
                     Text(when { days < 0 -> stringResource(R.string.overdue_since, shortDay(d.dueDay)); days == 0 -> stringResource(R.string.due_today); days == 1 -> stringResource(R.string.due_tomorrow); else -> pluralStringResource(R.plurals.in_days, days, days) }, fontSize = 15.sp, lineHeight = 20.sp, color = if (days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-                Text(money(d.item.amountMinor).removePrefix("Rs. "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
+                Text(money(d.item.amountMinor), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
             } }
         if (soon.size > 3) Box(Modifier.padding(start = 14.dp)) { LinkText(pluralStringResource(R.plurals.more_due, soon.size - 3, soon.size - 3), Modifier.fillMaxWidth(), act.regular) }
     }
@@ -294,10 +294,10 @@ private fun TopIcons(hidden: Boolean, pending: Int, act: HomeActions, modifier: 
 
 /** The one figure that leads. "Rs." is smaller, and the whole line shrinks before it would wrap. */
 @Composable
-private fun Balance(text: String) {
+private fun Balance(text: String, minor: Long) {
     val sign = text.substringBefore("Rs. ", ""); val rest = text.substringAfter("Rs. ")
     Text(buildAnnotatedString { append(sign); withStyle(SpanStyle(fontSize = .5.em, fontWeight = FontWeight.SemiBold, letterSpacing = 0.em)) { append("Rs. ") }; append(rest) },
-        Modifier.fillMaxWidth(), autoSize = TextAutoSize.StepBased(20.sp, 44.sp, 1.sp), maxLines = 1, lineHeight = 1.05.em, fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, style = LocalTextStyle.current.merge(Tabular))
+        Modifier.fillMaxWidth().copyAmount(minor), autoSize = TextAutoSize.StepBased(20.sp, 44.sp, 1.sp), maxLines = 1, lineHeight = 1.05.em, fontWeight = FontWeight.Bold, letterSpacing = (-.02).em, style = LocalTextStyle.current.merge(Tabular))
 }
 
 /** What is on one pan in all, on a tag that hangs from it. A tap opens the list behind it. */
@@ -309,7 +309,7 @@ private fun Tag(label: String, minor: Long, color: Color, ink: Color, on: Boolea
         Box(Modifier.align(Alignment.TopCenter).padding(top = 7.dp).size(7.dp).background(LocalAccents.current.air, androidx.compose.foundation.shape.CircleShape))
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = TagPoint + 5.dp, bottom = 7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text(label, Modifier.weight(1f), color = ink, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, .5.sp), lineHeight = 1.3.em, maxLines = 1); Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp).rotate(turn), ink) }
-            CompositionLocalProvider(LocalContentColor provides ink) { Figure(money(minor), 20) }
+            CompositionLocalProvider(LocalContentColor provides ink) { Box(Modifier.copyAmount(minor)) { Figure(money(minor), 20) } }
         }
     }
 }
@@ -370,7 +370,7 @@ private fun GroupRow(g: Group, side: Side, largest: Long, total: Long, counts: M
         Row(Modifier.fillMaxWidth().clickableRow(onToggle).semantics { if (open) collapse { onToggle(); true } else expand { onToggle(); true } }.heightIn(min = 64.dp).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             WeightTile(g.icon, if (side == Side.INCOME) a.incomeTint else a.spendingTint, if (hidden) .5f else g.totalMinor.toFloat() / largest)
             Column(Modifier.weight(1f)) { Text(g.name, fontSize = 16.sp, lineHeight = 22.sp); Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 20.sp) }
-            Text((if (g.totalMinor < 0) "−" else "") + money(Math.abs(g.totalMinor)).removePrefix("Rs. "), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
+            Text((if (g.totalMinor < 0) "−" else "") + money(Math.abs(g.totalMinor)), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
             Icon(Icons.Outlined.ExpandMore, null, Modifier.size(20.dp).rotate(turn), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnimatedVisibility(open, enter = expandVertically(tween(220)) + fadeIn(tween(160)), exit = shrinkVertically(tween(180)) + fadeOut(tween(100))) {
@@ -413,7 +413,7 @@ private fun EntryLine(r: ActivityRow, /** What it adds to the side being shown: 
         if (counts == null) EntryFace(r)
         Column(Modifier.weight(1f)) { Text(title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium); if (note.isNotEmpty()) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 19.sp) }
         val sign = if (counts == null) signOf(r) else if ((counts > 0) == (r.type == EntryType.INCOME)) "+" else "−"
-        Text(sign + money(Math.abs(counts ?: r.amountMinor)).removePrefix("Rs. "), color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
+        Text(sign + money(Math.abs(counts ?: r.amountMinor)), Modifier.copyAmount(if (sign == "−") -Math.abs(counts ?: r.amountMinor) else Math.abs(counts ?: r.amountMinor)), color = if (moneyIn) LocalAccents.current.income else MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = LocalTextStyle.current.merge(Tabular))
     }
 }
 
