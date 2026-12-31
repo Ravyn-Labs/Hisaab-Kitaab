@@ -89,7 +89,8 @@ class CaptureListenerService : NotificationListenerService() {
             // From Android 15 a conversation with a one-time code in it is handed over blank, payments and all. Say so, because they are missing.
             if (style.messages.singleOrNull()?.text?.toString()?.let { it == hiddenText } == true) return app.capture.noteHidden(true)
             for (m in style.messages) {
-                val sender = app.capture.sender(m.person?.name ?: continue)
+                val person = m.person ?: continue
+                val sender = app.capture.sender(SmsSender.identity(person.name, person.uri) ?: continue)
                 if (!app.capture.allowsSender(sender)) continue
                 // One notification can hold several messages and is posted again for each, so each message has its own key.
                 offer(sender, "sms|${SmsSender.normalize(sender)}|${m.timestamp}", m.text ?: continue, m.timestamp.takeIf { it > 0 } ?: sbn.postTime)

@@ -82,19 +82,27 @@ internal fun Context.openAppSettings() = go(Intent(Settings.ACTION_APPLICATION_D
 class CaptureView(val apps: List<SourceApp>?, val banks: List<BankSender>, val sources: Sources, val status: CaptureStatus)
 
 @Composable
-private fun captureView(settings: CaptureSettings, accounts: List<String>): CaptureView {
-    val enabled by settings.enabled.collectAsStateWithLifecycle(); val packages by settings.packages.collectAsStateWithLifecycle(); val senders by settings.senders.collectAsStateWithLifecycle(); val declined by settings.declined.collectAsStateWithLifecycle()
+private fun captureView(settings: CaptureSettings, accounts: List<String>, setup: Boolean = false): CaptureView {
+    val enabled by settings.enabled.collectAsStateWithLifecycle(); val packages by settings.packages.collectAsStateWithLifecycle(); val senders by settings.senders.collectAsStateWithLifecycle()
     val link by CaptureLink.state.collectAsStateWithLifecycle(); val context = LocalContext.current
     var access by remember { mutableStateOf(settings.hasAccess()) }; var visit by remember { mutableIntStateOf(0) }
     // Coming back from Android's settings, or from installing an app, may have changed both.
     LifecycleResumeEffect(Unit) { access = settings.hasAccess(); visit++; CaptureLink.reconnect(context); onPauseOrDispose { } }
     val apps by produceState<List<SourceApp>?>(null, visit) { value = withContext(Dispatchers.IO) { settings.installedApps() } }
-    val banks = remember(accounts, apps) { BankSenders.among(accounts, apps.orEmpty().map { it.packageName }.toSet()) }
-    val sources = remember(apps, banks, packages, senders, declined, enabled) { settings.sources(banks, apps.orEmpty().map { it.packageName }.toSet()) }
+    val banks = remember(accounts, apps, setup) {
+        // Installed banks remain available through Add a bank without joining the initial selection.
+        if (setup) BankSenders.among(accounts)
+        else BankSenders.among(accounts, apps.orEmpty().map { it.packageName }.toSet())
+    }
+    val saved = Sources(packages, senders)
+    val sources = if (setup && !enabled && !settings.settled) {
+        val declined by settings.declined.collectAsStateWithLifecycle()
+        saved.withInitialSms(banks, declined)
+    } else saved
     return CaptureView(apps, banks, sources, CaptureLink.status(enabled, access, sources.any, link))
 }
 
-/** Tick boxes for the apps of the user's own banks, any other app, and the SMS senders. The same in first launch and in Settings. */
+/** In Settings every source is explicit, even if the user skipped notification setup. */
 @Composable
 private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
     var choosing by rememberSaveable { mutableStateOf(false) }; var senders by rememberSaveable { mutableStateOf(false) }
@@ -111,7 +119,7 @@ private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
         if (v.apps == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
         else {
             own.forEach { (b, p) -> val here = p in installed; val on = p in v.sources.apps
-                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in declined) stringResource(R.string.app_new) else null, on && here, here) { settings.setBankApp(b, p, it, v.sources.apps) } }
+                tick(b, p, b.name, if (!here) stringResource(R.string.app_not_here) else if (!on && settings.settled && "app:$p" !in declined) stringResource(R.string.app_new) else null, on, here || on) { settings.setPackage(p, it) } }
             // Anything else the user chose by hand.
             (v.sources.apps - own.map { it.second }.toSet()).sortedBy { installed[it]?.label ?: it }.forEach { p -> tick(null, p, installed[p]?.label ?: p, if (p !in installed) stringResource(R.string.app_not_here) else null, true, true) { settings.setPackage(p, it) } }
             Row(Modifier.fillMaxWidth().clickableRow { choosing = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Icons.Outlined.Add, null, Modifier.padding(horizontal = 8.dp).size(20.dp), MaterialTheme.colorScheme.primary); Text(stringResource(R.string.more_apps), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
@@ -123,8 +131,12 @@ private fun SourcePicker(settings: CaptureSettings, v: CaptureView) {
                 Text(if (names.isEmpty()) stringResource(R.string.senders_none) else names.joinToString(), style = MaterialTheme.typography.bodyMedium, color = soft) }
             Text(stringResource(R.string.review), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         }
+        for (bank in v.banks) for (sender in bank.senders) {
+            tick(bank, bank.packages.firstOrNull { it in installed }, bank.name, senderNote(bank, sender),
+                SmsSender.matches(sender, v.sources.senders), true) { settings.setSender(sender, it) }
+        }
     }
-    if (senders) SendersDialog(v.sources.senders, v.banks, settings::setBank, settings::addSender, settings::removeSender) { senders = false }
+    if (senders) SendersDialog(v.sources.senders, v.banks, settings::setSender, settings::addSender, settings::removeSender) { senders = false }
     if (choosing) AppsDialog(settings, v) { choosing = false }
 }
 
@@ -134,7 +146,7 @@ private fun AppsDialog(settings: CaptureSettings, v: CaptureView, close: () -> U
     val found = v.apps.orEmpty().mapNotNull { x -> BankSenders.ofPackage(x.packageName)?.let { it to x } }.sortedBy { it.first.name.lowercase() }
     if (found.isEmpty()) Text(stringResource(R.string.no_bank_apps))
     else LazyColumn(Modifier.heightIn(max = 420.dp)) { items(found, key = { it.second.packageName }) { (b, x) -> val on = x.packageName in v.sources.apps
-        ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setBankApp(b, x.packageName, it, v.sources.apps) }, supportingContent = if (x.label != b.name) ({ Text(x.label) }) else null, leadingContent = { SourceIcon(b, x.packageName) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+        ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { settings.setPackage(x.packageName, it) }, supportingContent = if (x.label != b.name) ({ Text(x.label) }) else null, leadingContent = { SourceIcon(b, x.packageName) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
 })
 
 /** The last thing shown before Android's own question: exactly what will be read and what happens to it. */
@@ -291,7 +303,7 @@ internal fun CaptureSection(settings: CaptureSettings, accounts: List<String>, r
 /** The last step of first launch: what it does, whose alerts, and the one switch in Android. One question on each page, and all of it can be left for later. */
 @Composable
 internal fun ColumnScope.CaptureSetup(settings: CaptureSettings, accounts: List<String>, reminders: ReminderPermission, offerPrompts: Boolean, back: () -> Unit, done: () -> Unit) { val context = LocalContext.current
-    val v = captureView(settings, accounts); val on = v.status != CaptureStatus.OFF; val missing = v.status == CaptureStatus.NEEDS_ACCESS
+    val v = captureView(settings, accounts, setup = true); val on = v.status != CaptureStatus.OFF; val missing = v.status == CaptureStatus.NEEDS_ACCESS
     var page by rememberSaveable { mutableIntStateOf(if (missing) 2 else 0) }
     BackHandler(page > 0 && (!on || missing)) { page-- }
     if (on && !missing) {
@@ -355,7 +367,17 @@ private fun Example() { val example = stringResource(R.string.example)
         Column(Modifier.weight(1f)) { Text("Campus Cafe", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium); Text(stringResource(R.string.intro_now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text("−1,250", style = MaterialTheme.typography.bodyLarge.merge(Tabular), fontWeight = FontWeight.SemiBold) } }
 
-/** One switch for each bank, for its app and its messages together. Settings has them apart. */
+@Composable
+private fun senderNote(bank: BankSender, sender: String): String {
+    val note = when (bank.proof) {
+        Proof.ALERTS -> null
+        Proof.OWN_NUMBER -> stringResource(R.string.sender_own)
+        Proof.LISTED -> stringResource(R.string.sender_listed)
+    }
+    return listOfNotNull(stringResource(R.string.bank_sms_number, sender), note).joinToString("\n")
+}
+
+/** Review the SMS choices from the previous step. Each switch controls only its own source. */
 @Composable
 private fun BankSwitches(settings: CaptureSettings, v: CaptureView) {
     var adding by remember { mutableStateOf(false) }; var apps by rememberSaveable { mutableStateOf(false) }; var senders by rememberSaveable { mutableStateOf(false) }
@@ -370,17 +392,31 @@ private fun BankSwitches(settings: CaptureSettings, v: CaptureView) {
             if (enabled) Switch(on, null, colors = colors) } }
     if (banks.isEmpty() && others.isEmpty() && names.isEmpty()) Text(stringResource(R.string.banks_none))
     else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)) { var first = true
-        banks.forEach { b -> val mine = b.packages.filter { it in here }; val app = mine.any { it in v.sources.apps }; val sms = b.senders.any { SmsSender.matches(it, v.sources.senders) }; val on = app || sms
-            // While it is on this says what is read; while it is off, what would be.
-            val byApp = if (on) app else mine.isNotEmpty(); val bySms = if (on) sms else b.senders.isNotEmpty()
-            row({ SourceIcon(b, mine.firstOrNull(), 40.dp) }, b.name, stringResource(if (byApp && bySms) R.string.bank_app_sms else if (byApp) R.string.bank_app else if (bySms) R.string.bank_sms else R.string.bank_neither), on, mine.isNotEmpty() || b.senders.isNotEmpty(), first) { x -> mine.forEach { settings.setPackage(it, x) }; if (b.senders.isNotEmpty()) settings.setBank(b, x) }; first = false }
+        banks.forEach { b ->
+            val mine = b.packages.filter { it in here || it in v.sources.apps }
+            for (p in mine) {
+                val label = if (mine.size > 1) here[p]?.label ?: p else b.name
+                row({ SourceIcon(b, p, 40.dp) }, label, stringResource(if (p in here) R.string.bank_app else R.string.app_not_here),
+                    p in v.sources.apps, true, first) { settings.setPackage(p, it) }
+                first = false
+            }
+            for (sender in b.senders) {
+                row({ SourceIcon(b, mine.firstOrNull(), 40.dp) }, b.name, senderNote(b, sender),
+                    SmsSender.matches(sender, v.sources.senders), true, first) { settings.setSender(sender, it) }
+                first = false
+            }
+            if (mine.isEmpty() && b.senders.isEmpty()) {
+                row({ SourceIcon(b, null, 40.dp) }, b.name, stringResource(R.string.bank_neither), false, false, first) {}
+                first = false
+            }
+        }
         others.forEach { p -> row({ SourceIcon(null, p, 40.dp) }, here[p]?.label ?: p, stringResource(if (p in here) R.string.bank_app else R.string.app_not_here), true, true, first) { settings.setPackage(p, it) }; first = false }
         names.forEach { n -> row({ SourceIcon(null, null, 40.dp) }, n, stringResource(R.string.bank_sms), true, true, first) { settings.removeSender(n) }; first = false }
     }
     Box { TextButton({ adding = true }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.add_bank), fontWeight = FontWeight.SemiBold) }
         DropdownMenu(adding, { adding = false }) { DropdownMenuItem({ Text(stringResource(R.string.add_by_app)) }, { adding = false; apps = true }); DropdownMenuItem({ Text(stringResource(R.string.add_by_sms)) }, { adding = false; senders = true }) } }
     if (apps) AppsDialog(settings, v) { apps = false }
-    if (senders) SendersDialog(v.sources.senders, v.banks, settings::setBank, settings::addSender, settings::removeSender) { senders = false }
+    if (senders) SendersDialog(v.sources.senders, v.banks, settings::setSender, settings::addSender, settings::removeSender) { senders = false }
 }
 
 /** What to look for on Android's page. It turns itself on, once, so it is clear that it is only a picture. */
@@ -394,7 +430,7 @@ private fun ExampleSwitch() { var on by remember { mutableStateOf(false) }; Laun
 @Composable private fun Modifier.verticalScrollable() = this.then(Modifier.verticalScroll(rememberScrollState()))
 
 @Composable
-private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (BankSender, Boolean) -> Unit, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
+private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (String, Boolean) -> Unit, add: (String) -> Boolean, remove: (String) -> Unit, close: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     val usable = SmsSender.normalize(name).isNotEmpty(); val known = SmsSender.matches(name, senders)
     val submit = { if (add(name)) name = "" }
@@ -410,9 +446,13 @@ private fun SendersDialog(senders: Set<String>, yours: List<BankSender>, set: (B
             item("explain") { Text(stringResource(R.string.capture_senders_explain), style = MaterialTheme.typography.bodySmall) }
             fun banks(title: Int, list: List<BankSender>) { if (list.isEmpty()) return
                 item("t$title") { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall) }
-                items(list, key = { it.name }) { b -> val on = b.senders.any { SmsSender.matches(it, senders) }
-                    val note = when (b.proof) { Proof.ALERTS -> null; Proof.OWN_NUMBER -> stringResource(R.string.sender_own); Proof.LISTED -> stringResource(R.string.sender_listed) }
-                    ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { set(b, it) }, supportingContent = { Text(listOfNotNull(b.senders.joinToString(), note).joinToString("\n")) }, trailingContent = { Checkbox(on, null) }, colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh)) } }
+                items(list.flatMap { b -> b.senders.map { b to it } }, key = { it.second }) { (b, sender) ->
+                    val on = SmsSender.matches(sender, senders)
+                    ListItem({ Text(b.name) }, Modifier.toggleable(on, role = Role.Checkbox) { set(sender, it) },
+                        supportingContent = { Text(senderNote(b, sender)) }, trailingContent = { Checkbox(on, null) },
+                        colors = ListItemDefaults.colors(MaterialTheme.colorScheme.surfaceContainerHigh))
+                }
+            }
             banks(R.string.sender_yours, yours.filter { it.senders.isNotEmpty() }); banks(R.string.sender_banks, BankSenders.all.filter { it.senders.isNotEmpty() } - yours.toSet())
         }
     })

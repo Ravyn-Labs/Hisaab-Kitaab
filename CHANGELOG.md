@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.8
+
+- During setup, only the banks you choose preselect SMS senders for review. You can untick individual numbers. After setup, bank apps and SMS senders stay independent.
+- Improved capture of Askari Bank alerts from 8870. In Settings, select SMS · 8870 and make sure your messaging app shows SMS notifications. Detected payments appear in Review for approval.
+- PDF statement imports now handle more date formats, headings split across lines, abbreviated columns and debit or credit markers. The importer stops if the column order changes in a way that could reverse payments.
+
 ## 0.7.7
 
 - Choose I lent money or I borrowed money when adding a loan. Open the original transaction or the person’s profile to record full or partial repayments.

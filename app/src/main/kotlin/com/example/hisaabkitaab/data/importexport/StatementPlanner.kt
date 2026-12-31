@@ -31,7 +31,7 @@ data class KnownPosting(val entryId: String, val epochDay: Long, val signedMinor
 
 object StatementPlanner {
     private val MONEY = Regex("""^(?:PKR|Rs\.?|₨)?\s*|\s*(?:PKR|Rs\.?|₨)?$""", RegexOption.IGNORE_CASE)
-    private val SIDE = Regex("""\s*\(?\b(dr|cr|debit|credit)\b\.?\)?\s*$""", RegexOption.IGNORE_CASE)
+    private val SIDE = Regex("""\s*\(?(?<![A-Za-z])(dr|cr|debit|credit)\b\.?\)?\s*$""", RegexOption.IGNORE_CASE)
     private val CARRIED = Regex("""\b(opening|closing|brought forward|carried forward|b/?f|c/?f)\b""", RegexOption.IGNORE_CASE)
 
     /** Finds the table under a bank's letterhead. Null when no line names a date and some money. */
@@ -46,14 +46,16 @@ object StatementPlanner {
     private fun columns(header: List<String>): StatementColumns? {
         val names = header.map { it.trim().lowercase().replace(Regex("[^a-z ]"), " ").replace(Regex(" +"), " ").trim() }
         fun find(vararg wanted: String) = wanted.firstNotNullOfOrNull { w -> names.indexOf(w).takeIf { it >= 0 } } ?: wanted.firstNotNullOfOrNull { w -> names.indexOfFirst { n -> (" $n ").contains(" $w ") }.takeIf { it >= 0 } }
-        val date = find("transaction date", "txn date", "date", "posting date", "booking date", "value date") ?: return null
+        val date = find("transaction date", "txn date", "posting date", "booking date", "date", "value date", "txn dt", "tran dt", "post dt", "dt") ?: return null
         val debit = find("debit", "debits", "withdrawal", "withdrawals", "withdrawn", "paid out", "money out", "dr"); val credit = find("credit", "credits", "deposit", "deposits", "paid in", "money in", "cr")
-        val amount = find("amount", "transaction amount")
-        val balance = find("balance", "running balance", "closing balance", "available balance")
+        val amount = find("amount", "transaction amount", "amt")
+        val balance = find("balance", "running balance", "closing balance", "available balance", "bal")
         val title = find("description", "narration", "particulars", "details", "transaction details", "remarks", "merchant", "title")
         // "Debit" and "Credit" must be two columns. One called "Debit/Credit" says which way a single amount went.
         val both = debit != null && credit != null && debit != credit
-        val type = if (both) null else find("type", "dr cr", "debit credit", "cr dr", "transaction type").takeIf { it != amount }
+        val type = if (both) null else find("dr cr", "debit credit", "cr dr", "d c", "c d", "type", "transaction type").takeIf { it != amount }
+        // Do not treat a single withdrawal column (e.g. "Debit Amount") as signed income.
+        if (!both && amount != null && debit != credit && (amount == debit || amount == credit)) return null
         val c = StatementColumns(date, title, debit.takeIf { both }, credit.takeIf { both }, amount.takeIf { !both }, type, balance)
         // A list of expenses also has a date and an amount. Only a balance or two sides make it a statement.
         return c.takeIf { both || amount != null && (balance != null || type != null) }

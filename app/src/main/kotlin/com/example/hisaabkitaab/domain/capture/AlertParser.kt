@@ -62,7 +62,7 @@ object AlertParser {
     private val CREDIT = Regex("""\b(credited|credit|received|deposited)\b""", I)
     /** The account's own side of a sentence that names both, such as "debited from your account and credited to Ali". */
     private val OWN = Regex("""\b(?:your|ur)\b[^.;\d]{0,40}?(?:a/?c|account|card|wallet)?[^.;]{0,30}?\b(debited|credited|charged)\b|\b(debited|credited|transferred|sent|received)\b[^.;]{0,12}?\b(from|to|in|into)\b (?:your|ur)\b""", I)
-    private val AMOUNT = Regex("""(?<![\p{L}\d])(PKR|Rs\.?|₨|USD|EUR|GBP|AED|SAR|[$€£]) ?([\d][\d,.]{0,20})|(?<![\d.,])([\d][\d,.]{0,20}) ?(PKR|Rs\.?|USD|EUR|GBP|AED|SAR)(?![\p{L}\d])""", I)
+    private val AMOUNT = Regex("""(?<![\p{L}\d])(PKR|Rs\.?|₨|USD|EUR|GBP|AED|SAR|[$€£])(?: ?:)? ?([\d][\d,.]{0,20})|(?<![\d.,])([\d][\d,.]{0,20}) ?(PKR|Rs\.?|USD|EUR|GBP|AED|SAR)(?![\p{L}\d])""", I)
     // Match the role of "you" before falling back to isolated words like "paid" in a title.
     private val TO_USER = Regex(
         """\b(?:sent|paid|transferred|returned|repaid) (?:back )?you\b|""" +

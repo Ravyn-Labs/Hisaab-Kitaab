@@ -37,6 +37,77 @@ class PdfTableTest {
         val cols = mapOf("Date" to 50f, "Particulars" to 130f, "Amount" to -360f, "Balance" to -500f)
         val s = Sheet(1, cols).apply { head(); line("02/10/2026", "Shop", "Rs. 1,000.00 DR", "9,000.00 CR"); line("03/10/2026", "Pay", "500.00 CR", "9,500.00 CR") }
         plan(file(s), DateStyle.DAY_FIRST).run { assertEquals(listOf(-100_000L, 50_000L), rows.map { it.signedMinor }); assertEquals(true, checked) } }
+    @Test fun wrappedHeadingsAndBankDatesPreserveBothSides() {
+        val s = Sheet(1).apply {
+            line("Transaction", "Transaction", "Withdrawal", "Deposit", "Running", gap = 13f)
+            line("Date", "Details", "Amount", "Amount", "Balance")
+            line("02-OCT-2026", "Shop", "1,250.00", "", "8,750.00Cr")
+            line("03-Oct-26", "Salary", "", "500.00", "9,250.00Cr")
+        }
+        val f = file(s)
+        assertEquals(listOf(DateStyle.LONG), ImportPlanner.dateStyles(f.rows, f.columns.date))
+        plan(f, DateStyle.LONG).run {
+            assertEquals(listOf(-125_000L, 50_000L), rows.map { it.signedMinor })
+            assertEquals(listOf("Shop", "Salary"), rows.map { it.title })
+            assertEquals(925_000L, closing)
+            assertTrue(verified)
+        }
+    }
+
+    @Test fun dateOnSecondLineWithAmountsOnFirstAndNoRepeatedHeading() {
+        val s = Sheet(1).apply {
+            line("Posting", "Particulars", "Debit", "Credit", "Balance", gap = 13f)
+            line("Date", "", "(PKR)", "(PKR)", "(PKR)")
+            line("2026-10-02", "Shop", "125.00", "", "875.00")
+        }
+        val next = Sheet(2).apply { line("2026-10-03", "Deposit", "", "50.00", "925.00") }
+        val f = file(s, next)
+        assertEquals(RowPlace(2, 1), f.place(3))
+        assertTrue(plan(f).verified)
+    }
+
+    @Test fun abbreviatedHeadingsAndSeparateDrCrAreNotLost() {
+        val s = Sheet(1).apply {
+            line("Txn Dt", "Narration", "Amt", "Dr/Cr", "Bal")
+            line("02/10/2026", "Shop", "1,000.00", "DR", "9,000.00")
+            line("03/10/2026", "Pay", "500.00", "CR", "9,500.00")
+        }
+        plan(file(s), DateStyle.DAY_FIRST).run {
+            assertEquals(listOf(-100_000L, 50_000L), rows.map { it.signedMinor })
+            assertTrue(verified)
+        }
+    }
+
+    @Test fun attachedDebitAndCreditMarkersKeepTheirSigns() {
+        val s = Sheet(1, mapOf("Date" to 50f, "Particulars" to 130f, "Amount" to -360f, "Balance" to -500f)).apply {
+            head()
+            line("2026-10-02", "Shop", "1,000.00DR", "9,000.00CR")
+            line("2026-10-03", "Pay", "500.00(CR)", "9,500.00CR")
+        }
+        val p = plan(file(s))
+        assertEquals(listOf(-100_000L, 50_000L), p.rows.map { it.signedMinor })
+        assertTrue(p.verified)
+    }
+
+    @Test fun mixedColumnOrderAcrossPagesCannotSilentlyReversePayments() {
+        val a = Sheet(1).apply { head(); line("2026-10-02", "Shop", "100.00", "", "900.00") }
+        val b = Sheet(2).apply {
+            line("Date", "Description", "Credit", "Debit", "Balance")
+            line("2026-10-03", "Pay", "500.00", "", "1,400.00")
+        }
+        assertEquals(PdfTableResult.NoTable, build(a, b))
+    }
+
+    @Test fun incompleteOrForeignAmountColumnsAreNotImportedAsRupeeIncome() {
+        fun example(vararg labels: String) = Sheet(1).apply {
+            line("Date", "Details", *labels)
+            line("2026-10-02", "Shop", "100.00", "", "900.00")
+        }
+        assertEquals(PdfTableResult.NoTable, build(example("Amount", "Amount", "Balance")))
+        assertEquals(PdfTableResult.NoTable, build(example("Debit Amount", "", "Balance")))
+        assertEquals(PdfTableResult.ForeignCurrency, build(example("Debit", "Credit", "Balance (USD)")))
+    }
+
     @Test fun newestFirstIsTurnedRound() { val s = Sheet(1).apply { head(); line("2026-10-04", "B", "100.00", "", "850.00"); line("2026-10-03", "A", "", "50.00", "950.00") }; plan(file(s)).run { assertEquals(listOf("A", "B"), rows.map { it.title }); assertEquals(true, checked) } }
     @Test fun whatCannotBeReadIsShownNotGuessed() {
         val s = Sheet(1).apply { head(); line("2026-10-02", "Good", "100.00", "", "900.00"); line("2026-10-03", "Dollars", "USD 5.00", "", "890.00"); line("2026-99-03", "No such day", "10.00", "", "880.00"); line("2026-10-05", "Three decimals", "1.234", "", "878.00") }

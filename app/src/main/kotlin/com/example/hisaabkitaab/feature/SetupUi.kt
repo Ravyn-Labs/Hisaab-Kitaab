@@ -73,6 +73,9 @@ private fun wrong(a: SetupAccount) = a.balance.isNotBlank() && (minor(a) == null
 @Composable
 internal fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPrefs, capture: CaptureSettings, reminders: ReminderPermission, offerPrompts: Boolean, done: () -> Unit) {
     val step by prefs.setupStep.collectAsStateWithLifecycle()
+    // Keep the chosen institution when an account is renamed, and pass it to capture
+    // directly on save rather than waiting for the ledger overview to refresh.
+    var selectedPlaces by rememberSaveable { mutableStateOf<Map<String, String>?>(null) }
     val statement by data.statement.collectAsStateWithLifecycle(); val overview by vm.overview.collectAsStateWithLifecycle()
     val restore by data.pendingRestore.collectAsStateWithLifecycle(); val busy by data.busy.collectAsStateWithLifecycle(); val message by data.message.collectAsStateWithLifecycle()
     var passphrase by remember { mutableStateOf(false) }
@@ -97,8 +100,15 @@ internal fun SetupScreen(vm: LedgerViewModel, data: DataViewModel, prefs: UiPref
             if (file != null) Column(Modifier.verticalScroll(rememberScrollState())) { StatementForm(data, file, overview?.accounts?.filter { !it.archived }.orEmpty(), busy) { modified = it } }
             else when (step) {
                 0 -> Welcome({ prefs.setSetupStep(1) }) { passphrase = true }
-                1 -> Accounts(vm, { csv.launch(StatementTypes) }, { modified = true }) { prefs.setSetupStep(2) }
-                else -> CaptureStep(capture, reminders, overview?.accounts?.filter { !it.archived }?.map { it.name }, offerPrompts, { prefs.setSetupStep(1) }, done)
+                1 -> Accounts(vm, selectedPlaces.orEmpty(), { csv.launch(StatementTypes) }, { modified = true }) { places ->
+                    selectedPlaces = places
+                    prefs.setSetupStep(2)
+                }
+                else -> {
+                    val banks = selectedPlaces?.map { (name, place) -> place.ifEmpty { name } }
+                        ?: overview?.accounts?.filter { !it.archived && it.kind != AccountKind.CASH }?.map { it.name }
+                    CaptureStep(capture, reminders, banks, offerPrompts, { prefs.setSetupStep(1) }, done)
+                }
             }
         }
     }
@@ -131,7 +141,7 @@ private val Sample = listOf(Weight("a", Side.INCOME, 6_000_000, "a"), Weight("b"
 /** Tap every place money is kept, then type the balances down the list. Nothing has to be opened for that. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, modified: () -> Unit, next: () -> Unit) {
+private fun ColumnScope.Accounts(vm: LedgerViewModel, selectedPlaces: Map<String, String>, onStatement: () -> Unit, modified: () -> Unit, next: (Map<String, String>) -> Unit) {
     val overview by vm.overview.collectAsStateWithLifecycle(); val detected by vm.detected.collectAsStateWithLifecycle(); val drafts by vm.drafts.collectAsStateWithLifecycle()
     val saved = overview?.accounts.orEmpty().filter { !it.archived }
     val today = LocalDate.now().toEpochDay()
@@ -144,7 +154,7 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, m
     val focus = LocalFocusManager.current; val h = haptics(); val typing = WindowInsets.isImeVisible
     val cash = stringResource(R.string.kind_cash); val places = listOf(Institution(cash, AccountKind.CASH, "")) + Institutions
     // What was saved a moment ago, or made from a statement, can be changed here like the rest.
-    LaunchedEffect(saved) { saved.filter { a -> a.id !in removed && list.none { it.id == a.id } }.forEach { a -> list += SetupAccount(a.name, a.kind, if (a.known) Money.toInput(Math.abs(a.balanceMinor)).let { if (a.balanceMinor < 0 && a.kind == AccountKind.BANK) "-$it" else it } else "", today, places.find { p -> a.name.startsWith(p.name, true) }?.name.orEmpty(), a.id) } }
+    LaunchedEffect(saved) { saved.filter { a -> a.id !in removed && list.none { it.id == a.id } }.forEach { a -> list += SetupAccount(a.name, a.kind, if (a.known) Money.toInput(Math.abs(a.balanceMinor)).let { if (a.balanceMinor < 0 && a.kind == AccountKind.BANK) "-$it" else it } else "", today, selectedPlaces[a.name] ?: places.find { p -> a.name.startsWith(p.name, true) }?.name.orEmpty(), a.id) } }
     fun taken(i: Int) = list[i].name.trim().lowercase().let { n -> n.isNotEmpty() && list.withIndex().any { (k, a) -> k < i && a.name.trim().lowercase() == n } }
     fun edit(i: Int, change: SetupAccount.() -> SetupAccount) { modified(); list[i] = list[i].change() }
     fun add(p: Institution?) { modified(); val a = SetupAccount(p?.let { freeName(it.name, list.map { x -> x.name }) } ?: "", p?.kind ?: AccountKind.BANK, "", today, p?.name.orEmpty()); list += a; if (p == null) open = a.uid }
@@ -204,7 +214,17 @@ private fun ColumnScope.Accounts(vm: LedgerViewModel, onStatement: () -> Unit, m
             else { saving = true
                 fun of(a: SetupAccount) = NewAccount(a.name.trim(), a.kind, minor(a), LocalDate.ofEpochDay(if (a.balance.isBlank()) today else a.day))
                 val changed = list.filter { a -> a.id.isNotEmpty() && saved.find { it.id == a.id }?.let { it.name != a.name.trim() || minor(a) != null && (!it.known || it.balanceMinor != minor(a)) } == true }
-                vm.saveSetup(list.filter { it.id.isEmpty() }.map(::of), changed.map { it.id to of(it) }, removed.mapNotNull { id -> saved.find { it.id == id }?.let { id to it.name } }, key) { r -> saving = false; if (r is CommandResult.Success) { key = UUID.randomUUID().toString(); list.clear(); removed.clear(); next() } else error = failure(r) } } },
+                val chosen = list.filter { it.kind != AccountKind.CASH }.associate { it.name.trim() to it.place }
+                vm.saveSetup(list.filter { it.id.isEmpty() }.map(::of), changed.map { it.id to of(it) }, removed.mapNotNull { id -> saved.find { it.id == id }?.let { id to it.name } }, key) { r ->
+                    saving = false
+                    if (r is CommandResult.Success) {
+                        key = UUID.randomUUID().toString()
+                        list.clear()
+                        removed.clear()
+                        next(chosen)
+                    } else error = failure(r)
+                }
+            } },
             Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp), enabled = !saving) { Text(stringResource(R.string.continue_label)) }
     }
     using?.let { r -> ReportedBalanceDialog(vm, r, overview?.accounts.orEmpty(), drafts.orEmpty(), { _, _ -> }) { using = null } }

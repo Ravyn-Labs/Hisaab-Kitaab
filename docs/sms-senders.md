@@ -2,7 +2,9 @@
 
 Looked up on 27 December 2026. Numbers change, so report one that is wrong. The app compares the whole sender and reads nothing else.
 
-**On by default** when you have an account there and switch capture on:
+During first setup, the SMS screen preselects only the known senders of banks chosen on the account screen. You can untick individual numbers before granting access. Bank apps require a separate selection. After setup, adding accounts or installing apps never changes your choices, and each app and sender can be changed independently. For Askari, select **SMS · 8870** under **Settings → Capture and reminders → Notification capture**. Your default SMS app must show the message in a notification.
+
+**Numbers used for alerts**
 
 | Bank | Number | Where it comes from |
 | --- | --- | --- |
@@ -16,9 +18,9 @@ Looked up on 27 December 2026. Numbers change, so report one that is wrong. The 
 | Meezan Bank | 8079 | Measured, see [capture-report.md](capture-report.md) |
 | Zindigi | 9991 | zindigi.pk, send money, as quoted by a search engine |
 
-**On by default, but alerts may come from another number.** The bank publishes the number for SMS banking or customer service and does not say where its alerts come from: Al Baraka 3442, Allied Bank 9080, Bank AL Habib 8810, HabibMetro 9355, HBL 4250, National Bank 8627, Sindh Bank 8987, Standard Chartered 7220, UBL 8257 (Omni).
+**Alerts may come from another number.** The bank publishes the number for SMS banking or customer service and does not say where its alerts come from: Al Baraka 3442, Allied Bank 9080, Bank AL Habib 8810, HabibMetro 9355, HBL 4250, National Bank 8627, Sindh Bank 8987, Standard Chartered 7220, UBL 8257 (Omni).
 
-**Offered, never on by itself.** Only public lists name them: Askari Bank 8870, Faysal Bank 8757, NayaPay 8729, SadaPay 8890, UPaisa 8011.
+**Unconfirmed by the bank.** Only public lists name them: Askari Bank 8870, Faysal Bank 8757, NayaPay 8729, SadaPay 8890, UPaisa 8011.
 
 **Not found:** Bank of Khyber, BankIslami, Bank Makramah, Dubai Islamic Bank, FINCA, First Women Bank, HBL Microfinance Bank, JS Bank, MCB Islamic, Mobilink Bank, NRSP, Samba, Soneri, U Bank, ZTBL. Type the sender shown in your SMS app.
 

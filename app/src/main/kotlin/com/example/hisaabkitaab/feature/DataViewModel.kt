@@ -189,12 +189,23 @@ class DataViewModel(private val services: LedgerServices, private val resolver: 
     val hasList get() = listFile != null
 
     fun openCsv(uri: Uri) = work {
-        val bytes = (resolver.openInputStream(uri) ?: throw IOException()).buffered()
-        // What a file is called or said to be proves nothing, so its first bytes decide. A spreadsheet would be read as nonsense and is named instead.
-        bytes.mark(8); val start = ByteArray(4).also { bytes.read(it) }; bytes.reset()
-        if (pdf != null && String(start, Charsets.ISO_8859_1) == "%PDF") return@work bytes.use { readPdf(uri, it, null) }
-        if (String(start, Charsets.ISO_8859_1).let { it == "%PDF" || it.startsWith("PK") || it.startsWith("\u00D0\u00CF") }) return@work Message(R.string.err_not_csv)
-        val all = bytes.reader().use { Csv.read(it) }
+        val all = (resolver.openInputStream(uri) ?: throw IOException()).buffered().use { bytes ->
+            // Providers can return short reads, and some exports prefix the PDF with a BOM or line break.
+            // Sniff only the leading bytes and preserve the original stream for both PDF and CSV readers.
+            bytes.mark(32)
+            val prefix = ByteArray(32)
+            var size = 0
+            while (size < prefix.size) {
+                val count = bytes.read(prefix, size, prefix.size - size)
+                if (count <= 0) break
+                size += count
+            }
+            bytes.reset()
+            val start = String(prefix, 0, size, Charsets.ISO_8859_1).removePrefix("\u00ef\u00bb\u00bf").trimStart()
+            if (start.startsWith("%PDF") && pdf != null) return@work readPdf(uri, bytes, null)
+            if (start.startsWith("%PDF") || start.startsWith("PK") || start.startsWith("\u00D0\u00CF")) return@work Message(R.string.err_not_csv)
+            Csv.read(bytes.reader())
+        }
         val found = StatementPlanner.detect(all)
         if (all.size < 2) Message(R.string.err_csv_empty)
         else if (found != null) { imported.value = null; listFile = CsvFile(all.first(), all.drop(1), ImportPlanner.suggest(all.first())); statement.value = found; null }

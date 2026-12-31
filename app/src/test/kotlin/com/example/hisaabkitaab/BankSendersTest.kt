@@ -17,8 +17,7 @@ class BankSendersTest {
         "MCB" to "MCB Bank", "BOP" to "Bank of Punjab", "Jazz Cash" to "JazzCash", "Alfalah card" to "Bank Alfalah", "MCB Islamic" to "MCB Islamic Bank", "HBL Microfinance Bank" to "HBL Microfinance Bank", "Bank Islami" to "BankIslami", "UBank" to "U Bank", "JS Bank" to "JS Bank", "DOST by Mobilink" to "Mobilink Bank").forEach { (account, bank) -> assertEquals(account, bank, BankSenders.of(account)?.name) }
     /** A wrong match would read somebody else's messages, or miss the right ones without saying so. */
     @Test fun similarNamesAreNotGuessed() = listOf("HBL Asset", "MCB Funds", "NBP Funds", "Cash", "Bank", "", "Habib", "Dubble", "Shopping", "Samba dance class").forEach { assertNull(it, BankSenders.of(it)) }
-    @Test fun aNumberNoBankConfirmedIsNeverOnByItself() {
-        assertTrue(BankSenders.all.filter { it.proof == Proof.LISTED }.none { it.byDefault })
+    @Test fun accountSuggestionsAreUniqueAndExcludeUnrelatedAccounts() {
         assertEquals(listOf("Meezan Bank", "JazzCash"), BankSenders.among(listOf("Cash", "Meezan Bank", "Meezan Bank 2", "JazzCash")).map { it.name })
     }
     @Test fun everyAppBelongsToOneBankAndEveryBankHasAMark() { val apps = BankSenders.all.flatMap { it.packages }; assertEquals(apps.size, apps.toSet().size); assertTrue(apps.size >= 35)

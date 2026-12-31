@@ -4,7 +4,7 @@ package com.example.hisaabkitaab.domain.capture
 enum class Proof {
     /** Alerts are known to come from it. */ ALERTS,
     /** The bank publishes the number as its own, without saying that alerts come from it. */ OWN_NUMBER,
-    /** Only other people's lists name it. Never switched on without the user choosing it. */ LISTED,
+    /** Only public lists name it. Flag it as unconfirmed when the user reviews the selection. */ LISTED,
 }
 
 /** [words] are the names an account at this bank may start with or contain. */
@@ -13,7 +13,6 @@ data class BankSender(val name: String, val senders: List<String>, val proof: Pr
     val id = name.lowercase().filter { it.isLetterOrDigit() }
     /** Its initials, for where its app's own icon is not available. */
     val mark = if (name == "Easypaisa") "EP" else name.filter { it.isUpperCase() }.take(3)
-    val byDefault get() = proof != Proof.LISTED
 }
 
 /** Pakistani banks, microfinance banks and wallets, by the number of their SMS and by their app. What could not be found is left empty, never guessed. */

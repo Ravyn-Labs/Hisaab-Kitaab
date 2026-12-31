@@ -3,16 +3,16 @@ package com.example.hisaabkitaab.data.importexport
 import com.example.hisaabkitaab.core.money.Money
 import java.security.MessageDigest
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 import java.util.Locale
 
 enum class DateStyle(vararg patterns: String) {
-    ISO("uuuu-MM-dd", "uuuu/MM/dd"), LONG("MMMM d, uuuu", "MMM d, uuuu", "d MMMM uuuu", "d MMM uuuu"),
+    ISO("uuuu-MM-dd", "uuuu/MM/dd"), LONG("MMMM d, uuuu", "MMM d, uuuu", "d MMMM uuuu", "d MMM uuuu", "d-MMM-uuuu", "d/MMM/uuuu", "d-MMM-uu", "d MMM uu"),
     DAY_FIRST("d/M/uuuu", "d-M-uuuu", "d.M.uuuu"), MONTH_FIRST("M/d/uuuu", "M-d-uuuu");
 
-    private val formats = patterns.map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT) }
+    private val formats = patterns.map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT) }
 
     fun parse(raw: String): LocalDate? {
         // Notion appends times ("December 5, 2026 3:00 PM") and ranges ("A → B"); the first date is used.

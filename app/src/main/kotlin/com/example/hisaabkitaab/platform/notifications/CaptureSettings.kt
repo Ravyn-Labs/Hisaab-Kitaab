@@ -12,8 +12,18 @@ import com.example.hisaabkitaab.domain.capture.SmsSender
 import kotlinx.coroutines.flow.MutableStateFlow
 
 data class SourceApp(val packageName: String, val label: String)
-/** Apps and SMS senders that may be read. */
-data class Sources(val apps: Set<String> = emptySet(), val senders: Set<String> = emptySet()) { val any get() = apps.isNotEmpty() || senders.isNotEmpty() }
+/** A source selection. During onboarding this can be a preview, not yet approved. */
+data class Sources(val apps: Set<String> = emptySet(), val senders: Set<String> = emptySet()) {
+    val any get() = apps.isNotEmpty() || senders.isNotEmpty()
+
+    /** Only banks from the account step can supply defaults. An app install never does. */
+    fun withInitialSms(selected: List<BankSender>, declined: Set<String>): Sources {
+        val suggested = selected.flatMap { it.senders }.filter {
+            "sms:" + SmsSender.normalize(it) !in declined && !SmsSender.matches(it, senders)
+        }
+        return copy(senders = senders + suggested)
+    }
+}
 
 /** Consent and the user's app and SMS sender allowlists. Contains no financial data. */
 class CaptureSettings(private val context: Context) {
@@ -40,7 +50,7 @@ class CaptureSettings(private val context: Context) {
 
     /** What the user settled on, all of it at once. An empty choice is a choice too and is kept. */
     fun agree(s: Sources) { prefs.edit { putStringSet("packages", s.apps) }; packages.value = s.apps; saveSenders(s.senders); setEnabled(true) }
-    /** The user agreed at least once. From then on nothing is ticked for them, and new finds are only shown. */
+    /** Has the user previously accepted the disclosure? Discovery never grants consent. */
     val settled get() = prefs.contains("consentAt")
 
     /** Phone settings whose page was opened from here, for phones that do not say how they are set, and whether to stop asking on Home. */
@@ -49,21 +59,8 @@ class CaptureSettings(private val context: Context) {
     fun careOpened(id: String) { val next = cared.value + id; prefs.edit { putStringSet("cared", next) }; cared.value = next }
     fun setCareLater(v: Boolean) { prefs.edit { putBoolean("careLater", v) }; careLater.value = v }
 
-    /** What the user unticked: "app:" and a package, or "sms:" and a number. Never ticked again by itself. */
+    /** App suggestions dismissed in Settings and individual SMS suggestions unticked during setup. */
     val declined = MutableStateFlow(prefs.getStringSet("declined", emptySet())!!.toSet())
-    private fun decline(items: Collection<String>, off: Boolean) { val next = if (off) declined.value + items else declined.value - items.toSet(); prefs.edit { putStringSet("declined", next) }; declined.value = next }
-
-    /**
-     * What would be read if the user agreed now. Until then the apps and numbers of [banks] are ticked in advance, except what was
-     * unticked by hand, and they follow when an account is added or taken away. Afterwards it is exactly what was agreed to.
-     */
-    fun sources(banks: List<BankSender>, installed: Set<String>): Sources {
-        if (settled) return Sources(packages.value, senders.value)
-        val off = declined.value
-        val apps = banks.flatMap { it.packages }.filter { it in installed && "app:$it" !in off }
-        val numbers = banks.filter { it.byDefault }.flatMap { it.senders }.filter { "sms:" + SmsSender.normalize(it) !in off && !SmsSender.matches(it, senders.value) }
-        return Sources(packages.value + apps, senders.value + numbers)
-    }
 
     /** Prompts that wait for an SMS: the draft's id and when to ask. Nothing about the payment. */
     @Synchronized fun owe(id: String, at: Long) = prefs.edit { putStringSet("owed", prefs.getStringSet("owed", emptySet())!!.filter { it.substringBefore('|') != id }.toSet() + "$id|$at") }
@@ -72,11 +69,12 @@ class CaptureSettings(private val context: Context) {
     @Synchronized fun settle(id: String): Boolean { val all = prefs.getStringSet("owed", emptySet())!!; val left = all.filter { it.substringBefore('|') != id }.toSet(); prefs.edit(commit = true) { putStringSet("owed", left) }; return left.size < all.size }
     fun setPackage(name: String, allowed: Boolean) {
         val next = if (allowed) packages.value + name else packages.value - name
-        prefs.edit { putStringSet("packages", next) }; packages.value = next; decline(listOf("app:$name"), !allowed)
+        val off = if (allowed) declined.value - "app:$name" else declined.value + "app:$name"
+        prefs.edit { putStringSet("packages", next); putStringSet("declined", off) }
+        packages.value = next
+        declined.value = off
     }
-    /** Ticks or unticks a bank's app and the bank's SMS senders with it. While another app of the same bank is [still] read, its senders stay. */
-    fun setBankApp(bank: BankSender, name: String, on: Boolean, still: Set<String>) { setPackage(name, on)
-        if (bank.senders.isNotEmpty() && (on || bank.packages.none { it != name && it in still })) setBank(bank, on) }
+
     /** False when nothing usable was typed or the sender is already approved. */
     fun addSender(raw: String): Boolean {
         val name = raw.trim().take(SmsSender.MAX)
@@ -85,9 +83,18 @@ class CaptureSettings(private val context: Context) {
         return true
     }
     fun removeSender(name: String) = saveSenders(senders.value - name)
-    fun setBank(bank: BankSender, on: Boolean) {
-        if (on) bank.senders.forEach(::addSender) else saveSenders(senders.value.filterNot { SmsSender.matches(it, bank.senders.toSet()) }.toSet())
-        decline(bank.senders.map { "sms:" + SmsSender.normalize(it) }, !on)
+    /** Switching one sender never grants access to other senders or apps of the same bank. */
+    fun setSender(sender: String, on: Boolean) {
+        if (!settled) {
+            // A preselected sender is only in the preview. Remember an explicit opt-out even
+            // when the approved list is still empty, including across Back and relaunch.
+            val key = "sms:" + SmsSender.normalize(sender)
+            val off = if (on) declined.value - key else declined.value + key
+            prefs.edit { putStringSet("declined", off) }
+            declined.value = off
+        }
+        if (on) addSender(sender)
+        else saveSenders(senders.value.filterNot { SmsSender.matches(it, setOf(sender)) }.toSet())
     }
     private fun saveSenders(next: Set<String>) { prefs.edit { putStringSet("senders", next) }; senders.value = next }
 

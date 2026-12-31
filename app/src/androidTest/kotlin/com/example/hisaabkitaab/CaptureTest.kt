@@ -28,6 +28,17 @@ class CaptureTest {
     private suspend fun pending() = db.capture().pending().first()
     private val alert = "You purchased PKR 700 at Example Cafe"
 
+    @Test fun askariSmsGoesToReviewWithoutPostingOrAcceptingCodes() = runBlocking {
+        val text = "Dear Customer, PKR: 1,250.00 has been debited from your A/C ****1234."
+        capture.ingest("messages", "1", text, at, Channel.SMS, "8870")
+        capture.ingest("messages", "2", "OTP 123456 for PKR 250.00 payment", at, Channel.SMS, "8870")
+        val draft = pending().single()
+        assertEquals("Askari Bank", draft.bank?.name)
+        assertEquals(125_000L, draft.amountMinor)
+        assertEquals(Channel.SMS, draft.channel)
+        assertTrue(db.data().allEntries().isEmpty())
+    }
+
     @Test fun P08_P20_redeliveryIsOneDraftButChangedContentIsKept() = runBlocking {
         val r = (1..6).map { async(Dispatchers.IO) { capture.ingest("app.a", "k", alert, at) } }.awaitAll()
         assertEquals(1, r.count { it is CaptureResult.Drafted }); assertEquals(1, pending().size)

@@ -12,9 +12,14 @@ object SmsSender {
         return name.isNotEmpty() && approved.any { normalize(it) == name }
     }
 
+    /** A saved contact may replace the short code on screen. Prefer an explicit telephone
+     * address from the SMS app, never a partial match against a contact or a message body. */
+    fun identity(name: CharSequence?, uri: String?): CharSequence? =
+        if (uri != null && uri.startsWith("tel:", ignoreCase = true)) uri.drop(4) else name
+
     /** Some phones write the number of unread messages behind the sender: "8079 (2)". Only for a sender already approved, and only a plain count. */
     fun withoutCount(shown: CharSequence, approved: Set<String>): CharSequence =
-        COUNTED.matchEntire(shown.trim())?.groupValues?.get(1)?.takeIf { matches(it, approved) } ?: shown
+        COUNTED.matchEntire(shown.trim().filterNot { it.category == CharCategory.FORMAT })?.groupValues?.get(1)?.takeIf { matches(it, approved) } ?: shown
     private val COUNTED = Regex("""(.{1,40}?) ?\(([1-9]\d?)\)""")
 
     /**

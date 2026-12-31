@@ -31,11 +31,11 @@ class PdfImportTest {
     @Before fun setUp() = runBlocking { assumeTrue(PdfSupport.available); context.deleteDatabase(name); db = AppDatabase.open(context, ByteArray(32) { 3 }, name); services = LedgerServices(db); services.ledger.ensureDefaults(); vm = DataViewModel(services, context.contentResolver, PdfText(context)) }
     @After fun tearDown() { if (::db.isInitialized) db.close(); context.deleteDatabase(name); context.cacheDir.listFiles()?.filter { it.name.startsWith("t-") }?.forEach { it.delete() } }
 
-    private fun pdf(vararg pages: List<String>, text: Boolean = true): ByteArray { val d = PdfDocument(); val paint = Paint().apply { textSize = 11f }
+    private fun pdf(vararg pages: List<String>, text: Boolean = true, header: List<String> = listOf("Date,Description,Debit,Credit,Balance")): ByteArray { val d = PdfDocument(); val paint = Paint().apply { textSize = 11f }
         pages.forEachIndexed { n, lines -> val p = d.startPage(PdfDocument.PageInfo.Builder(595, 842, n + 1).create()); var y = 120f
             if (!text) p.canvas.drawRect(50f, 50f, 300f, 300f, paint) else {
                 p.canvas.drawText("Example Bank", 50f, 60f, paint); p.canvas.drawText("Statement in PKR", 50f, 80f, paint)
-                (listOf("Date,Description,Debit,Credit,Balance") + lines).forEach { l -> l.split(',').forEachIndexed { i, c -> if (c.isNotEmpty()) p.canvas.drawText(c, when (i) { 0 -> 50f; 1 -> 150f; else -> listOf(350f, 440f, 540f)[i - 2] - paint.measureText(c) }, y, paint) }; y += 26f }
+                (header + lines).forEach { l -> l.split(',').forEachIndexed { i, c -> if (c.isNotEmpty()) p.canvas.drawText(c, when (i) { 0 -> 50f; 1 -> 150f; else -> listOf(350f, 440f, 540f)[i - 2] - paint.measureText(c) }, y, paint) }; y += if (l in header) 13f else 26f }
                 p.canvas.drawText("Page ${n + 1} of ${pages.size}", 480f, 800f, paint) }
             d.finishPage(p) }
         return ByteArrayOutputStream().also { d.writeTo(it); d.close() }.toByteArray() }
@@ -48,6 +48,26 @@ class PdfImportTest {
     private suspend fun import(p: StatementPlan, a: String, adjust: Long? = null): Int { val c = vm.checkStatement(p, a.ifEmpty { null }); inst.runOnMainSync { vm.importStatement(p, p.rows.filter { it.stableKey !in c.matched && it.stableKey !in c.imported }, a, "New", adjust) }; idle(); return vm.imported.value?.added ?: -1 }
     private suspend fun balance() = db.ledger().balances(LocalDate.of(2026, 12, 1).toEpochDay()).first().sumOf { it.balanceMinor }
     private suspend fun count() = db.data().allEntries().size
+
+    @Test fun wrappedHeaderAndUppercaseDatesReachReviewBeforeImport() = runBlocking {
+        val a = account()
+        val b = pdf(listOf("02-OCT-2026,Shop,125.00,,875.00Cr", "03-OCT-2026,Salary,,50.00,925.00Cr"),
+            header = listOf("Posting,Transaction,Withdrawal,Deposit,Running", "Date,Details,Amount,Amount,Balance"))
+        val f = checkNotNull(open(b))
+        val style = ImportPlanner.dateStyles(f.rows, f.columns.date).single()
+        val p = StatementPlanner.plan(f, f.columns, style, a, latest = LocalDate.of(2027, 1, 1))
+        assertEquals(listOf(-12_500L, 5_000L), p.rows.map { it.signedMinor })
+        assertTrue(p.verified)
+        assertEquals(100_000L, balance())
+        assertEquals(2, import(p, a))
+        assertEquals(92_500L, balance())
+    }
+
+    @Test fun pdfWithLeadingWhitespaceIsNotSentToTheCsvReader() = runBlocking {
+        val f = checkNotNull(open("\uFEFF\r\n".toByteArray() + month()))
+        assertEquals(5, plan(f, "acc").rows.size)
+        assertFalse(vm.hasList)
+    }
 
     @Test fun P01_twoPagesFivePayments() = runBlocking { val a = account(); val p = plan(open(month())!!, a)
         assertEquals(5, p.rows.size); assertEquals(100_000L, p.opening); assertEquals(155_000L, p.closing); assertEquals(77_550L, p.rows.sumOf { maxOf(0, it.signedMinor) }); assertEquals(22_550L, p.rows.sumOf { maxOf(0, -it.signedMinor) }); assertTrue(p.verified)

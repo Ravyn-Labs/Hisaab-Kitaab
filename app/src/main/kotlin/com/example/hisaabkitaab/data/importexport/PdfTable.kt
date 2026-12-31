@@ -24,14 +24,15 @@ sealed interface PdfTableResult {
 object PdfTable {
     private class Cell(val text: String, val left: Float, val right: Float)
     private class Line(val page: Int, val words: List<Word>) { val middle = words.map { it.middle }.average().toFloat(); val height = words.maxOf { it.height }; val text = words.joinToString(" ") { it.text } }
-    private enum class Role { DATE, MONEY, TEXT }
+    private enum class Role { DATE, MONEY, SIDE, TEXT }
 
-    private val FIGURE = Regex("""^[(\-−+]?(?:PKR|Rs\.?|₨|USD|EUR|GBP|AED|SAR|[$€£])?[(\-−+]?\d[\d,]*(?:\.\d+)?\)?-?(?:cr|dr)?\.?$""", RegexOption.IGNORE_CASE)
+    private val FIGURE = Regex("""^[(\-−+]?(?:PKR|Rs\.?|₨|USD|EUR|GBP|AED|SAR|[$€£])?[(\-−+]?\d[\d,]*(?:\.\d+)?\)?-?(?:\(?(?:cr|dr)\.?\)?)?\.?$""", RegexOption.IGNORE_CASE)
     private val SIDE = Regex("""^\(?(?:dr|cr)\.?\)?$""", RegexOption.IGNORE_CASE)
     private val COIN = Regex("""^(?:PKR|Rs\.?|₨|USD|EUR|GBP|AED|SAR|[$€£])$""", RegexOption.IGNORE_CASE)
     /** The foot of a page. Its numbers are not amounts. */
     private val FOOTER = Regex("""\bpage ?(?:no\.?)?:? ?\d+\b|^\s*\d+ (?:of|/) \d+\s*$""", RegexOption.IGNORE_CASE)
     private val FOREIGN = Regex("""\b(?:currency|statement in|amounts? in|balance in)\b[ :()-]{0,4}(?:USD|EUR|GBP|AED|SAR|US dollars?|euros?)\b""", RegexOption.IGNORE_CASE)
+    private val FOREIGN_HEADER = Regex("""\b(?:USD|EUR|GBP|AED|SAR)\b|[$€£]""", RegexOption.IGNORE_CASE)
     private val ACCOUNT = Regex("""\b(?:account|a/c)(?: ?(?:no|number|#))\.?[ :#-]{0,3}([\dXx*-]{6,30})""", RegexOption.IGNORE_CASE)
     private val IBAN = Regex("""\bPK\d{2} ?[A-Z]{4}[ \d]{16,24}\b""")
 
@@ -41,17 +42,28 @@ object PdfTable {
         var columns: List<Cell>? = null; var roles: List<Role> = emptyList(); var names: List<String> = emptyList()
         val rows = ArrayList<MutableList<String>>(); val places = ArrayList<RowPlace>(); val above = StringBuilder()
         for ((page, lines) in pages) {
-            // A page that repeats the heading is read from there. One that does not carries on with the columns it had.
-            val at = lines.indexOfFirst { heading(it) != null }
-            if (at < 0 && columns == null) { lines.forEach { above.append(it.text).append('\n') }; continue }
-            if (at >= 0) { val cells = heading(lines[at])!!
-                lines.take(at).forEach { above.append(it.text).append('\n') }
-                // Another set of columns further on is another table. It is not forced into the first one.
-                if (columns != null && cells.size != columns.size) continue
-                columns = cells; if (names.isEmpty()) { names = cells.map { it.text }; roles = roles(names) } }
+            // Carry the layout across page breaks unless the page has its own heading.
+            val first = lines.indices.firstNotNullOfOrNull { i -> heading(lines, i) }
+            if (first == null && columns == null) { lines.forEach { above.append(it.text).append('\n') }; continue }
+            first?.let { h -> lines.take(h.start).forEach { above.append(it.text).append('\n') } }
+            var i = first?.start ?: 0
             var n = 0; var last: Line? = null
-            for (line in lines.drop(at + 1)) {
-                if (heading(line) != null) { last = null; continue }
+            while (i < lines.size) {
+                val h = if (i == first?.start) first else heading(lines, i)
+                if (h != null) {
+                    val next = h.cells.map { it.text }
+                    if (next.any(FOREIGN_HEADER::containsMatchIn)) return PdfTableResult.ForeignCurrency
+                    // Even equal column counts can put debit and credit in opposite places.
+                    if (columns != null && (names.size != next.size ||
+                            StatementPlanner.columnsOf(names) != StatementPlanner.columnsOf(next))) return PdfTableResult.NoTable
+                    columns = h.cells
+                    names = next
+                    roles = roles(names)
+                    i = h.end
+                    last = null
+                    continue
+                }
+                val line = lines[i++]
                 val row = place(line, columns!!, roles); val hasMoney = row.indices.any { roles[it] == Role.MONEY && row[it].isNotEmpty() }; val hasDate = row.indices.any { roles[it] == Role.DATE && row[it].any(Char::isDigit) }
                 if (!hasDate && FOOTER.containsMatchIn(line.text)) { last = null; continue }
                 if (hasMoney || hasDate) { rows += row; places += RowPlace(page, ++n); last = line }
@@ -76,16 +88,55 @@ object PdfTable {
         return out.map { l -> Line(page, l.sortedBy { it.left }) }
     }
 
-    /** The headings of a statement, or null when this line is not one. Words close together are one heading, such as "Value Date". */
-    private fun heading(line: Line): List<Cell>? {
-        if (line.words.size < 3 || line.words.any { FIGURE.matches(it.text) }) return null
+    private class Heading(val start: Int, val end: Int, val cells: List<Cell>)
+    private val HEADER_WORD = Regex("""\b(date|dt|posting|txn|transaction|value|debits?|credits?|withdrawals?|deposits?|dr|cr|amount|amt|balance|bal)\b""", RegexOption.IGNORE_CASE)
+
+    private fun headerCells(line: Line): List<Cell> {
         val cells = ArrayList<Cell>()
-        line.words.forEach { w -> val c = cells.lastOrNull(); if (c != null && w.left - c.right < w.height * .55f) cells[cells.lastIndex] = Cell(c.text + " " + w.text, c.left, w.right) else cells += Cell(w.text, w.left, w.right) }
-        return cells.takeIf { StatementPlanner.columnsOf(it.map { c -> c.text }) != null }
+        for (w in line.words) {
+            val c = cells.lastOrNull()
+            if (c != null && w.left - c.right < w.height * .55f) {
+                cells[cells.lastIndex] = Cell(c.text + " " + w.text, c.left, w.right)
+            } else cells += Cell(w.text, w.left, w.right)
+        }
+        return cells
+    }
+
+    /** Rejoin stacked labels only where their horizontal spans overlap. Never merge a data row. */
+    private fun heading(lines: List<Line>, i: Int): Heading? {
+        val top = lines[i]
+        fun label(line: Line) = line.words.size <= 60 && !line.text.any(Char::isDigit) && HEADER_WORD.containsMatchIn(line.text)
+        if (!label(top)) return null
+        val cells = headerCells(top).toMutableList()
+        fun usable(): Boolean {
+            if (cells.size < 3) return false
+            val columns = StatementPlanner.columnsOf(cells.map { it.text }) ?: return false
+            // Two equal amount labels without their upper line have lost their direction.
+            return columns.amount == null || cells.count { it.text.equals(cells[columns.amount].text, true) } == 1
+        }
+        if (usable()) return Heading(i, i + 1, cells)
+        val below = lines.getOrNull(i + 1) ?: return null
+        if (!label(below) || below.middle - top.middle > 2f * max(top.height, below.height)) return null
+        var joined = false
+        for (lower in headerCells(below)) {
+            val overlap = cells.indices.filter { cells[it].left < lower.right && cells[it].right > lower.left }
+            when (overlap.size) {
+                0 -> cells += lower
+                1 -> {
+                    val k = overlap.single()
+                    val upper = cells[k]
+                    cells[k] = Cell(upper.text + " " + lower.text, min(upper.left, lower.left), max(upper.right, lower.right))
+                    joined = true
+                }
+                else -> return null
+            }
+        }
+        cells.sortBy { it.left }
+        return if (joined && usable()) Heading(i, i + 2, cells) else null
     }
 
     private fun roles(names: List<String>): List<Role> { val c = StatementPlanner.columnsOf(names)!!; val money = setOfNotNull(c.debit, c.credit, c.amount, c.balance)
-        return names.indices.map { i -> if (i in money) Role.MONEY else if (i == c.date || names[i].contains("date", true)) Role.DATE else Role.TEXT } }
+        return names.indices.map { i -> if (i in money) Role.MONEY else if (i == c.type) Role.SIDE else if (i == c.date || names[i].contains("date", true)) Role.DATE else Role.TEXT } }
 
     private fun place(line: Line, columns: List<Cell>, roles: List<Role>): MutableList<String> {
         val out = MutableList(columns.size) { "" }; fun put(i: Int, t: String) { out[i] = (out[i] + " " + t).trim() }
@@ -100,7 +151,12 @@ object PdfTable {
             val near = if (!figure) null else money.minByOrNull { c -> minOf(abs(right - columns[c].right), abs(left - columns[c].left), abs((left + right) / 2 - (columns[c].left + columns[c].right) / 2)) }
             val fits = near?.takeIf { c -> val before = columns.getOrNull(c - 1); right > columns[c].left - w.height && left > (before?.let { (it.left + it.right) / 2 } ?: -Float.MAX_VALUE) && (c in money && (c != money.minByOrNull { columns[it].left } || right >= firstMoney)) }
             if (fits != null) { put(fits, text); lastMoney = fits }
-            else if (SIDE.matches(w.text) && lastMoney >= 0) put(lastMoney, w.text)
+            else if (SIDE.matches(w.text) && lastMoney >= 0) {
+                val side = roles.indexOf(Role.SIDE)
+                // A separate Dr/Cr column belongs to the transaction, never to its balance.
+                if (side >= 0 && left >= columns[side].left - w.height && left <= columns[side].right + w.height) put(side, w.text)
+                else put(lastMoney, w.text)
+            }
             else {
                 // Words belong to the last heading that starts at or before them.
                 val c = columns.indices.filter { roles[it] != Role.MONEY }.lastOrNull { columns[it].left <= w.left + w.height * .8f } ?: columns.indices.first { roles[it] != Role.MONEY }

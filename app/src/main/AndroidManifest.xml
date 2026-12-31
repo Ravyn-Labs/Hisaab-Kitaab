@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <!-- Bank package visibility for source suggestions and bank icons. Keep in step with BankSenders. -->
     <queries>
+        <!-- Identify the default SMS app on Android 11+ without requesting inbox access. -->
+        <intent>
+            <action android:name="android.provider.Telephony.SMS_DELIVER" />
+        </intent>
         <!-- List launchable apps in the source picker, excluding the default SMS app. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

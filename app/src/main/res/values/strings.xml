@@ -940,9 +940,9 @@
     <string name="intro_off_help">In Settings</string>
     <string name="intro_set_up">Set it up</string>
     <string name="banks_title">Which banks?</string>
-    <string name="banks_body">Only these are read. Everything else is ignored.</string>
+    <string name="banks_body">Only SMS senders for the banks you chose start selected. You can change them or add a bank app.</string>
     <string name="banks_none">Add the bank whose alerts should be read.</string>
-    <string name="bank_app_sms">App and SMS</string>
+    <string name="bank_sms_number">SMS · %1$s</string>
     <string name="bank_app">App</string>
     <string name="bank_sms">SMS</string>
     <string name="bank_neither">App not on this phone. Add its SMS sender below</string>
@@ -960,7 +960,7 @@
     <!-- PDF statements -->
     <string name="pdf_old_android">This phone cannot read PDF statements. Ask your bank for a CSV file, which works on every phone.</string>
     <string name="pdf_no_text">This PDF has no text, so it is probably a scan. Use a CSV file, or the PDF from your bank\'s app or website.</string>
-    <string name="pdf_no_table">No list of payments was found in this PDF. Try a CSV file.</string>
+    <string name="pdf_no_table">Couldn\'t identify consistent transaction columns. Use a text PDF with a date and debit/credit or amount columns, or export a CSV from your bank.</string>
     <string name="pdf_bad">This PDF is damaged or can\'t be opened.</string>
     <string name="pdf_large">This PDF is too large. Use one with fewer months.</string>
     <string name="pdf_slow">Reading this PDF took too long, so it was stopped. Try a CSV file.</string>
